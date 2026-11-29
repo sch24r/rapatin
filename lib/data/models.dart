@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_colors.dart';
@@ -105,7 +107,14 @@ class Room {
 }
 
 class MenuPaket {
-  const MenuPaket(this.nama, this.deskripsi, this.harga, this.foto);
+  const MenuPaket(
+    this.nama,
+    this.deskripsi,
+    this.harga,
+    this.foto, {
+    this.fotoPilihan,
+  });
+  final Uint8List? fotoPilihan;
   final String nama;
   final String deskripsi;
   final int harga;

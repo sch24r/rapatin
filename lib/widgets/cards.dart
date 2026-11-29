@@ -176,13 +176,22 @@ class MenuCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Photo(
-              menu.foto,
-              height: 100,
-              width: double.infinity,
-              radius: 0,
-              label: menu.nama,
-            ),
+            if (menu.fotoPilihan case final bytes?)
+              Image.memory(
+                bytes,
+                height: 100,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                semanticLabel: menu.nama,
+              )
+            else if (menu.foto.isNotEmpty)
+              Photo(
+                menu.foto,
+                height: 100,
+                width: double.infinity,
+                radius: 0,
+                label: menu.nama,
+              ),
             Padding(
               padding: const EdgeInsets.all(12),
               child: Column(
