@@ -21,7 +21,8 @@ class PilihSlotScreen extends StatefulWidget {
 }
 
 class _PilihSlotScreenState extends State<PilihSlotScreen> {
-  late int _room = widget.venue.rooms.length > 1 ? 1 : 0;
+  late final _ruangAktif = widget.venue.rooms.where((r) => r.aktif).toList();
+  late int _room = _ruangAktif.length > 1 ? 1 : 0;
   DateTime _tanggal = tanggalAcara;
   int? _mulai = 19;
   int? _selesai = 21; // eksklusif
@@ -32,7 +33,7 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
   static const _terisi = {12, 13};
   static const _promo = {14, 15, 16};
 
-  Room get room => widget.venue.rooms[_room];
+  Room get room => _ruangAktif[_room];
 
   void _tapSlot(int h) {
     setState(() {
@@ -76,6 +77,12 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
   @override
   Widget build(BuildContext context) {
     final v = widget.venue;
+    if (_ruangAktif.isEmpty) {
+      return const Scaffold(
+        appBar: TopBar(title: 'Pilih slot'),
+        body: Center(child: Text('Belum ada ruang yang bisa dipesan.')),
+      );
+    }
     final adaPilihan = _mulai != null;
     return Scaffold(
       appBar: const TopBar(title: 'Pilih slot'),
@@ -87,13 +94,13 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
             padding: const EdgeInsets.only(bottom: Gap.x8),
             child: Row(
               children: [
-                for (var i = 0; i < v.rooms.length; i++)
+                for (var i = 0; i < _ruangAktif.length; i++)
                   Padding(
                     padding: const EdgeInsets.only(right: Gap.x8),
                     child: PillChip(
                       label: i == _room
-                          ? '${v.rooms[i].nama} · ${v.rooms[i].kapasitasMin}–${v.rooms[i].kapasitasMaks}'
-                          : v.rooms[i].nama,
+                          ? '${_ruangAktif[i].nama} · ${_ruangAktif[i].kapasitasMin}–${_ruangAktif[i].kapasitasMaks}'
+                          : _ruangAktif[i].nama,
                       selected: i == _room,
                       onTap: () => setState(() {
                         _room = i;

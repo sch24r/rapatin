@@ -84,24 +84,46 @@ enum Fasilitas {
 
 class Room {
   const Room({
+    Object? idJadwal,
     required this.nama,
     required this.kapasitasMin,
     required this.kapasitasMaks,
     required this.sewaPerJam,
     required this.minOrderPerOrang,
     required this.foto,
+    this.fasilitas = const [
+      Fasilitas.privat,
+      Fasilitas.proyektor,
+      Fasilitas.colokan,
+    ],
     this.maksJam = 3,
     this.aktif = true,
-  });
+  }) : idJadwal = idJadwal ?? nama;
+
+  final Object idJadwal;
 
   final String nama;
   final int kapasitasMin;
   final int kapasitasMaks;
   final int sewaPerJam;
   final int minOrderPerOrang;
-  final String foto;
+  final ImageProvider foto;
+  final List<Fasilitas> fasilitas;
   final int maksJam;
   final bool aktif;
+
+  Room denganStatus(bool aktif) => Room(
+    idJadwal: idJadwal,
+    nama: nama,
+    kapasitasMin: kapasitasMin,
+    kapasitasMaks: kapasitasMaks,
+    sewaPerJam: sewaPerJam,
+    minOrderPerOrang: minOrderPerOrang,
+    maksJam: maksJam,
+    foto: foto,
+    fasilitas: fasilitas,
+    aktif: aktif,
+  );
 
   String get kapasitas => '$kapasitasMin–$kapasitasMaks orang';
 }

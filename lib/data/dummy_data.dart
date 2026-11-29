@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show AssetImage;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../core/theme/app_colors.dart';
@@ -29,7 +30,7 @@ const _menuUmum = [
   ),
 ];
 
-const kingKong = Venue(
+final kingKong = Venue(
   id: 'kingkong',
   nama: 'King Kong Resto',
   area: 'Gubeng',
@@ -54,7 +55,7 @@ const kingKong = Venue(
       kapasitasMaks: 20,
       sewaPerJam: 0,
       minOrderPerOrang: 30000,
-      foto: Img.kafeRotan,
+      foto: AssetImage(Img.kafeRotan),
       maksJam: 2,
     ),
     Room(
@@ -63,7 +64,7 @@ const kingKong = Venue(
       kapasitasMaks: 40,
       sewaPerJam: 75000,
       minOrderPerOrang: 35000,
-      foto: Img.restoVip,
+      foto: AssetImage(Img.restoVip),
     ),
     Room(
       nama: 'Privat',
@@ -71,7 +72,7 @@ const kingKong = Venue(
       kapasitasMaks: 12,
       sewaPerJam: 50000,
       minOrderPerOrang: 40000,
-      foto: Img.ruangKaca,
+      foto: AssetImage(Img.ruangKaca),
     ),
   ],
   menu: _menuUmum,
@@ -97,7 +98,7 @@ const kopiRotan = Venue(
       kapasitasMaks: 24,
       sewaPerJam: 0,
       minOrderPerOrang: 25000,
-      foto: Img.kafeRotan,
+      foto: AssetImage(Img.kafeRotan),
     ),
   ],
   menu: _menuUmum,
@@ -128,7 +129,7 @@ const terasKaca = Venue(
       kapasitasMaks: 14,
       sewaPerJam: 60000,
       minOrderPerOrang: 30000,
-      foto: Img.ruangKaca,
+      foto: AssetImage(Img.ruangKaca),
     ),
   ],
   menu: _menuUmum,
@@ -155,13 +156,13 @@ const warungSinar = Venue(
       kapasitasMaks: 60,
       sewaPerJam: 0,
       minOrderPerOrang: 20000,
-      foto: Img.kantinKampus,
+      foto: AssetImage(Img.kantinKampus),
     ),
   ],
   menu: _menuUmum,
 );
 
-const semuaVenue = [kingKong, kopiRotan, terasKaca, warungSinar];
+final semuaVenue = [kingKong, kopiRotan, terasKaca, warungSinar];
 
 final tanggalAcara = DateTime(2026, 11, 21);
 
