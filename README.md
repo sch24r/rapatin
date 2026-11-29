@@ -31,4 +31,22 @@ Struktur kode:
 - `lib/features/mitra/`: beranda, booking masuk, jadwal, kelola tempat, promo, pendapatan, laporan.
 - `lib/data/`: model dan data contoh (nanti diganti Supabase).
 
+## Dashboard admin (web)
+
+Dashboard admin ada di project yang sama, dengan entrypoint terpisah (`lib/main_admin.dart`). Kodenya tidak ikut masuk ke APK Android.
+
+```bash
+flutter run -d chrome -t lib/main_admin.dart          # mode pengembangan
+flutter build web -t lib/main_admin.dart -o build/admin_web   # build statis
+```
+
+Isi `lib/admin/`:
+
+- `admin_theme.dart`: token visual dashboard (monokrom hangat, aksen espresso dari token app).
+- `admin_data.dart`: data contoh dan `AdminStore` (verifikasi bayar, refund, pencairan, chat). Nanti diganti query Supabase.
+- `admin_shell.dart`: sidebar dan kerangka halaman. `admin_app.dart`: routing `go_router` (URL hash, mis. `/#/verifikasi`).
+- `pages/`: Beranda (antrian tugas), Verifikasi bayar, Refund, Pencairan mitra, Semua booking, Chat bantuan.
+
+Model dan rumus biaya (`Booking.total`, `bersih`, fee) diambil dari `lib/data/models.dart`, jadi angkanya selalu sama dengan app.
+
 Layar Detail booking punya panel **Simulasi demo** untuk memajukan status (mitra menerima, admin verifikasi, dan seterusnya) saat presentasi, karena backend belum tersambung.
