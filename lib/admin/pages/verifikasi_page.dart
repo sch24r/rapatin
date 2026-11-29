@@ -1,0 +1,681 @@
+import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../../core/format.dart';
+import '../../data/models.dart';
+import '../admin_data.dart';
+import '../admin_theme.dart';
+import '../admin_widgets.dart';
+
+enum _Filter { menunggu, diproses }
+
+class VerifikasiPage extends StatefulWidget {
+  const VerifikasiPage({super.key});
+
+  @override
+  State<VerifikasiPage> createState() => _VerifikasiPageState();
+}
+
+class _VerifikasiPageState extends State<VerifikasiPage> {
+  var _filter = _Filter.menunggu;
+  Verifikasi? _pilih;
+
+  List<Verifikasi> get _daftar => _filter == _Filter.menunggu
+      ? adminStore.verifikasiMenunggu
+      : (adminStore.verifikasi
+            .where((v) => v.status != StatusAntrian.menunggu)
+            .toList()
+          ..sort((a, b) => b.diproses!.compareTo(a.diproses!)));
+
+  Verifikasi? get _aktif {
+    final d = _daftar;
+    if (_pilih != null && d.contains(_pilih)) return _pilih;
+    return d.isEmpty ? null : d.first;
+  }
+
+  void _terima(Verifikasi v) {
+    adminStore.terimaPembayaran(v);
+    setState(() => _pilih = null);
+    kabari(context, '${v.booking.kode} lunas. Penyewa dan mitra diberi tahu.');
+  }
+
+  Future<void> _tolak(Verifikasi v) async {
+    final alasan = await showDialog<String>(
+      context: context,
+      builder: (_) => _DialogTolak(v: v),
+    );
+    if (alasan == null || !mounted) return;
+    adminStore.tolakPembayaran(v, alasan);
+    setState(() => _pilih = null);
+    kabari(
+      context,
+      'Bukti ${v.booking.kode} ditolak. Penyewa diminta mengunggah ulang.',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: adminStore,
+      builder: (context, _) {
+        final daftar = _daftar;
+        final aktif = _aktif;
+        final jumlahMenunggu = adminStore.verifikasiMenunggu.length;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const PageHeader(
+                title: 'Verifikasi pembayaran',
+                subtitle: 'Cocokkan nominal dan kode unik dengan mutasi rekening QRIS Rapatin. Tenggat 1×24 jam.',
+              ),
+              Expanded(
+                child: DaftarDetail(
+                  daftar: Panel(
+                    padding: const EdgeInsets.fromLTRB(14, 16, 14, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SegmenPil<_Filter>(
+                          pilihan: [
+                            (_Filter.menunggu, 'Menunggu · $jumlahMenunggu'),
+                            (_Filter.diproses, 'Sudah diproses'),
+                          ],
+                          nilai: _filter,
+                          onChanged: (f) => setState(() {
+                            _filter = f;
+                            _pilih = null;
+                          }),
+                        ),
+                        const SizedBox(height: 12),
+                        Expanded(
+                          child: daftar.isEmpty
+                              ? KosongState(
+                                  icon: LucideIcons.circleCheck,
+                                  judul: _filter == _Filter.menunggu
+                                      ? 'Semua bukti bayar sudah diverifikasi'
+                                      : 'Belum ada yang diproses',
+                                  pesan: _filter == _Filter.menunggu
+                                      ? 'Bukti baru dari penyewa akan muncul di sini.'
+                                      : 'Bukti yang diterima atau ditolak tercatat di sini.',
+                                )
+                              : ListView(
+                                  children: [
+                                    for (final v in daftar)
+                                      KartuAntrian(
+                                        terpilih: v == aktif,
+                                        onTap: () => setState(() => _pilih = v),
+                                        child: _ItemDaftar(v: v),
+                                      ),
+                                  ],
+                                ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  detail: aktif == null
+                      ? const Panel(
+                          child: KosongState(
+                            icon: LucideIcons.receiptText,
+                            judul: 'Pilih bukti bayar',
+                            pesan:
+                                'Detail dan tombol verifikasi muncul di sini.',
+                          ),
+                        )
+                      : _Detail(
+                          key: ValueKey(aktif.booking.kode),
+                          v: aktif,
+                          onTerima: () => _terima(aktif),
+                          onTolak: () => _tolak(aktif),
+                        ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ItemDaftar extends StatelessWidget {
+  const _ItemDaftar({required this.v});
+  final Verifikasi v;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget status = switch (v.status) {
+      StatusAntrian.menunggu => SlaPill(tenggat: v.tenggat),
+      StatusAntrian.selesai => const Pill(
+        'Diterima',
+        fg: AdminColors.success,
+        bg: AdminColors.successSoft,
+      ),
+      StatusAntrian.ditolak => const Pill(
+        'Ditolak',
+        fg: AdminColors.danger,
+        bg: AdminColors.dangerSoft,
+      ),
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(v.booking.kode, style: AdminText.mono),
+            const Spacer(),
+            status,
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(v.namaPenyewa, style: AdminText.tableStrong),
+        Text(
+          '${v.booking.venue.nama} · ${tanggalPendek(v.booking.tanggal)}',
+          style: AdminText.caption,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Text(rupiah(v.nominalTransfer), style: AdminText.tableStrong),
+            const SizedBox(width: 8),
+            if (!v.cocok)
+              Pill(
+                'Selisih ${rupiah(v.selisih)}',
+                fg: AdminColors.danger,
+                bg: AdminColors.dangerSoft,
+                icon: LucideIcons.circleAlert,
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+// ───────────────────────── Detail ─────────────────────────
+
+class _Detail extends StatefulWidget {
+  const _Detail({
+    super.key,
+    required this.v,
+    required this.onTerima,
+    required this.onTolak,
+  });
+
+  final Verifikasi v;
+  final VoidCallback onTerima;
+  final VoidCallback onTolak;
+
+  @override
+  State<_Detail> createState() => _DetailState();
+}
+
+class _DetailState extends State<_Detail> {
+  bool _mutasiDicek = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = widget.v;
+    final b = v.booking;
+    final menunggu = v.status == StatusAntrian.menunggu;
+
+    return Panel(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(b.kode, style: AdminText.mono.copyWith(fontSize: 20)),
+              Pill.booking(b.status),
+              if (menunggu) SlaPill(tenggat: v.tenggat),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Diunggah ${waktuLalu(v.diunggah)} oleh ${v.namaPenyewa} · ${b.organisasi}',
+            style: AdminText.caption,
+          ),
+          const SizedBox(height: 20),
+          if (v.status == StatusAntrian.selesai)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: PitaHasil(
+                ok: true,
+                judul: 'Pembayaran diterima',
+                pesan:
+                    'Diverifikasi ${tanggalJam(v.diproses!)}. Booking berstatus Lunas.',
+              ),
+            ),
+          if (v.status == StatusAntrian.ditolak)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: PitaHasil(
+                ok: false,
+                judul: 'Bukti ditolak',
+                pesan: '${v.alasanTolak} · ${tanggalJam(v.diproses!)}',
+              ),
+            ),
+          LayoutBuilder(
+            builder: (context, c) {
+              final bukti = _BuktiTransfer(v: v);
+              final cocok = _Pencocokan(v: v);
+              if (c.maxWidth < 640) {
+                return Column(
+                  children: [cocok, const SizedBox(height: 16), bukti],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(width: 260, child: bukti),
+                  const SizedBox(width: 20),
+                  Expanded(child: cocok),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 20),
+          const Divider(),
+          const SizedBox(height: 16),
+          Text('Booking', style: AdminText.panelTitle),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 32,
+            runSpacing: 14,
+            children: [
+              InfoItem('Acara', b.acara),
+              InfoItem('Tempat', '${b.venue.nama} · ${b.room.nama}'),
+              InfoItem('Jadwal', jadwalBooking(b)),
+              InfoItem('Peserta', '${b.orang} orang'),
+            ],
+          ),
+          if (menunggu) ...[
+            const SizedBox(height: 24),
+            Container(
+              decoration: BoxDecoration(
+                color: AdminColors.subtle,
+                borderRadius: AdminRadii.tileAll,
+              ),
+              child: CheckboxListTile(
+                value: _mutasiDicek,
+                onChanged: (x) => setState(() => _mutasiDicek = x ?? false),
+                controlAffinity: ListTileControlAffinity.leading,
+                shape: RoundedRectangleBorder(borderRadius: AdminRadii.tileAll),
+                title: Text(
+                  'Dana ${rupiah(v.nominalTransfer)} dari ${v.bankPengirim} sudah ada di mutasi rekening Rapatin',
+                  style: AdminText.body,
+                ),
+                subtitle: Text(
+                  'Wajib dicentang sebelum menerima. Bukti gambar saja tidak cukup.',
+                  style: AdminText.caption,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                GhostButton(
+                  label: 'Tolak bukti',
+                  icon: LucideIcons.x,
+                  danger: true,
+                  onPressed: widget.onTolak,
+                ),
+                if (_mutasiDicek)
+                  InkButton(
+                    label: 'Terima pembayaran',
+                    icon: LucideIcons.check,
+                    onPressed: widget.onTerima,
+                  )
+                else
+                  const Tooltip(
+                    message: 'Centang pengecekan mutasi dulu',
+                    child: InkButton(
+                      label: 'Terima pembayaran',
+                      icon: LucideIcons.check,
+                      onPressed: null,
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Perbandingan nominal yang seharusnya dibayar vs yang ditransfer.
+class _Pencocokan extends StatelessWidget {
+  const _Pencocokan({required this.v});
+  final Verifikasi v;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = v.booking;
+    final kodeUnik = b.kodeUnik.toString().padLeft(3, '0');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Cocokkan nominal', style: AdminText.panelTitle),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(child: _KotakNominal('Seharusnya dibayar', b.total)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _KotakNominal(
+                'Ditransfer',
+                v.nominalTransfer,
+                salah: !v.cocok,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        v.cocok
+            ? const Pill(
+                'Nominal cocok sampai 3 digit terakhir',
+                fg: AdminColors.success,
+                bg: AdminColors.successSoft,
+                icon: LucideIcons.circleCheck,
+              )
+            : Pill(
+                v.selisih < 0
+                    ? 'Transfer kurang ${rupiah(-v.selisih)} dari tagihan'
+                    : 'Transfer lebih ${rupiah(v.selisih)} dari tagihan',
+                fg: AdminColors.danger,
+                bg: AdminColors.dangerSoft,
+                icon: LucideIcons.circleAlert,
+              ),
+        const SizedBox(height: 16),
+        Text('Rincian tagihan', style: AdminText.label),
+        const SizedBox(height: 4),
+        RincianRow('Sewa ruang (${b.durasi} jam)', rupiah(b.sewa)),
+        RincianRow(
+          'Minimum order (${b.orang} × ${rupiah(b.room.minOrderPerOrang)})',
+          rupiah(b.minOrder),
+        ),
+        if (b.diskon > 0)
+          RincianRow(
+            'Diskon promo',
+            '−${rupiah(b.diskon)}',
+            valueColor: AdminColors.success,
+          ),
+        RincianRow('Biaya layanan', rupiah(Booking.biayaLayanan)),
+        RincianRow('Kode unik', '−${rupiah(b.kodeUnik)}'),
+        const Divider(height: 16),
+        RincianRow('Total', rupiah(b.total), strong: true),
+        const SizedBox(height: 6),
+        Text(
+          '3 digit terakhir transfer harus $kodeUnik.',
+          style: AdminText.caption,
+        ),
+      ],
+    );
+  }
+}
+
+class _KotakNominal extends StatelessWidget {
+  const _KotakNominal(this.label, this.nominal, {this.salah = false});
+  final String label;
+  final int nominal;
+  final bool salah;
+
+  @override
+  Widget build(BuildContext context) {
+    final teks = rupiah(nominal);
+    // Tebalkan 3 digit terakhir supaya mudah dicocokkan.
+    final depan = teks.substring(0, teks.length - 3);
+    final belakang = teks.substring(teks.length - 3);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: salah ? AdminColors.dangerSoft : AdminColors.subtle,
+        borderRadius: AdminRadii.tileAll,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: AdminText.caption),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: depan),
+                  TextSpan(
+                    text: belakang,
+                    style: TextStyle(
+                      decoration: TextDecoration.underline,
+                      decorationColor: salah
+                          ? AdminColors.danger
+                          : AdminColors.ink,
+                      decorationThickness: 2,
+                    ),
+                  ),
+                ],
+              ),
+              style: AdminText.bigMoney.copyWith(fontSize: 22),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tiruan bukti transfer. Nanti diganti gambar asli dari Supabase Storage.
+class _BuktiTransfer extends StatelessWidget {
+  const _BuktiTransfer({required this.v});
+  final Verifikasi v;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Text('Bukti transfer', style: AdminText.panelTitle),
+            const Spacer(),
+            IconButton(
+              tooltip: 'Buka ukuran penuh',
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => Dialog(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: SizedBox(
+                      width: 340,
+                      child: _Struk(v: v, besar: true),
+                    ),
+                  ),
+                ),
+              ),
+              icon: const Icon(LucideIcons.maximize2, size: 16),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        _Struk(v: v),
+        const SizedBox(height: 6),
+        Text(
+          'Contoh tampilan. Gambar asli dimuat dari Storage.',
+          style: AdminText.caption,
+        ),
+      ],
+    );
+  }
+}
+
+class _Struk extends StatelessWidget {
+  const _Struk({required this.v, this.besar = false});
+  final Verifikasi v;
+  final bool besar;
+
+  @override
+  Widget build(BuildContext context) {
+    final skala = besar ? 1.15 : 1.0;
+    return Container(
+      padding: EdgeInsets.all(18 * skala),
+      decoration: BoxDecoration(
+        color: AdminColors.subtle,
+        borderRadius: AdminRadii.tileAll,
+        border: Border.all(color: AdminColors.line),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 44 * skala,
+            height: 44 * skala,
+            decoration: const BoxDecoration(
+              color: AdminColors.successSoft,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              LucideIcons.check,
+              color: AdminColors.success,
+              size: 22 * skala,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text('Transfer berhasil', style: AdminText.bodyStrong),
+          Text(v.bankPengirim, style: AdminText.caption),
+          const SizedBox(height: 10),
+          Text(
+            rupiah(v.nominalTransfer),
+            style: AdminText.bigMoney.copyWith(fontSize: 22 * skala),
+          ),
+          const SizedBox(height: 14),
+          const Divider(),
+          const SizedBox(height: 8),
+          _barisStruk('Ke', 'QRIS RAPATIN'),
+          _barisStruk(
+            'Waktu',
+            tanggalJam(v.diunggah.subtract(const Duration(minutes: 4))),
+          ),
+          _barisStruk('Berita', v.booking.kode),
+          _barisStruk(
+            'Ref',
+            'QR${v.booking.kodeUnik}${v.diunggah.day}0${v.nominalTransfer % 97}',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _barisStruk(String l, String r) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      children: [
+        Text(l, style: AdminText.caption),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(r, style: AdminText.label, textAlign: TextAlign.right),
+        ),
+      ],
+    ),
+  );
+}
+
+// ───────────────────────── Dialog tolak ─────────────────────────
+
+class _DialogTolak extends StatefulWidget {
+  const _DialogTolak({required this.v});
+  final Verifikasi v;
+
+  @override
+  State<_DialogTolak> createState() => _DialogTolakState();
+}
+
+class _DialogTolakState extends State<_DialogTolak> {
+  static const _alasan = [
+    'Nominal tidak sesuai tagihan',
+    'Dana belum masuk ke mutasi rekening',
+    'Bukti tidak terbaca atau terpotong',
+    'Bukti untuk booking lain',
+  ];
+
+  late String? _pilih = widget.v.cocok ? null : _alasan.first;
+  final _catatan = TextEditingController();
+
+  @override
+  void dispose() {
+    _catatan.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(
+        'Tolak bukti ${widget.v.booking.kode}?',
+        style: AdminText.panelTitle,
+      ),
+      content: SizedBox(
+        width: 440,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Alasan dikirim ke penyewa. Booking kembali ke Menunggu pembayaran dan penyewa bisa mengunggah ulang.',
+              style: AdminText.body.copyWith(color: AdminColors.muted),
+            ),
+            const SizedBox(height: 12),
+            RadioGroup<String>(
+              groupValue: _pilih,
+              onChanged: (x) => setState(() => _pilih = x),
+              child: Column(
+                children: [
+                  for (final a in _alasan)
+                    RadioListTile<String>(
+                      value: a,
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(a, style: AdminText.body),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _catatan,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                hintText: 'Catatan untuk penyewa (opsional)',
+              ),
+            ),
+          ],
+        ),
+      ),
+      actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+      actions: [
+        GhostButton(label: 'Batal', onPressed: () => Navigator.pop(context)),
+        InkButton(
+          label: 'Tolak bukti',
+          danger: true,
+          onPressed: _pilih == null
+              ? null
+              : () {
+                  final c = _catatan.text.trim();
+                  Navigator.pop(context, c.isEmpty ? _pilih : '$_pilih. $c');
+                },
+        ),
+      ],
+    );
+  }
+}
