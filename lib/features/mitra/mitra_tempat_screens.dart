@@ -24,6 +24,132 @@ class KelolaTempatTab extends StatefulWidget {
 
 final _menuMitra = ValueNotifier<List<MenuPaket>>(kingKong.menu);
 
+Future<Uint8List?> _bacaFoto(BuildContext context, ImageSource sumber) async {
+  try {
+    final file = await ImagePicker().pickImage(
+      source: sumber,
+      maxWidth: 1600,
+      maxHeight: 1600,
+      imageQuality: 85,
+    );
+    if (file == null || !context.mounted) return null;
+    if (await file.length() > 5 * 1024 * 1024) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Pilih foto berukuran maksimal 5 MB.')),
+        );
+      }
+      return null;
+    }
+    final data = await file.readAsBytes();
+    final codec = await ui.instantiateImageCodec(data, targetWidth: 80);
+    try {
+      final frame = await codec.getNextFrame();
+      frame.image.dispose();
+    } finally {
+      codec.dispose();
+    }
+    return data;
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Foto gagal dibuka. Periksa izin kamera atau pilih gambar lain.',
+          ),
+        ),
+      );
+    }
+    return null;
+  }
+}
+
+final _fotoTempat = ValueNotifier<List<ImageProvider>>(
+  {
+    kingKong.foto,
+    for (final ruang in kingKong.rooms) ruang.foto,
+  }.map(AssetImage.new).toList(growable: false),
+);
+
+class MitraFotoTempatScreen extends StatefulWidget {
+  const MitraFotoTempatScreen({super.key});
+
+  @override
+  State<MitraFotoTempatScreen> createState() => _MitraFotoTempatScreenState();
+}
+
+class _MitraFotoTempatScreenState extends State<MitraFotoTempatScreen> {
+  bool _memilih = false;
+
+  Future<void> _tambahFoto() async {
+    setState(() => _memilih = true);
+    try {
+      final data = await _bacaFoto(context, ImageSource.gallery);
+      if (mounted && data != null) {
+        _fotoTempat.value = [MemoryImage(data), ..._fotoTempat.value];
+      }
+    } finally {
+      if (mounted) setState(() => _memilih = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: const TopBar(title: 'Foto tempat'),
+      bottomNavigationBar: BottomActionBar(
+        child: FilledButton.icon(
+          onPressed: _memilih ? null : _tambahFoto,
+          icon: const Icon(Icons.add_photo_alternate_outlined),
+          label: const Text('Tambah foto'),
+        ),
+      ),
+      body: SafeArea(
+        child: ValueListenableBuilder<List<ImageProvider>>(
+          valueListenable: _fotoTempat,
+          builder: (_, daftar, _) => GridView.extent(
+            maxCrossAxisExtent: 240,
+            padding: const EdgeInsets.all(Gap.x16),
+            mainAxisSpacing: Gap.x12,
+            crossAxisSpacing: Gap.x12,
+            children: [
+              for (final foto in daftar)
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  onTap: () => showDialog<void>(
+                    context: context,
+                    builder: (context) => Dialog(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: InteractiveViewer(
+                              child: Image(image: foto, fit: BoxFit.contain),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.pop(context),
+                            child: const Text('Tutup'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  child: Image(
+                    image: foto,
+                    fit: BoxFit.cover,
+                    semanticLabel:
+                        'Foto ${kingKong.nama} ${daftar.indexOf(foto) + 1}',
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class MitraMenuPaketScreen extends StatelessWidget {
   const MitraMenuPaketScreen({super.key});
 
@@ -78,42 +204,8 @@ class _TambahMenuScreenState extends State<_TambahMenuScreen> {
   Future<void> _pilihFoto(ImageSource sumber) async {
     setState(() => _memilihFoto = true);
     try {
-      final file = await ImagePicker().pickImage(
-        source: sumber,
-        maxWidth: 1600,
-        maxHeight: 1600,
-        imageQuality: 85,
-      );
-      if (file == null || !mounted) return;
-      if (await file.length() > 5 * 1024 * 1024) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Pilih foto berukuran maksimal 5 MB.'),
-            ),
-          );
-        }
-        return;
-      }
-      final data = await file.readAsBytes();
-      final codec = await ui.instantiateImageCodec(data, targetWidth: 80);
-      try {
-        final frame = await codec.getNextFrame();
-        frame.image.dispose();
-      } finally {
-        codec.dispose();
-      }
-      if (mounted) setState(() => _foto = data);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Foto gagal dibuka. Periksa izin kamera atau pilih gambar lain.',
-            ),
-          ),
-        );
-      }
+      final data = await _bacaFoto(context, sumber);
+      if (mounted && data != null) setState(() => _foto = data);
     } finally {
       if (mounted) setState(() => _memilihFoto = false);
     }
@@ -342,11 +434,15 @@ class _KelolaTempatTabState extends State<KelolaTempatTab> {
                         Navigator.pushNamed(context, Routes.mitraMenuPaket),
                   ),
                 ),
-                MenuTile(
-                  icon: LucideIcons.image,
-                  title: 'Foto tempat',
-                  subtitle: '8 foto',
-                  onTap: () => showSoon(context, 'Kelola foto'),
+                ValueListenableBuilder<List<ImageProvider>>(
+                  valueListenable: _fotoTempat,
+                  builder: (_, daftar, _) => MenuTile(
+                    icon: LucideIcons.image,
+                    title: 'Foto tempat',
+                    subtitle: '${daftar.length} foto',
+                    onTap: () =>
+                        Navigator.pushNamed(context, Routes.mitraFotoTempat),
+                  ),
                 ),
               ],
             ),
