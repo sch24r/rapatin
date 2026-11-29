@@ -53,6 +53,7 @@ abstract final class Routes {
   static const mitraEditRuang = '/mitra/ruang';
   static const mitraPromo = '/mitra/promo';
   static const mitraMenuPaket = '/mitra/menu-paket';
+  static const mitraFotoTempat = '/mitra/foto-tempat';
   static const mitraBuatPromo = '/mitra/promo/baru';
   static const mitraPendapatan = '/mitra/pendapatan';
   static const mitraLaporan = '/mitra/laporan';
@@ -133,6 +134,7 @@ class RapatinApp extends StatelessWidget {
       Routes.mitraEditRuang => EditRuangScreen(room: arg as Room?),
       Routes.mitraPromo => const PromoScreen(),
       Routes.mitraMenuPaket => const MitraMenuPaketScreen(),
+      Routes.mitraFotoTempat => const MitraFotoTempatScreen(),
       Routes.mitraBuatPromo => const BuatPromoScreen(),
       Routes.mitraPendapatan => const PendapatanScreen(),
       Routes.mitraLaporan => const LaporanScreen(),
