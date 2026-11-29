@@ -1,4 +1,8 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app.dart';
@@ -7,6 +11,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../data/dummy_data.dart';
 import '../../data/models.dart';
+import '../../widgets/cards.dart';
 import '../../widgets/common.dart';
 
 /// M10 · Kelola tempat.
@@ -15,6 +20,206 @@ class KelolaTempatTab extends StatefulWidget {
 
   @override
   State<KelolaTempatTab> createState() => _KelolaTempatTabState();
+}
+
+final _menuMitra = ValueNotifier<List<MenuPaket>>(kingKong.menu);
+
+class MitraMenuPaketScreen extends StatelessWidget {
+  const MitraMenuPaketScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: const TopBar(title: 'Menu & paket'),
+      bottomNavigationBar: BottomActionBar(
+        child: FilledButton.icon(
+          icon: const Icon(Icons.add),
+          label: const Text('Tambah menu/paket'),
+          onPressed: () async {
+            final paket = await Navigator.push<MenuPaket>(
+              context,
+              MaterialPageRoute(builder: (_) => const _TambahMenuScreen()),
+            );
+            if (paket != null) {
+              _menuMitra.value = [paket, ..._menuMitra.value];
+            }
+          },
+        ),
+      ),
+      body: ValueListenableBuilder<List<MenuPaket>>(
+        valueListenable: _menuMitra,
+        builder: (_, menu, _) => menu.isEmpty
+            ? const Center(child: Text('Belum ada menu atau paket.'))
+            : ListView.separated(
+                padding: const EdgeInsets.all(Gap.x16),
+                itemCount: menu.length,
+                separatorBuilder: (_, _) => const SizedBox(height: Gap.x12),
+                itemBuilder: (_, index) => MenuCard(menu: menu[index]),
+              ),
+      ),
+    );
+  }
+}
+
+class _TambahMenuScreen extends StatefulWidget {
+  const _TambahMenuScreen();
+
+  @override
+  State<_TambahMenuScreen> createState() => _TambahMenuScreenState();
+}
+
+class _TambahMenuScreenState extends State<_TambahMenuScreen> {
+  final _form = GlobalKey<FormState>();
+  String _nama = '', _deskripsi = '';
+  int _harga = 0;
+  Uint8List? _foto;
+  bool _memilihFoto = false;
+
+  Future<void> _pilihFoto(ImageSource sumber) async {
+    setState(() => _memilihFoto = true);
+    try {
+      final file = await ImagePicker().pickImage(
+        source: sumber,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
+      );
+      if (file == null || !mounted) return;
+      if (await file.length() > 5 * 1024 * 1024) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Pilih foto berukuran maksimal 5 MB.'),
+            ),
+          );
+        }
+        return;
+      }
+      final data = await file.readAsBytes();
+      final codec = await ui.instantiateImageCodec(data, targetWidth: 80);
+      try {
+        final frame = await codec.getNextFrame();
+        frame.image.dispose();
+      } finally {
+        codec.dispose();
+      }
+      if (mounted) setState(() => _foto = data);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Foto gagal dibuka. Periksa izin kamera atau pilih gambar lain.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _memilihFoto = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: const TopBar(title: 'Tambah menu/paket'),
+      body: SafeArea(
+        child: Form(
+          key: _form,
+          child: ListView(
+            padding: const EdgeInsets.all(Gap.x16),
+            children: [
+              Text('Foto menu/paket (opsional)', style: AppText.h3),
+              const SizedBox(height: Gap.x8),
+              if (_foto case final bytes?)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.memory(
+                    bytes,
+                    height: 160,
+                    fit: BoxFit.cover,
+                    semanticLabel: 'Pratinjau foto menu',
+                  ),
+                ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _memilihFoto
+                        ? null
+                        : () => _pilihFoto(ImageSource.gallery),
+                    icon: const Icon(Icons.photo_library_outlined),
+                    label: const Text('Galeri'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _memilihFoto
+                        ? null
+                        : () => _pilihFoto(ImageSource.camera),
+                    icon: const Icon(Icons.photo_camera_outlined),
+                    label: const Text('Kamera'),
+                  ),
+                  if (_foto != null)
+                    TextButton(
+                      onPressed: _memilihFoto
+                          ? null
+                          : () => setState(() => _foto = null),
+                      child: const Text('Hapus foto'),
+                    ),
+                ],
+              ),
+              if (_memilihFoto) const LinearProgressIndicator(),
+              const SizedBox(height: Gap.x16),
+              TextFormField(
+                decoration: const InputDecoration(labelText: 'Nama menu/paket'),
+                validator: (v) => (v ?? '').trim().isEmpty
+                    ? 'Isi nama menu atau paket.'
+                    : null,
+                onSaved: (v) => _nama = v!.trim(),
+              ),
+              const SizedBox(height: Gap.x16),
+              TextFormField(
+                decoration: const InputDecoration(labelText: 'Deskripsi'),
+                maxLines: 3,
+                onSaved: (v) => _deskripsi = (v ?? '').trim(),
+              ),
+              const SizedBox(height: Gap.x16),
+              TextFormField(
+                decoration: const InputDecoration(
+                  labelText: 'Harga (Rp)',
+                  hintText: '35000',
+                ),
+                keyboardType: TextInputType.number,
+                validator: (v) => (int.tryParse(v ?? '', radix: 10) ?? 0) <= 0
+                    ? 'Masukkan harga dalam rupiah, misalnya 35000.'
+                    : null,
+                onSaved: (v) => _harga = int.parse(v!, radix: 10),
+              ),
+              const SizedBox(height: Gap.x24),
+              FilledButton(
+                onPressed: _memilihFoto
+                    ? null
+                    : () {
+                        if (!_form.currentState!.validate()) return;
+                        _form.currentState!.save();
+                        Navigator.pop(
+                          context,
+                          MenuPaket(
+                            _nama,
+                            _deskripsi,
+                            _harga,
+                            '',
+                            fotoPilihan: _foto,
+                          ),
+                        );
+                      },
+                child: const Text('Simpan'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _KelolaTempatTabState extends State<KelolaTempatTab> {
@@ -127,11 +332,15 @@ class _KelolaTempatTabState extends State<KelolaTempatTab> {
                   subtitle: '1 promo aktif · 14.00–17.00 −10%',
                   onTap: () => Navigator.pushNamed(context, Routes.mitraPromo),
                 ),
-                MenuTile(
-                  icon: LucideIcons.utensils,
-                  title: 'Menu & paket',
-                  subtitle: '${v.menu.length} paket',
-                  onTap: () => showSoon(context, 'Kelola menu'),
+                ValueListenableBuilder<List<MenuPaket>>(
+                  valueListenable: _menuMitra,
+                  builder: (_, menu, _) => MenuTile(
+                    icon: LucideIcons.utensils,
+                    title: 'Menu & paket',
+                    subtitle: '${menu.length} paket',
+                    onTap: () =>
+                        Navigator.pushNamed(context, Routes.mitraMenuPaket),
+                  ),
                 ),
                 MenuTile(
                   icon: LucideIcons.image,
