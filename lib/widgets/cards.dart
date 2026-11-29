@@ -133,7 +133,15 @@ class RoomRow extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       child: Row(
         children: [
-          Photo(room.foto, width: 64, height: 64, radius: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image(
+              image: room.foto,
+              width: 64,
+              height: 64,
+              fit: BoxFit.cover,
+            ),
+          ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(

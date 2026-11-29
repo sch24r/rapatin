@@ -25,7 +25,8 @@ class _DetailTempatScreenState extends State<DetailTempatScreen> {
   @override
   Widget build(BuildContext context) {
     final v = widget.venue;
-    final mulai = v.rooms
+    final ruangAktif = v.rooms.where((r) => r.aktif);
+    final mulai = ruangAktif
         .map((r) => r.sewaPerJam)
         .where((s) => s > 0)
         .fold<int?>(null, (a, b) => a == null || b < a ? b : a);
@@ -138,10 +139,10 @@ class _DetailTempatScreenState extends State<DetailTempatScreen> {
                   const SizedBox(height: Gap.x24),
                   SectionHeader(
                     title: 'Pilih ruang',
-                    trailing: '${v.rooms.length} ruang',
+                    trailing: '${ruangAktif.length} ruang',
                   ),
                   const SizedBox(height: Gap.x12),
-                  for (final r in v.rooms) ...[
+                  for (final r in ruangAktif) ...[
                     RoomRow(
                       room: r,
                       onTap: () => Navigator.pushNamed(
@@ -237,11 +238,13 @@ class _DetailTempatScreenState extends State<DetailTempatScreen> {
               Expanded(
                 flex: 2,
                 child: FilledButton(
-                  onPressed: () => Navigator.pushNamed(
-                    context,
-                    Routes.pilihSlot,
-                    arguments: v,
-                  ),
+                  onPressed: ruangAktif.isEmpty
+                      ? null
+                      : () => Navigator.pushNamed(
+                          context,
+                          Routes.pilihSlot,
+                          arguments: v,
+                        ),
                   child: const Text('Pilih slot'),
                 ),
               ),
