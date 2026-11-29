@@ -66,9 +66,9 @@ Future<Uint8List?> _bacaFoto(BuildContext context, ImageSource sumber) async {
 
 final _fotoTempat = ValueNotifier<List<ImageProvider>>(
   {
-    kingKong.foto,
+    AssetImage(kingKong.foto),
     for (final ruang in kingKong.rooms) ruang.foto,
-  }.map(AssetImage.new).toList(growable: false),
+  }.toList(growable: false),
 );
 
 class MitraFotoTempatScreen extends StatefulWidget {
@@ -315,7 +315,23 @@ class _TambahMenuScreenState extends State<_TambahMenuScreen> {
 }
 
 class _KelolaTempatTabState extends State<KelolaTempatTab> {
-  final _aktif = {for (final r in kingKong.rooms) r.nama: true};
+  Future<void> _bukaRuang([Room? asal]) async {
+    final hasil = await Navigator.pushNamed(
+      context,
+      Routes.mitraEditRuang,
+      arguments: asal,
+    );
+    if (!mounted || hasil is! Room) return;
+    setState(() {
+      if (asal == null) {
+        kingKong.rooms.add(hasil);
+      } else {
+        kingKong.rooms[kingKong.rooms.indexOf(asal)] = hasil;
+      }
+    });
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Ruang disimpan')));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -370,22 +386,26 @@ class _KelolaTempatTabState extends State<KelolaTempatTab> {
           SectionHeader(
             title: 'Ruang',
             action: '+ Tambah',
-            onAction: () => Navigator.pushNamed(context, Routes.mitraEditRuang),
+            onAction: () => _bukaRuang(),
           ),
           const SizedBox(height: Gap.x8),
           for (final r in v.rooms) ...[
             AppCard(
-              onTap: () => Navigator.pushNamed(
-                context,
-                Routes.mitraEditRuang,
-                arguments: r,
-              ),
+              onTap: () => _bukaRuang(r),
               padding: const EdgeInsets.all(12),
               child: Row(
                 children: [
                   Opacity(
-                    opacity: _aktif[r.nama]! ? 1 : 0.45,
-                    child: Photo(r.foto, width: 56, height: 56, radius: 12),
+                    opacity: r.aktif ? 1 : 0.45,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Image(
+                        image: r.foto,
+                        width: 56,
+                        height: 56,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
                   ),
                   const SizedBox(width: Gap.x12),
                   Expanded(
@@ -405,8 +425,11 @@ class _KelolaTempatTabState extends State<KelolaTempatTab> {
                     ),
                   ),
                   Switch(
-                    value: _aktif[r.nama]!,
-                    onChanged: (x) => setState(() => _aktif[r.nama] = x),
+                    value: r.aktif,
+                    onChanged: (x) => setState(
+                      () => kingKong.rooms[kingKong.rooms.indexOf(r)] = r
+                          .denganStatus(x),
+                    ),
                   ),
                 ],
               ),
@@ -463,15 +486,88 @@ class EditRuangScreen extends StatefulWidget {
 }
 
 class _EditRuangScreenState extends State<EditRuangScreen> {
+  final _pilihanFoto = [..._fotoTempat.value];
+  bool _memilihFoto = false;
+
+  Future<void> _tambahFotoRuang() async {
+    setState(() => _memilihFoto = true);
+    try {
+      final data = await _bacaFoto(context, ImageSource.gallery);
+      if (data == null || !mounted) return;
+      setState(() {
+        _fotoRuang = MemoryImage(data);
+        _pilihanFoto.insert(0, _fotoRuang);
+      });
+    } finally {
+      if (mounted) setState(() => _memilihFoto = false);
+    }
+  }
+
+  late ImageProvider _fotoRuang =
+      widget.room?.foto ?? AssetImage(kingKong.foto);
   late int _min = widget.room?.kapasitasMin ?? 10;
   late int _maks = widget.room?.kapasitasMaks ?? 20;
   late int _maksJam = widget.room?.maksJam ?? 2;
-  late final _fas = <Fasilitas>{
-    Fasilitas.privat,
-    Fasilitas.proyektor,
-    Fasilitas.colokan,
+  late final _fas = {
+    ...?widget.room?.fasilitas,
+    if (widget.room == null) ...[
+      Fasilitas.privat,
+      Fasilitas.proyektor,
+      Fasilitas.colokan,
+    ],
   };
-  bool _aktif = true;
+  late bool _aktif = widget.room?.aktif ?? true;
+  late String _nama = widget.room?.nama ?? '';
+  late String _sewa = widget.room?.sewaPerJam.toString() ?? '';
+  late String _minimum = widget.room?.minOrderPerOrang.toString() ?? '';
+
+  int? _jumlah(String input) {
+    final angka = input.trim();
+    if (angka.isEmpty) return 0;
+    if (!RegExp(r'^(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)$').hasMatch(angka)) {
+      return null;
+    }
+    return int.tryParse(angka.replaceAll('.', ''));
+  }
+
+  void _simpan() {
+    final nama = _nama.trim();
+    final sewa = _jumlah(_sewa);
+    final minimum = _jumlah(_minimum);
+    String? pesan;
+    if (nama.isEmpty) {
+      pesan = 'Isi nama ruang terlebih dahulu.';
+    } else if (kingKong.rooms.any(
+      (r) => r != widget.room && r.nama.toLowerCase() == nama.toLowerCase(),
+    )) {
+      pesan = 'Nama ruang sudah digunakan.';
+    } else if (sewa == null || minimum == null) {
+      pesan = 'Isi tarif dengan angka rupiah, misalnya 30.000.';
+    }
+    if (pesan != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(pesan)));
+      return;
+    }
+    if (!_fotoTempat.value.contains(_fotoRuang)) {
+      _fotoTempat.value = [_fotoRuang, ..._fotoTempat.value];
+    }
+    Navigator.pop(
+      context,
+      Room(
+        idJadwal: widget.room?.idJadwal ?? Object(),
+        nama: nama,
+        kapasitasMin: _min,
+        kapasitasMaks: _maks,
+        sewaPerJam: sewa!,
+        minOrderPerOrang: minimum!,
+        maksJam: _maksJam,
+        foto: _fotoRuang,
+        fasilitas: _fas.toList(),
+        aktif: _aktif,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -483,9 +579,78 @@ class _EditRuangScreenState extends State<EditRuangScreen> {
         children: [
           LabeledField(
             label: 'Nama ruang',
+            onChanged: (v) => _nama = v,
             initialValue: r?.nama,
             hint: 'Contoh: VIP Lantai 2',
             icon: LucideIcons.armchair,
+          ),
+          const SizedBox(height: Gap.x20),
+          Text('Foto ruang', style: AppText.bodyMedium),
+          const SizedBox(height: Gap.x8),
+          SizedBox(
+            height: 84 + Gap.x16,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.only(bottom: Gap.x16),
+              itemCount: _pilihanFoto.length + 1,
+              separatorBuilder: (_, _) => const SizedBox(width: Gap.x8),
+              itemBuilder: (_, index) {
+                if (index == 0) {
+                  return SizedBox(
+                    width: 84,
+                    child: OutlinedButton(
+                      onPressed: _memilihFoto ? null : _tambahFotoRuang,
+                      child: _memilihFoto
+                          ? const SizedBox.square(
+                              dimension: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(
+                              Icons.add,
+                              semanticLabel: 'Tambah foto dari perangkat',
+                            ),
+                    ),
+                  );
+                }
+                final foto = _pilihanFoto[index - 1];
+                final dipilih = _fotoRuang == foto;
+                return Semantics(
+                  button: true,
+                  selected: dipilih,
+                  label: 'Foto ruang $index',
+                  child: GestureDetector(
+                    onTap: () => setState(() => _fotoRuang = foto),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Stack(
+                        children: [
+                          Image(
+                            image: foto,
+                            width: 108,
+                            height: 84,
+                            fit: BoxFit.cover,
+                          ),
+                          if (dipilih)
+                            const Positioned(
+                              right: 4,
+                              top: 4,
+                              child: CircleAvatar(
+                                radius: 12,
+                                backgroundColor: AppColors.primary,
+                                child: Icon(
+                                  Icons.check,
+                                  size: 16,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
           const SizedBox(height: Gap.x20),
           Text('Kapasitas', style: AppText.bodyMedium),
@@ -523,6 +688,7 @@ class _EditRuangScreenState extends State<EditRuangScreen> {
               Expanded(
                 child: LabeledField(
                   label: 'Sewa per jam',
+                  onChanged: (v) => _sewa = v,
                   initialValue: r == null
                       ? ''
                       : rupiah(r.sewaPerJam, withPrefix: false),
@@ -535,6 +701,7 @@ class _EditRuangScreenState extends State<EditRuangScreen> {
               Expanded(
                 child: LabeledField(
                   label: 'Min. order/orang',
+                  onChanged: (v) => _minimum = v,
                   initialValue: r == null
                       ? ''
                       : rupiah(r.minOrderPerOrang, withPrefix: false),
@@ -600,11 +767,7 @@ class _EditRuangScreenState extends State<EditRuangScreen> {
       ),
       bottomNavigationBar: BottomActionBar(
         child: FilledButton(
-          onPressed: () {
-            ScaffoldMessenger.of(context)
-                .showSnackBar(const SnackBar(content: Text('Ruang disimpan')));
-            Navigator.pop(context);
-          },
+          onPressed: _memilihFoto ? null : _simpan,
           child: const Text('Simpan ruang'),
         ),
       ),

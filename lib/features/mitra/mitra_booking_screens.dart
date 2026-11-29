@@ -516,7 +516,8 @@ class MitraNotifikasiScreen extends StatelessWidget {
 
 /// M08 · Jadwal per ruang + M09 blokir slot.
 class JadwalTab extends StatefulWidget {
-  const JadwalTab({super.key});
+  const JadwalTab({super.key, required this.rooms});
+  final List<Room> rooms;
 
   @override
   State<JadwalTab> createState() => _JadwalTabState();
@@ -524,12 +525,12 @@ class JadwalTab extends StatefulWidget {
 
 class _JadwalTabState extends State<JadwalTab> {
   DateTime _hari = DateTime(2026, 11, 21);
-  final _blokir = <String>{'21-Privat-12'};
+  final _blokir = <(int, Object, int)>{(21, 'Privat', 12)};
 
   static const _tamu = 'Tamu';
 
   // Slot terisi per tanggal dan ruang (jam mulai → label).
-  Map<int, String> _isi(String ruang) => switch ((_hari.day, ruang)) {
+  Map<int, String> _isi(Object ruang) => switch ((_hari.day, ruang)) {
     (20, 'Privat') => {18: 'UKM Foto', 19: 'UKM Foto'},
     (20, 'Reguler') => {19: _tamu, 20: _tamu},
     (21, 'VIP') => {19: 'BEM FT', 20: 'BEM FT'},
@@ -555,7 +556,9 @@ class _JadwalTabState extends State<JadwalTab> {
                 Expanded(child: Text('Jadwal', style: AppText.h1)),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-                  onPressed: () => _blokirSheet(context),
+                  onPressed: widget.rooms.isEmpty
+                      ? null
+                      : () => _blokirSheet(context),
                   icon: const Icon(LucideIcons.ban, size: 18),
                   label: const Text('Blokir slot'),
                 ),
@@ -567,12 +570,7 @@ class _JadwalTabState extends State<JadwalTab> {
             height: 82,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(
-                Gap.x16,
-                0,
-                Gap.x16,
-                Gap.x8,
-              ),
+              padding: const EdgeInsets.fromLTRB(Gap.x16, 0, Gap.x16, Gap.x8),
               itemCount: hari.length,
               separatorBuilder: (_, _) => const SizedBox(width: Gap.x8),
               itemBuilder: (_, i) {
@@ -635,7 +633,7 @@ class _JadwalTabState extends State<JadwalTab> {
               ],
             ),
           ),
-          for (final r in kingKong.rooms) ...[
+          for (final r in widget.rooms) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 Gap.x16,
@@ -661,8 +659,8 @@ class _JadwalTabState extends State<JadwalTab> {
               ),
               itemBuilder: (_, i) {
                 final h = 10 + i;
-                final isi = _isi(r.nama)[h];
-                final blok = _blokir.contains('${_hari.day}-${r.nama}-$h');
+                final isi = _isi(r.idJadwal)[h];
+                final blok = _blokir.contains((_hari.day, r.idJadwal, h));
                 final rapatin = isi != null && isi != _tamu;
                 final bg = rapatin
                     ? AppColors.primarySoft
@@ -728,7 +726,7 @@ class _JadwalTabState extends State<JadwalTab> {
   );
 
   Future<void> _blokirSheet(BuildContext context) async {
-    var ruang = 'Reguler';
+    var ruang = widget.rooms.first;
     var mulai = 14;
     var sampai = 16;
     final ok = await showModalBottomSheet<bool>(
@@ -764,11 +762,11 @@ class _JadwalTabState extends State<JadwalTab> {
               Wrap(
                 spacing: 8,
                 children: [
-                  for (final r in kingKong.rooms)
+                  for (final r in widget.rooms)
                     PillChip(
                       label: r.nama,
-                      selected: ruang == r.nama,
-                      onTap: () => set(() => ruang = r.nama),
+                      selected: ruang == r,
+                      onTap: () => set(() => ruang = r),
                     ),
                 ],
               ),
@@ -821,13 +819,15 @@ class _JadwalTabState extends State<JadwalTab> {
     if (ok == true && mounted) {
       setState(() {
         for (var h = mulai; h < sampai; h++) {
-          _blokir.add('${_hari.day}-$ruang-$h');
+          _blokir.add((_hari.day, ruang.idJadwal, h));
         }
       });
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Ruang $ruang ${jam(mulai)}–${jam(sampai)} diblokir'),
+            content: Text(
+              'Ruang ${ruang.nama} ${jam(mulai)}–${jam(sampai)} diblokir',
+            ),
           ),
         );
       }

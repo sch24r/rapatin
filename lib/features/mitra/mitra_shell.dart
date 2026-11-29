@@ -51,7 +51,7 @@ class _MitraShellState extends State<MitraShell> {
           children: [
             MitraBerandaTab(onBooking: () => setState(() => _tab = 1)),
             const BookingMasukTab(),
-            const JadwalTab(),
+            JadwalTab(rooms: kingKong.rooms),
             const KelolaTempatTab(),
             const AkunMitraTab(),
           ],
