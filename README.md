@@ -3,7 +3,8 @@
 Proyek Mobile Technology 2026.
 
 # Dokumentasi QA
-Dokumentasi pengujian aplikasi Rapatin dapat diakses melalui link berikut:
+
+Dokumentasi pengujian aplikasi Rapatin dapat diakses melalui link di bawah:
 [Dokumentasi QA Rapatin](https://docs.google.com/spreadsheets/d/1D-OZgZMaywoNS0OxwB2LRFIbQWMlzlPmBckO_6zNMnU/edit?usp=sharing)
 
 ## Mulai berkontribusi
