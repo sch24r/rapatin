@@ -1,0 +1,418 @@
+import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../../core/format.dart';
+import '../admin_data.dart';
+import '../admin_theme.dart';
+import '../admin_widgets.dart';
+
+/// Inbox chat bantuan dari penyewa dan mitra.
+/// Nanti tersambung ke Supabase Realtime (tabel percakapan & pesan).
+class ChatPage extends StatefulWidget {
+  const ChatPage({super.key});
+
+  @override
+  State<ChatPage> createState() => _ChatPageState();
+}
+
+class _ChatPageState extends State<ChatPage> {
+  Percakapan? _pilih;
+
+  /// Yang perlu dibalas di atas, lalu yang terbaru.
+  List<Percakapan> get _daftar => [...adminStore.chat]
+    ..sort((a, b) {
+      if (a.perluDibalas != b.perluDibalas) return a.perluDibalas ? -1 : 1;
+      return b.terakhir.waktu.compareTo(a.terakhir.waktu);
+    });
+
+  @override
+  void initState() {
+    super.initState();
+    // Kunci pilihan awal supaya tidak berpindah saat daftar diurutkan ulang
+    // setelah admin membalas.
+    _pilih = _daftar.firstOrNull;
+  }
+
+  void _buka(Percakapan c) => setState(() => _pilih = c);
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: adminStore,
+      builder: (context, _) {
+        final daftar = _daftar;
+        final aktif = _pilih ?? (daftar.isEmpty ? null : daftar.first);
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              PageHeader(
+                title: 'Chat bantuan',
+                subtitle: adminStore.chatPerluDibalas == 0
+                    ? 'Semua chat sudah dibalas.'
+                    : '${adminStore.chatPerluDibalas} percakapan menunggu balasan.',
+              ),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, c) {
+                    final sempit = c.maxWidth < 900;
+                    final inbox = Panel(
+                      padding: const EdgeInsets.all(12),
+                      child: ListView(
+                        children: [
+                          for (final p in daftar)
+                            _ItemInbox(
+                              c: p,
+                              aktif: p == aktif,
+                              onTap: () => _buka(p),
+                            ),
+                        ],
+                      ),
+                    );
+                    final ruang = aktif == null
+                        ? const Panel(
+                            child: KosongState(
+                              icon: LucideIcons.messagesSquare,
+                              judul: 'Belum ada chat',
+                              pesan: 'Pesan dari penyewa dan mitra muncul di sini.',
+                            ),
+                          )
+                        : _RuangChat(key: ObjectKey(aktif), c: aktif);
+                    if (sempit) {
+                      return Column(
+                        children: [
+                          SizedBox(height: 220, child: inbox),
+                          const SizedBox(height: 12),
+                          Expanded(child: ruang),
+                        ],
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(width: 340, child: inbox),
+                        const SizedBox(width: 12),
+                        Expanded(child: ruang),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ItemInbox extends StatelessWidget {
+  const _ItemInbox({required this.c, required this.aktif, required this.onTap});
+  final Percakapan c;
+  final bool aktif;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Material(
+      color: aktif ? AdminColors.subtle : Colors.transparent,
+      borderRadius: AdminRadii.tileAll,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AdminRadii.tileAll,
+        hoverColor: AdminColors.subtle,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Inisial(c.nama, size: 40, dark: c.peran == 'Mitra'),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            c.nama,
+                            style: AdminText.tableStrong,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        Text(
+                          waktuLalu(c.terakhir.waktu),
+                          style: AdminText.caption.copyWith(fontSize: 11),
+                        ),
+                      ],
+                    ),
+                    Text(
+                      '${c.peran} · ${c.subjek}',
+                      style: AdminText.caption,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${c.terakhir.dariAdmin ? 'Kamu: ' : ''}${c.terakhir.teks}',
+                            style: c.belumDibaca > 0
+                                ? AdminText.table.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  )
+                                : AdminText.table.copyWith(
+                                    color: AdminColors.muted,
+                                  ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (c.belumDibaca > 0) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AdminColors.ink,
+                              borderRadius: AdminRadii.pillAll,
+                            ),
+                            child: Text(
+                              '${c.belumDibaca}',
+                              style: AdminText.label.copyWith(
+                                color: AdminColors.onInk,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _RuangChat extends StatefulWidget {
+  const _RuangChat({super.key, required this.c});
+  final Percakapan c;
+
+  @override
+  State<_RuangChat> createState() => _RuangChatState();
+}
+
+class _RuangChatState extends State<_RuangChat> {
+  final _ctrl = TextEditingController();
+  final _scroll = ScrollController();
+
+  static const _template = [
+    'Bukti bayarmu sedang kami cek, paling lama 1×24 jam ya.',
+    'Pembayaran sudah terverifikasi, booking-mu sekarang Lunas.',
+    'Dana akan diteruskan paling lama 2×24 jam setelah booking final.',
+    'Refund sudah kami transfer, silakan cek mutasi rekeningmu.',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    // Tandai dibaca setelah frame pertama (tidak boleh notify saat build).
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => adminStore.tandaiDibaca(widget.c),
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _kirim([String? teks]) {
+    final t = (teks ?? _ctrl.text).trim();
+    if (t.isEmpty) return;
+    adminStore.kirimPesan(widget.c, t);
+    _ctrl.clear();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) {
+        _scroll.animateTo(
+          _scroll.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.c;
+    return Panel(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+            child: Row(
+              children: [
+                Inisial(c.nama, size: 40, dark: c.peran == 'Mitra'),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(c.nama, style: AdminText.panelTitle),
+                      Text(
+                        '${c.peran} · ${c.subjek}',
+                        style: AdminText.caption,
+                      ),
+                    ],
+                  ),
+                ),
+                if (c.perluDibalas)
+                  const Pill(
+                    'Perlu dibalas',
+                    fg: AdminColors.warning,
+                    bg: AdminColors.warningSoft,
+                  )
+                else
+                  const Pill(
+                    'Sudah dibalas',
+                    fg: AdminColors.success,
+                    bg: AdminColors.successSoft,
+                  ),
+              ],
+            ),
+          ),
+          const Divider(),
+          Expanded(
+            child: ListView.builder(
+              controller: _scroll,
+              padding: const EdgeInsets.all(20),
+              itemCount: c.pesan.length,
+              itemBuilder: (context, i) => _Gelembung(p: c.pesan[i]),
+            ),
+          ),
+          const Divider(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: 34,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _template.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 6),
+                    itemBuilder: (context, i) => ActionChip(
+                      label: Text(_template[i], style: AdminText.label),
+                      onPressed: () => _ctrl.text = _template[i],
+                      backgroundColor: AdminColors.subtle,
+                      side: BorderSide.none,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: AdminRadii.pillAll,
+                      ),
+                      tooltip: 'Pakai template ini',
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _ctrl,
+                        minLines: 1,
+                        maxLines: 4,
+                        textInputAction: TextInputAction.send,
+                        onSubmitted: (_) => _kirim(),
+                        decoration: InputDecoration(
+                          hintText: 'Balas ${c.nama}…',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.filled(
+                      tooltip: 'Kirim',
+                      onPressed: _kirim,
+                      style: IconButton.styleFrom(
+                        backgroundColor: AdminColors.ink,
+                        foregroundColor: AdminColors.onInk,
+                        minimumSize: const Size(44, 44),
+                      ),
+                      icon: const Icon(LucideIcons.sendHorizontal, size: 18),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Gelembung extends StatelessWidget {
+  const _Gelembung({required this.p});
+  final Pesan p;
+
+  @override
+  Widget build(BuildContext context) {
+    final admin = p.dariAdmin;
+    return Align(
+      alignment: admin ? Alignment.centerRight : Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+          decoration: BoxDecoration(
+            color: admin ? AdminColors.ink : AdminColors.subtle,
+            borderRadius: BorderRadius.only(
+              topLeft: const Radius.circular(16),
+              topRight: const Radius.circular(16),
+              bottomLeft: Radius.circular(admin ? 16 : 4),
+              bottomRight: Radius.circular(admin ? 4 : 16),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: admin
+                ? CrossAxisAlignment.end
+                : CrossAxisAlignment.start,
+            children: [
+              Text(
+                p.teks,
+                style: AdminText.body.copyWith(
+                  color: admin ? AdminColors.onInk : AdminColors.text,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '${tanggalPendek(p.waktu)} · ${jamMenit(p.waktu)}',
+                style: AdminText.caption.copyWith(
+                  fontSize: 11,
+                  color: admin ? AdminColors.barSoft : AdminColors.muted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
