@@ -1,12 +1,12 @@
 {
-    "name": "Rapatin",
-    "short_name": "Rapatin",
+    "name": "Rapatin Admin",
+    "short_name": "Rapatin Admin",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#F0ECE7",
     "theme_color": "#2B1D14",
-    "description": "Rapatin: booking ruang rapat kafe untuk mahasiswa.",
-    "orientation": "portrait-primary",
+    "description": "Panel admin internal Rapatin.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

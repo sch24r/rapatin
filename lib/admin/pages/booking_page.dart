@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
 import '../../data/models.dart';
@@ -9,28 +10,42 @@ import '../admin_theme.dart';
 import '../admin_widgets.dart';
 
 enum _Grup {
-  semua('Semua', {}),
-  perluAdmin('Perlu admin', {
-    BookingStatus.menungguVerifikasi,
-    BookingStatus.refundDiproses,
-  }),
-  berjalan('Berjalan', {
+  semua('Semua'),
+  perluAdmin('Perlu admin'),
+  berjalan('Berjalan'),
+  selesai('Selesai'),
+  gagal('Batal & gagal');
+
+  const _Grup(this.label);
+  final String label;
+
+  static const _berjalan = {
     BookingStatus.menungguKonfirmasi,
     BookingStatus.menungguPembayaran,
     BookingStatus.lunas,
-  }),
-  selesai('Selesai', {BookingStatus.selesai, BookingStatus.refundSelesai}),
-  gagal('Batal & gagal', {
-    BookingStatus.ditolak,
-    BookingStatus.kedaluwarsa,
-    BookingStatus.dibatalkan,
-  });
+  };
 
-  const _Grup(this.label, this.status);
-  final String label;
-  final Set<BookingStatus> status;
-
-  bool cocok(Booking b) => status.isEmpty || status.contains(b.status);
+  /// Booking yang dibatalkan setelah lunas dikelompokkan menurut status
+  /// refund-nya (`pembatalan.status`), bukan status booking.
+  bool cocok(AdminStore s, Booking b) {
+    final refund = b.status == BookingStatus.dibatalkan
+        ? s.refundUntuk(b.kode)
+        : null;
+    return switch (this) {
+      semua => true,
+      perluAdmin =>
+        b.status == BookingStatus.menungguVerifikasi ||
+            refund?.status == StatusRefund.diproses,
+      berjalan => _berjalan.contains(b.status),
+      selesai =>
+        b.status == BookingStatus.selesai ||
+            refund?.status == StatusRefund.selesai,
+      gagal =>
+        b.status == BookingStatus.ditolak ||
+            b.status == BookingStatus.kedaluwarsa ||
+            (b.status == BookingStatus.dibatalkan && refund == null),
+    };
+  }
 }
 
 class BookingPage extends StatefulWidget {
@@ -67,7 +82,11 @@ class _BookingPageState extends State<BookingPage> {
     final kode = widget.kodeAwal;
     if (kode != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        final b = adminStore.bookings.where((b) => b.kode == kode).firstOrNull;
+        final b = context
+            .read<AdminStore>()
+            .bookings
+            .where((b) => b.kode == kode)
+            .firstOrNull;
         if (b != null && mounted) _buka(b);
       });
     }
@@ -79,10 +98,10 @@ class _BookingPageState extends State<BookingPage> {
     super.dispose();
   }
 
-  List<Booking> get _hasil {
+  List<Booking> _hasil(AdminStore s) {
     final q = _cari.toLowerCase();
-    return adminStore.bookings
-        .where(_grup.cocok)
+    return s.bookings
+        .where((b) => _grup.cocok(s, b))
         .where(
           (b) =>
               q.isEmpty ||
@@ -120,180 +139,163 @@ class _BookingPageState extends State<BookingPage> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: adminStore,
-      builder: (context, _) {
-        final hasil = _hasil;
-        final jumlahHalaman = (hasil.length / _perHalaman).ceil().clamp(1, 999);
-        final halaman = _halaman.clamp(0, jumlahHalaman - 1);
-        final tampil = hasil
-            .skip(halaman * _perHalaman)
-            .take(_perHalaman)
-            .toList();
+    final store = context.watch<AdminStore>();
+    final hasil = _hasil(store);
+    final jumlahHalaman = (hasil.length / _perHalaman).ceil().clamp(1, 999);
+    final halaman = _halaman.clamp(0, jumlahHalaman - 1);
+    final tampil = hasil.skip(halaman * _perHalaman).take(_perHalaman).toList();
 
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(8, 12, 8, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              PageHeader(
-                title: 'Semua booking',
-                subtitle:
-                    '${adminStore.bookings.length} booking tercatat. Klik baris untuk melihat rincian biaya.',
-              ),
-              Panel(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PageHeader(
+            title: 'Semua booking',
+            subtitle:
+                '${store.bookings.length} booking tercatat. Klik baris untuk melihat rincian biaya.',
+          ),
+          Panel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        SegmenPil<_Grup>(
-                          pilihan: [
-                            for (final g in _Grup.values)
-                              (
-                                g,
-                                g == _Grup.semua
-                                    ? g.label
-                                    : '${g.label} · ${adminStore.bookings.where(g.cocok).length}',
-                              ),
-                          ],
-                          nilai: _grup,
-                          onChanged: (g) => setState(() {
-                            _grup = g;
-                            _halaman = 0;
-                          }),
-                        ),
-                        SizedBox(
-                          width: 280,
-                          child: TextField(
-                            controller: _cariCtrl,
-                            onChanged: (v) => setState(() {
-                              _cari = v.trim();
-                              _halaman = 0;
-                            }),
-                            decoration: InputDecoration(
-                              hintText: 'Cari kode, acara, organisasi, tempat',
-                              prefixIcon: const Icon(
-                                LucideIcons.search,
-                                size: 16,
-                              ),
-                              suffixIcon: _cari.isEmpty
-                                  ? null
-                                  : IconButton(
-                                      tooltip: 'Hapus pencarian',
-                                      icon: const Icon(LucideIcons.x, size: 16),
-                                      onPressed: () => setState(() {
-                                        _cariCtrl.clear();
-                                        _cari = '';
-                                      }),
-                                    ),
-                            ),
+                    SegmenPil<_Grup>(
+                      pilihan: [
+                        for (final g in _Grup.values)
+                          (
+                            g,
+                            g == _Grup.semua
+                                ? g.label
+                                : '${g.label} · ${store.bookings.where((b) => g.cocok(store, b)).length}',
                           ),
-                        ),
                       ],
+                      nilai: _grup,
+                      onChanged: (g) => setState(() {
+                        _grup = g;
+                        _halaman = 0;
+                      }),
                     ),
-                    const SizedBox(height: 16),
-                    if (tampil.isEmpty)
-                      KosongState(
-                        icon: LucideIcons.searchX,
-                        judul: 'Tidak ada booking yang cocok',
-                        pesan: _cari.isEmpty
-                            ? 'Belum ada booking di kelompok ini.'
-                            : 'Coba kata kunci lain atau pilih kelompok "Semua".',
-                      )
-                    else
-                      TabelGeser(
-                        minimum: 960,
-                        child: Column(
-                          children: [
-                            const TabelHeader(kolom: _kolom),
-                            for (final b in tampil)
-                              TabelBaris(
-                                kolom: _kolom,
-                                onTap: () => _buka(b),
-                                sel: [
-                                  Text(b.kode, style: AdminText.mono),
-                                  SelDuaBaris(b.acara, b.organisasi),
-                                  SelDuaBaris(b.venue.nama, b.room.nama),
-                                  Text(
-                                    jadwalBooking(b),
-                                    style: AdminText.table,
-                                  ),
-                                  Text('${b.orang}', style: AdminText.table),
-                                  Text(
-                                    rupiah(b.total),
-                                    style: AdminText.tableStrong,
-                                  ),
-                                  Pill.booking(b.status),
-                                ],
-                              ),
-                          ],
+                    SizedBox(
+                      width: 280,
+                      child: TextField(
+                        controller: _cariCtrl,
+                        onChanged: (v) => setState(() {
+                          _cari = v.trim();
+                          _halaman = 0;
+                        }),
+                        decoration: InputDecoration(
+                          hintText: 'Cari kode, acara, organisasi, tempat',
+                          prefixIcon: const Icon(LucideIcons.search, size: 16),
+                          suffixIcon: _cari.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Hapus pencarian',
+                                  icon: const Icon(LucideIcons.x, size: 16),
+                                  onPressed: () => setState(() {
+                                    _cariCtrl.clear();
+                                    _cari = '';
+                                  }),
+                                ),
                         ),
                       ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Text(
-                          hasil.isEmpty
-                              ? ''
-                              : '${halaman * _perHalaman + 1}–${halaman * _perHalaman + tampil.length} dari ${hasil.length}',
-                          style: AdminText.caption,
-                        ),
-                        const Spacer(),
-                        IconButton(
-                          tooltip: 'Halaman sebelumnya',
-                          onPressed: halaman == 0
-                              ? null
-                              : () => setState(() => _halaman = halaman - 1),
-                          icon: const Icon(LucideIcons.chevronLeft, size: 18),
-                        ),
-                        Text(
-                          '${halaman + 1} / $jumlahHalaman',
-                          style: AdminText.label,
-                        ),
-                        IconButton(
-                          tooltip: 'Halaman berikutnya',
-                          onPressed: halaman >= jumlahHalaman - 1
-                              ? null
-                              : () => setState(() => _halaman = halaman + 1),
-                          icon: const Icon(LucideIcons.chevronRight, size: 18),
-                        ),
-                      ],
                     ),
                   ],
                 ),
-              ),
-            ],
+                const SizedBox(height: 16),
+                if (tampil.isEmpty)
+                  KosongState(
+                    icon: LucideIcons.searchX,
+                    judul: 'Tidak ada booking yang cocok',
+                    pesan: _cari.isEmpty
+                        ? 'Belum ada booking di kelompok ini.'
+                        : 'Coba kata kunci lain atau pilih kelompok "Semua".',
+                  )
+                else
+                  TabelGeser(
+                    minimum: 960,
+                    child: Column(
+                      children: [
+                        const TabelHeader(kolom: _kolom),
+                        for (final b in tampil)
+                          TabelBaris(
+                            kolom: _kolom,
+                            onTap: () => _buka(b),
+                            sel: [
+                              Text(b.kode, style: AdminText.mono),
+                              SelDuaBaris(b.acara, b.organisasi),
+                              SelDuaBaris(b.venue.nama, b.room.nama),
+                              Text(jadwalBooking(b), style: AdminText.table),
+                              Text('${b.orang}', style: AdminText.table),
+                              Text(
+                                rupiah(b.total),
+                                style: AdminText.tableStrong,
+                              ),
+                              Pill.label(store.labelStatus(b)),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Text(
+                      hasil.isEmpty
+                          ? ''
+                          : '${halaman * _perHalaman + 1}–${halaman * _perHalaman + tampil.length} dari ${hasil.length}',
+                      style: AdminText.caption,
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      tooltip: 'Halaman sebelumnya',
+                      onPressed: halaman == 0
+                          ? null
+                          : () => setState(() => _halaman = halaman - 1),
+                      icon: const Icon(LucideIcons.chevronLeft, size: 18),
+                    ),
+                    Text(
+                      '${halaman + 1} / $jumlahHalaman',
+                      style: AdminText.label,
+                    ),
+                    IconButton(
+                      tooltip: 'Halaman berikutnya',
+                      onPressed: halaman >= jumlahHalaman - 1
+                          ? null
+                          : () => setState(() => _halaman = halaman + 1),
+                      icon: const Icon(LucideIcons.chevronRight, size: 18),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        );
-      },
+        ],
+      ),
     );
   }
 }
 
 // ───────────────────────── Detail (panel samping) ─────────────────────────
 
-bool _dibayar(BookingStatus s) =>
-    s == BookingStatus.lunas || s == BookingStatus.selesai;
-
-bool _direfund(BookingStatus s) =>
-    s == BookingStatus.refundDiproses || s == BookingStatus.refundSelesai;
-
-/// Lunas/selesai: biaya layanan + fee mitra. Refund: biaya layanan tidak
-/// dikembalikan. Selain itu belum ada uang masuk.
-int _pendapatan(BookingStatus s) {
-  if (_dibayar(s)) return Booking.biayaLayanan + Booking.feeMitra;
-  if (_direfund(s)) return Booking.biayaLayanan;
-  return 0;
-}
-
-String _ketPendapatan(BookingStatus s) {
-  if (_dibayar(s)) return 'Biaya layanan + fee mitra';
-  if (_direfund(s)) return 'Hanya biaya layanan (booking dibatalkan)';
+/// Keterangan di bawah angka pendapatan; angkanya dari
+/// [AdminStore.pendapatanRapatin].
+String _ketPendapatan(AdminStore s, Booking b) {
+  if (s.dibayar(b)) {
+    return 'Biaya layanan + fee mitra − kode unik ${rupiah(b.kodeUnik)}';
+  }
+  final refund = b.status == BookingStatus.dibatalkan
+      ? s.refundUntuk(b.kode)
+      : null;
+  if (refund?.status == StatusRefund.selesai) {
+    return 'Hanya biaya layanan (tidak ikut direfund)';
+  }
+  if (refund != null) return 'Menunggu refund ditransfer';
   return 'Belum ada pembayaran masuk';
 }
 
@@ -303,7 +305,8 @@ class _DetailBooking extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final b = adminStore.booking(kode);
+    final store = context.watch<AdminStore>();
+    final b = store.booking(kode);
     return Material(
       color: AdminColors.panel,
       borderRadius: const BorderRadius.horizontal(
@@ -339,7 +342,7 @@ class _DetailBooking extends StatelessWidget {
               const SizedBox(height: 6),
               Align(
                 alignment: Alignment.centerLeft,
-                child: Pill.booking(b.status),
+                child: Pill.label(store.labelStatus(b)),
               ),
               const SizedBox(height: 16),
               Text(b.acara, style: AdminText.panelTitle),
@@ -378,7 +381,7 @@ class _DetailBooking extends StatelessWidget {
               const Divider(height: 16),
               RincianRow('Total', rupiah(b.total), strong: true),
               const SizedBox(height: 20),
-              if (_dibayar(b.status)) ...[
+              if (store.dibayar(b)) ...[
                 Text('Bagian mitra', style: AdminText.label),
                 const SizedBox(height: 4),
                 RincianRow('Pendapatan kotor', rupiah(b.kotor)),
@@ -407,14 +410,14 @@ class _DetailBooking extends StatelessWidget {
                         children: [
                           Text('Pendapatan Rapatin', style: AdminText.table),
                           Text(
-                            _ketPendapatan(b.status),
+                            _ketPendapatan(store, b),
                             style: AdminText.caption,
                           ),
                         ],
                       ),
                     ),
                     Text(
-                      rupiah(_pendapatan(b.status)),
+                      rupiah(store.pendapatanRapatin(b)),
                       style: AdminText.tableStrong,
                     ),
                   ],
