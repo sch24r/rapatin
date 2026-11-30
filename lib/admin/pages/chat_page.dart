@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
 import '../admin_data.dart';
@@ -19,7 +20,7 @@ class _ChatPageState extends State<ChatPage> {
   Percakapan? _pilih;
 
   /// Yang perlu dibalas di atas, lalu yang terbaru.
-  List<Percakapan> get _daftar => [...adminStore.chat]
+  List<Percakapan> _daftar(AdminStore s) => [...s.chat]
     ..sort((a, b) {
       if (a.perluDibalas != b.perluDibalas) return a.perluDibalas ? -1 : 1;
       return b.terakhir.waktu.compareTo(a.terakhir.waktu);
@@ -30,79 +31,75 @@ class _ChatPageState extends State<ChatPage> {
     super.initState();
     // Kunci pilihan awal supaya tidak berpindah saat daftar diurutkan ulang
     // setelah admin membalas.
-    _pilih = _daftar.firstOrNull;
+    _pilih = _daftar(context.read<AdminStore>()).firstOrNull;
   }
 
   void _buka(Percakapan c) => setState(() => _pilih = c);
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: adminStore,
-      builder: (context, _) {
-        final daftar = _daftar;
-        final aktif = _pilih ?? (daftar.isEmpty ? null : daftar.first);
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              PageHeader(
-                title: 'Chat bantuan',
-                subtitle: adminStore.chatPerluDibalas == 0
-                    ? 'Semua chat sudah dibalas.'
-                    : '${adminStore.chatPerluDibalas} percakapan menunggu balasan.',
-              ),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, c) {
-                    final sempit = c.maxWidth < 900;
-                    final inbox = Panel(
-                      padding: const EdgeInsets.all(12),
-                      child: ListView(
-                        children: [
-                          for (final p in daftar)
-                            _ItemInbox(
-                              c: p,
-                              aktif: p == aktif,
-                              onTap: () => _buka(p),
-                            ),
-                        ],
-                      ),
-                    );
-                    final ruang = aktif == null
-                        ? const Panel(
-                            child: KosongState(
-                              icon: LucideIcons.messagesSquare,
-                              judul: 'Belum ada chat',
-                              pesan: 'Pesan dari penyewa dan mitra muncul di sini.',
-                            ),
-                          )
-                        : _RuangChat(key: ObjectKey(aktif), c: aktif);
-                    if (sempit) {
-                      return Column(
-                        children: [
-                          SizedBox(height: 220, child: inbox),
-                          const SizedBox(height: 12),
-                          Expanded(child: ruang),
-                        ],
-                      );
-                    }
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SizedBox(width: 340, child: inbox),
-                        const SizedBox(width: 12),
-                        Expanded(child: ruang),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ],
+    final store = context.watch<AdminStore>();
+    final daftar = _daftar(store);
+    final aktif = _pilih ?? (daftar.isEmpty ? null : daftar.first);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PageHeader(
+            title: 'Chat bantuan',
+            subtitle: store.chatPerluDibalas == 0
+                ? 'Semua chat sudah dibalas.'
+                : '${store.chatPerluDibalas} percakapan menunggu balasan.',
           ),
-        );
-      },
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, c) {
+                final sempit = c.maxWidth < 900;
+                final inbox = Panel(
+                  padding: const EdgeInsets.all(12),
+                  child: ListView(
+                    children: [
+                      for (final p in daftar)
+                        _ItemInbox(
+                          c: p,
+                          aktif: p == aktif,
+                          onTap: () => _buka(p),
+                        ),
+                    ],
+                  ),
+                );
+                final ruang = aktif == null
+                    ? const Panel(
+                        child: KosongState(
+                          icon: LucideIcons.messagesSquare,
+                          judul: 'Belum ada chat',
+                          pesan: 'Pesan dari penyewa dan mitra muncul di sini.',
+                        ),
+                      )
+                    : _RuangChat(key: ObjectKey(aktif), c: aktif);
+                if (sempit) {
+                  return Column(
+                    children: [
+                      SizedBox(height: 220, child: inbox),
+                      const SizedBox(height: 12),
+                      Expanded(child: ruang),
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(width: 340, child: inbox),
+                    const SizedBox(width: 12),
+                    Expanded(child: ruang),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -229,9 +226,9 @@ class _RuangChatState extends State<_RuangChat> {
   void initState() {
     super.initState();
     // Tandai dibaca setelah frame pertama (tidak boleh notify saat build).
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => adminStore.tandaiDibaca(widget.c),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<AdminStore>().tandaiDibaca(widget.c);
+    });
   }
 
   @override
@@ -244,7 +241,7 @@ class _RuangChatState extends State<_RuangChat> {
   void _kirim([String? teks]) {
     final t = (teks ?? _ctrl.text).trim();
     if (t.isEmpty) return;
-    adminStore.kirimPesan(widget.c, t);
+    context.read<AdminStore>().kirimPesan(widget.c, t);
     _ctrl.clear();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
