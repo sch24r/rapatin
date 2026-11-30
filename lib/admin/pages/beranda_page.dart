@@ -4,8 +4,10 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
+import '../../data/models.dart';
 import '../admin_data.dart';
 import '../admin_theme.dart';
 import '../admin_widgets.dart';
@@ -23,56 +25,52 @@ class BerandaPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: adminStore,
-      builder: (context, _) {
-        final s = adminStore;
-        final now = DateTime.now();
-        final tugas =
-            s.verifikasiMenunggu.length +
-            s.refundMenunggu.length +
-            s.pencairanMenunggu.length +
-            s.chatPerluDibalas;
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(8, 12, 8, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              PageHeader(
-                title: '${_sapaan(now)}, Admin',
-                subtitle: tugas == 0
-                    ? '${tanggalPendek(now)} · Semua antrian beres.'
-                    : '${tanggalPendek(now)} · $tugas tugas menunggu, mulai dari yang tenggatnya paling dekat.',
-              ),
-              _QuickStats(store: s),
-              const SizedBox(height: 12),
-              LayoutBuilder(
-                builder: (context, c) {
-                  final chart = _PanelStatistik(store: s);
-                  final antrian = _PanelAntrian(store: s);
-                  if (c.maxWidth < 1000) {
-                    return Column(
-                      children: [chart, const SizedBox(height: 12), antrian],
-                    );
-                  }
-                  return IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(flex: 3, child: chart),
-                        const SizedBox(width: 12),
-                        Expanded(flex: 2, child: antrian),
-                      ],
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 12),
-              _PanelBookingTerbaru(store: s),
-            ],
+    final s = context.watch<AdminStore>();
+    final now = DateTime.now();
+    final tugas =
+        s.verifikasiMenunggu.length +
+        s.tempatMenunggu.length +
+        s.refundMenunggu.length +
+        s.pencairanMenunggu.length +
+        s.chatPerluDibalas;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PageHeader(
+            title: '${_sapaan(now)}, Admin',
+            subtitle: tugas == 0
+                ? '${tanggalPendek(now)} · Semua antrian beres.'
+                : '${tanggalPendek(now)} · $tugas tugas menunggu, mulai dari yang tenggatnya paling dekat.',
           ),
-        );
-      },
+          _QuickStats(store: s),
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (context, c) {
+              final chart = _PanelStatistik(store: s);
+              final antrian = _PanelAntrian(store: s);
+              if (c.maxWidth < 1000) {
+                return Column(
+                  children: [chart, const SizedBox(height: 12), antrian],
+                );
+              }
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(flex: 3, child: chart),
+                    const SizedBox(width: 12),
+                    Expanded(flex: 2, child: antrian),
+                  ],
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          _PanelBookingTerbaru(store: s),
+        ],
+      ),
     );
   }
 }
@@ -97,6 +95,13 @@ class _QuickStats extends StatelessWidget {
         highlight: true,
         alert: _adaTerlambat(s.verifikasiMenunggu.map((v) => v.tenggat)),
         onTap: () => context.go('/verifikasi'),
+      ),
+      StatTile(
+        icon: LucideIcons.store,
+        value: '${s.tempatMenunggu.length}',
+        label: 'Tempat menunggu\nverifikasi',
+        alert: _adaTerlambat(s.tempatMenunggu.map((t) => t.tenggat)),
+        onTap: () => context.go('/tempat'),
       ),
       StatTile(
         icon: LucideIcons.undo2,
@@ -127,7 +132,8 @@ class _QuickStats extends StatelessWidget {
       StatTile(
         icon: LucideIcons.trendingUp,
         value: rupiahShort(s.pendapatanBulanIni),
-        label: 'Pendapatan Rapatin\n${namaBulan[s.sekarang.month - 1]}',
+        // Pendapatan Rapatin (biaya layanan + fee − kode unik) bulan ini.
+        label: 'Pendapatan\n${namaBulan[s.sekarang.month - 1]}',
       ),
     ];
 
@@ -142,7 +148,7 @@ class _QuickStats extends StatelessWidget {
           const SizedBox(height: 16),
           LayoutBuilder(
             builder: (context, c) {
-              final kolom = c.maxWidth >= 900 ? 6 : (c.maxWidth >= 520 ? 3 : 2);
+              final kolom = c.maxWidth >= 980 ? 7 : (c.maxWidth >= 520 ? 4 : 2);
               const gap = 10.0;
               final w = (c.maxWidth - gap * (kolom - 1)) / kolom;
               return Wrap(
@@ -416,8 +422,15 @@ class _PanelBookingTerbaru extends StatelessWidget {
       store.sekarang.month,
       store.sekarang.day,
     );
+    const batal = {
+      BookingStatus.dibatalkan,
+      BookingStatus.ditolak,
+      BookingStatus.kedaluwarsa,
+    };
     final daftar =
-        store.bookings.where((b) => !b.tanggal.isBefore(now)).toList()
+        store.bookings
+            .where((b) => !b.tanggal.isBefore(now) && !batal.contains(b.status))
+            .toList()
           ..sort((a, b) {
             final t = a.tanggal.compareTo(b.tanggal);
             return t != 0 ? t : a.jamMulai.compareTo(b.jamMulai);
@@ -451,7 +464,7 @@ class _PanelBookingTerbaru extends StatelessWidget {
                       SelDuaBaris(b.venue.nama, b.room.nama),
                       Text(jadwalBooking(b), style: AdminText.table),
                       Text(rupiah(b.total), style: AdminText.tableStrong),
-                      Pill.booking(b.status),
+                      Pill.label(store.labelStatus(b)),
                     ],
                   ),
               ],

@@ -48,10 +48,13 @@ flutter build web -t lib/main_admin.dart -o build/admin_web   # build statis
 Isi `lib/admin/`:
 
 - `admin_theme.dart`: token visual dashboard (monokrom hangat, aksen espresso dari token app).
-- `admin_data.dart`: data contoh dan `AdminStore` (verifikasi bayar, refund, pencairan, chat). Nanti diganti query Supabase.
+- `admin_data.dart`: data contoh dan `AdminStore` (verifikasi bayar, verifikasi tempat, refund, pencairan, chat). Nama status mengikuti ERD. Nanti diganti query Supabase.
+- State memakai **Provider**: `AdminStore` disediakan di `AdminApp`, dibaca dengan `context.watch<AdminStore>()`.
 - `admin_shell.dart`: sidebar dan kerangka halaman. `admin_app.dart`: routing `go_router` (URL hash, mis. `/#/verifikasi`).
-- `pages/`: Beranda (antrian tugas), Verifikasi bayar, Refund, Pencairan mitra, Semua booking, Chat bantuan.
+- `pages/`: Beranda (antrian tugas), Verifikasi bayar, Verifikasi tempat, Refund, Pencairan mitra, Semua booking, Chat bantuan.
 
 Model dan rumus biaya (`Booking.total`, `bersih`, fee) diambil dari `lib/data/models.dart`, jadi angkanya selalu sama dengan app.
+
+Perubahan skema untuk dashboard (kolom baru, `log_admin`, `is_admin()`, RLS admin, kebijakan Storage bukti bayar) ada di `supabase/migrations/`. Baca catatan di bagian atas file sebelum menjalankannya, karena migrasi itu mengaktifkan RLS.
 
 Layar Detail booking punya panel **Simulasi demo** untuk memajukan status (mitra menerima, admin verifikasi, dan seterusnya) saat presentasi, karena backend belum tersambung.

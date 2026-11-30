@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../core/format.dart';
 import '../data/models.dart';
+import 'admin_data.dart';
 import 'admin_theme.dart';
 
 // ───────────────────────── Format waktu ─────────────────────────
@@ -234,7 +235,9 @@ class Pill extends StatelessWidget {
   final Color bg;
   final IconData? icon;
 
-  factory Pill.booking(BookingStatus s) => Pill(s.label, fg: s.fg, bg: s.bg);
+  /// Status booking. Pakai `store.labelStatus(b)`, bukan `b.status`, supaya
+  /// booking yang dibatalkan tampil sebagai "Refund diproses/selesai".
+  factory Pill.label(LabelStatus l) => Pill(l.teks, fg: l.fg, bg: l.bg);
 
   @override
   Widget build(BuildContext context) => Container(

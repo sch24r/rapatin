@@ -100,6 +100,8 @@ Table tempat {
   foto jsonb [note: 'array URL Supabase Storage, maks. 8']
   status_verifikasi verifikasi_status [not null, default: 'menunggu']
   catatan_verifikasi text [note: 'alasan jika admin menolak']
+  diverifikasi_oleh uuid [ref: > profiles.id, note: 'admin yang menyetujui/menolak']
+  diverifikasi_at timestamptz
   created_at timestamptz [default: `now()`]
 }
 
@@ -193,7 +195,9 @@ Table booking {
 Table pembayaran {
   id uuid [pk]
   id_booking uuid [not null, ref: > booking.id, note: 'Bisa lebih dari 1 jika bukti ditolak lalu diunggah ulang']
-  bukti_url text [not null]
+  bukti_url text [not null, note: 'path di bucket privat payment-proofs']
+  nominal_transfer integer [not null, note: 'diisi penyewa saat unggah bukti']
+  bank_pengirim varchar(50) [not null, note: 'contoh: Mandiri, BCA, GoPay']
   status pembayaran_status [not null, default: 'menunggu_verifikasi']
   alasan_tolak text
   id_admin uuid [ref: > profiles.id]
@@ -208,7 +212,11 @@ Table pembatalan {
   alasan text
   nominal_refund integer [not null]
   status refund_status [not null, default: 'diproses']
-  bukti_transfer_url text
+  bank_tujuan varchar(50) [not null, note: 'bank/e-wallet penyewa, diisi di form pembatalan']
+  no_rekening_tujuan varchar(50) [not null]
+  nama_rekening_tujuan varchar(150) [not null]
+  referensi_transfer varchar(100) [note: 'no. referensi transfer refund, diisi admin']
+  bukti_transfer_url text [note: 'opsional']
   id_admin uuid [ref: > profiles.id]
   diajukan_at timestamptz [default: `now()`]
   selesai_at timestamptz
@@ -223,7 +231,8 @@ Table pencairan {
   nominal_bersih integer [not null]
   status pencairan_status [not null, default: 'ditahan']
   siap_cair_at timestamptz [not null, note: '= booking.batas_pembatalan']
-  bukti_transfer_url text
+  referensi_transfer varchar(100) [note: 'no. referensi transfer ke mitra, diisi admin. Satu transfer bisa mencakup beberapa booking']
+  bukti_transfer_url text [note: 'opsional, bucket payout-proofs']
   id_admin uuid [ref: > profiles.id]
   dicairkan_at timestamptz
 }
@@ -250,6 +259,21 @@ Table notifikasi {
   isi text
   sudah_dibaca boolean [not null, default: false]
   created_at timestamptz [default: `now()`]
+}
+
+// ======================================
+// 6. LOG ADMIN
+// ======================================
+
+Table log_admin {
+  id uuid [pk]
+  id_admin uuid [not null, ref: > profiles.id]
+  aksi varchar(50) [not null, note: 'terima_pembayaran, tolak_pembayaran, refund, cairkan, verifikasi_tempat']
+  tabel varchar(50) [not null]
+  id_baris uuid [not null]
+  keterangan text
+  created_at timestamptz [default: `now()`]
+  Note: 'Diisi otomatis oleh fungsi RPC admin (supabase/migrations)'
 }
 
 // ======================================
@@ -284,4 +308,8 @@ TableGroup Uang [color: #C0392B] {
 
 TableGroup Feedback [color: #7A6A5D] {
   rating
+}
+
+TableGroup Admin [color: #2B1D14] {
+  log_admin
 }
