@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
 import '../../data/models.dart';
@@ -20,21 +21,18 @@ class _VerifikasiPageState extends State<VerifikasiPage> {
   var _filter = _Filter.menunggu;
   Verifikasi? _pilih;
 
-  List<Verifikasi> get _daftar => _filter == _Filter.menunggu
-      ? adminStore.verifikasiMenunggu
-      : (adminStore.verifikasi
-            .where((v) => v.status != StatusAntrian.menunggu)
-            .toList()
+  List<Verifikasi> _daftar(AdminStore s) => _filter == _Filter.menunggu
+      ? s.verifikasiMenunggu
+      : (s.verifikasi.where((v) => v.status != StatusAntrian.menunggu).toList()
           ..sort((a, b) => b.diproses!.compareTo(a.diproses!)));
 
-  Verifikasi? get _aktif {
-    final d = _daftar;
+  Verifikasi? _aktif(List<Verifikasi> d) {
     if (_pilih != null && d.contains(_pilih)) return _pilih;
     return d.isEmpty ? null : d.first;
   }
 
   void _terima(Verifikasi v) {
-    adminStore.terimaPembayaran(v);
+    context.read<AdminStore>().terimaPembayaran(v);
     setState(() => _pilih = null);
     kabari(context, '${v.booking.kode} lunas. Penyewa dan mitra diberi tahu.');
   }
@@ -45,7 +43,7 @@ class _VerifikasiPageState extends State<VerifikasiPage> {
       builder: (_) => _DialogTolak(v: v),
     );
     if (alasan == null || !mounted) return;
-    adminStore.tolakPembayaran(v, alasan);
+    context.read<AdminStore>().tolakPembayaran(v, alasan);
     setState(() => _pilih = null);
     kabari(
       context,
@@ -55,87 +53,82 @@ class _VerifikasiPageState extends State<VerifikasiPage> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: adminStore,
-      builder: (context, _) {
-        final daftar = _daftar;
-        final aktif = _aktif;
-        final jumlahMenunggu = adminStore.verifikasiMenunggu.length;
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const PageHeader(
-                title: 'Verifikasi pembayaran',
-                subtitle: 'Cocokkan nominal dan kode unik dengan mutasi rekening QRIS Rapatin. Tenggat 1×24 jam.',
-              ),
-              Expanded(
-                child: DaftarDetail(
-                  daftar: Panel(
-                    padding: const EdgeInsets.fromLTRB(14, 16, 14, 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SegmenPil<_Filter>(
-                          pilihan: [
-                            (_Filter.menunggu, 'Menunggu · $jumlahMenunggu'),
-                            (_Filter.diproses, 'Sudah diproses'),
-                          ],
-                          nilai: _filter,
-                          onChanged: (f) => setState(() {
-                            _filter = f;
-                            _pilih = null;
-                          }),
-                        ),
-                        const SizedBox(height: 12),
-                        Expanded(
-                          child: daftar.isEmpty
-                              ? KosongState(
-                                  icon: LucideIcons.circleCheck,
-                                  judul: _filter == _Filter.menunggu
-                                      ? 'Semua bukti bayar sudah diverifikasi'
-                                      : 'Belum ada yang diproses',
-                                  pesan: _filter == _Filter.menunggu
-                                      ? 'Bukti baru dari penyewa akan muncul di sini.'
-                                      : 'Bukti yang diterima atau ditolak tercatat di sini.',
-                                )
-                              : ListView(
-                                  children: [
-                                    for (final v in daftar)
-                                      KartuAntrian(
-                                        terpilih: v == aktif,
-                                        onTap: () => setState(() => _pilih = v),
-                                        child: _ItemDaftar(v: v),
-                                      ),
-                                  ],
-                                ),
-                        ),
+    final store = context.watch<AdminStore>();
+    final daftar = _daftar(store);
+    final aktif = _aktif(daftar);
+    final jumlahMenunggu = store.verifikasiMenunggu.length;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const PageHeader(
+            title: 'Verifikasi pembayaran',
+            subtitle: 'Cocokkan nominal dan kode unik dengan mutasi rekening QRIS Rapatin. Tenggat 1×24 jam.',
+          ),
+          Expanded(
+            child: DaftarDetail(
+              daftar: Panel(
+                padding: const EdgeInsets.fromLTRB(14, 16, 14, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SegmenPil<_Filter>(
+                      pilihan: [
+                        (_Filter.menunggu, 'Menunggu · $jumlahMenunggu'),
+                        (_Filter.diproses, 'Sudah diproses'),
                       ],
+                      nilai: _filter,
+                      onChanged: (f) => setState(() {
+                        _filter = f;
+                        _pilih = null;
+                      }),
                     ),
-                  ),
-                  detail: aktif == null
-                      ? const Panel(
-                          child: KosongState(
-                            icon: LucideIcons.receiptText,
-                            judul: 'Pilih bukti bayar',
-                            pesan:
-                                'Detail dan tombol verifikasi muncul di sini.',
-                          ),
-                        )
-                      : _Detail(
-                          key: ValueKey(aktif.booking.kode),
-                          v: aktif,
-                          onTerima: () => _terima(aktif),
-                          onTolak: () => _tolak(aktif),
-                        ),
+                    const SizedBox(height: 12),
+                    Expanded(
+                      child: daftar.isEmpty
+                          ? KosongState(
+                              icon: LucideIcons.circleCheck,
+                              judul: _filter == _Filter.menunggu
+                                  ? 'Semua bukti bayar sudah diverifikasi'
+                                  : 'Belum ada yang diproses',
+                              pesan: _filter == _Filter.menunggu
+                                  ? 'Bukti baru dari penyewa akan muncul di sini.'
+                                  : 'Bukti yang diterima atau ditolak tercatat di sini.',
+                            )
+                          : ListView(
+                              children: [
+                                for (final v in daftar)
+                                  KartuAntrian(
+                                    terpilih: v == aktif,
+                                    onTap: () => setState(() => _pilih = v),
+                                    child: _ItemDaftar(v: v),
+                                  ),
+                              ],
+                            ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 12),
-            ],
+              detail: aktif == null
+                  ? const Panel(
+                      child: KosongState(
+                        icon: LucideIcons.receiptText,
+                        judul: 'Pilih bukti bayar',
+                        pesan: 'Detail dan tombol verifikasi muncul di sini.',
+                      ),
+                    )
+                  : _Detail(
+                      key: ValueKey(aktif.booking.kode),
+                      v: aktif,
+                      onTerima: () => _terima(aktif),
+                      onTolak: () => _tolak(aktif),
+                    ),
+            ),
           ),
-        );
-      },
+          const SizedBox(height: 12),
+        ],
+      ),
     );
   }
 }
@@ -222,6 +215,7 @@ class _DetailState extends State<_Detail> {
     final v = widget.v;
     final b = v.booking;
     final menunggu = v.status == StatusAntrian.menunggu;
+    final store = context.watch<AdminStore>();
 
     return Panel(
       padding: const EdgeInsets.all(24),
@@ -234,7 +228,7 @@ class _DetailState extends State<_Detail> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(b.kode, style: AdminText.mono.copyWith(fontSize: 20)),
-              Pill.booking(b.status),
+              Pill.label(store.labelStatus(b)),
               if (menunggu) SlaPill(tenggat: v.tenggat),
             ],
           ),
@@ -363,7 +357,9 @@ class _Pencocokan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final b = v.booking;
-    final kodeUnik = b.kodeUnik.toString().padLeft(3, '0');
+    // Kode unik MENGURANGI total, jadi 3 digit yang dicocokkan adalah
+    // 3 digit terakhir total, bukan kode uniknya.
+    final tigaDigit = (b.total % 1000).toString().padLeft(3, '0');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -418,7 +414,7 @@ class _Pencocokan extends StatelessWidget {
         RincianRow('Total', rupiah(b.total), strong: true),
         const SizedBox(height: 6),
         Text(
-          '3 digit terakhir transfer harus $kodeUnik.',
+          '3 digit terakhir transfer harus $tigaDigit.',
           style: AdminText.caption,
         ),
       ],

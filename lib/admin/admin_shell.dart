@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 
 import 'admin_data.dart';
 import 'admin_theme.dart';
@@ -23,6 +24,12 @@ final _menu = <_Menu>[
     'Verifikasi bayar',
     LucideIcons.receiptText,
     (s) => s.verifikasiMenunggu.length,
+  ),
+  _Menu(
+    '/tempat',
+    'Verifikasi tempat',
+    LucideIcons.store,
+    (s) => s.tempatMenunggu.length,
   ),
   _Menu('/refund', 'Refund', LucideIcons.undo2, (s) => s.refundMenunggu.length),
   _Menu(
@@ -79,6 +86,7 @@ class _Sidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final store = context.watch<AdminStore>();
     return Container(
       width: ringkas ? 76 : 248,
       padding: EdgeInsets.symmetric(
@@ -89,27 +97,24 @@ class _Sidebar extends StatelessWidget {
         color: AdminColors.panel,
         borderRadius: AdminRadii.panelAll,
       ),
-      child: ListenableBuilder(
-        listenable: adminStore,
-        builder: (context, _) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Logo(ringkas: ringkas),
-            const SizedBox(height: 28),
-            for (final m in _menu)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: _NavItem(
-                  menu: m,
-                  aktif: _aktif(m.path),
-                  ringkas: ringkas,
-                  jumlah: m.hitung?.call(adminStore) ?? 0,
-                ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Logo(ringkas: ringkas),
+          const SizedBox(height: 28),
+          for (final m in _menu)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: _NavItem(
+                menu: m,
+                aktif: _aktif(m.path),
+                ringkas: ringkas,
+                jumlah: m.hitung?.call(store) ?? 0,
               ),
-            const Spacer(),
-            _ProfilAdmin(ringkas: ringkas),
-          ],
-        ),
+            ),
+          const Spacer(),
+          _ProfilAdmin(ringkas: ringkas),
+        ],
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
 import '../../data/models.dart';
@@ -20,15 +21,12 @@ class _RefundPageState extends State<RefundPage> {
   var _filter = _Filter.menunggu;
   Refund? _pilih;
 
-  List<Refund> get _daftar => _filter == _Filter.menunggu
-      ? adminStore.refundMenunggu
-      : (adminStore.refund
-            .where((r) => r.status != StatusAntrian.menunggu)
-            .toList()
-          ..sort((a, b) => b.diproses!.compareTo(a.diproses!)));
+  List<Refund> _daftar(AdminStore s) => _filter == _Filter.menunggu
+      ? s.refundMenunggu
+      : (s.refund.where((r) => r.status == StatusRefund.selesai).toList()
+          ..sort((a, b) => b.selesaiAt!.compareTo(a.selesaiAt!)));
 
-  Refund? get _aktif {
-    final d = _daftar;
+  Refund? _aktif(List<Refund> d) {
     if (_pilih != null && d.contains(_pilih)) return _pilih;
     return d.isEmpty ? null : d.first;
   }
@@ -42,94 +40,87 @@ class _RefundPageState extends State<RefundPage> {
       tombol: 'Refund selesai',
     );
     if (ref == null || !mounted) return;
-    adminStore.selesaikanRefund(r, ref);
+    context.read<AdminStore>().selesaikanRefund(r, ref);
     setState(() => _pilih = null);
     kabari(context, 'Refund ${r.booking.kode} selesai. Penyewa diberi tahu.');
   }
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: adminStore,
-      builder: (context, _) {
-        final daftar = _daftar;
-        final aktif = _aktif;
-        final totalMenunggu = adminStore.refundMenunggu.fold(
-          0,
-          (s, r) => s + r.nominal,
-        );
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              PageHeader(
-                title: 'Pembatalan & refund',
-                subtitle: adminStore.refundMenunggu.isEmpty
-                    ? 'Tidak ada refund yang perlu ditransfer.'
-                    : '${rupiah(totalMenunggu)} perlu dikembalikan ke ${adminStore.refundMenunggu.length} penyewa. Dana kembali penuh dikurangi biaya layanan.',
-              ),
-              Expanded(
-                child: DaftarDetail(
-                  daftar: Panel(
-                    padding: const EdgeInsets.fromLTRB(14, 16, 14, 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SegmenPil<_Filter>(
-                          pilihan: [
-                            (
-                              _Filter.menunggu,
-                              'Perlu ditransfer · ${adminStore.refundMenunggu.length}',
-                            ),
-                            (_Filter.selesai, 'Selesai'),
-                          ],
-                          nilai: _filter,
-                          onChanged: (f) => setState(() {
-                            _filter = f;
-                            _pilih = null;
-                          }),
+    final store = context.watch<AdminStore>();
+    final daftar = _daftar(store);
+    final aktif = _aktif(daftar);
+    final totalMenunggu = store.refundMenunggu.fold(0, (s, r) => s + r.nominal);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PageHeader(
+            title: 'Pembatalan & refund',
+            subtitle: store.refundMenunggu.isEmpty
+                ? 'Tidak ada refund yang perlu ditransfer.'
+                : '${rupiah(totalMenunggu)} perlu dikembalikan ke ${store.refundMenunggu.length} penyewa. Dana kembali penuh dikurangi biaya layanan.',
+          ),
+          Expanded(
+            child: DaftarDetail(
+              daftar: Panel(
+                padding: const EdgeInsets.fromLTRB(14, 16, 14, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SegmenPil<_Filter>(
+                      pilihan: [
+                        (
+                          _Filter.menunggu,
+                          'Perlu ditransfer · ${store.refundMenunggu.length}',
                         ),
-                        const SizedBox(height: 12),
-                        Expanded(
-                          child: daftar.isEmpty
-                              ? KosongState(
-                                  icon: LucideIcons.circleCheck,
-                                  judul: _filter == _Filter.menunggu
-                                      ? 'Semua refund sudah ditransfer'
-                                      : 'Belum ada refund selesai',
-                                  pesan: 'Pengajuan pembatalan dari penyewa muncul di sini.',
-                                )
-                              : ListView(
-                                  children: [
-                                    for (final r in daftar)
-                                      KartuAntrian(
-                                        terpilih: r == aktif,
-                                        onTap: () => setState(() => _pilih = r),
-                                        child: _ItemDaftar(r: r),
-                                      ),
-                                  ],
-                                ),
-                        ),
+                        (_Filter.selesai, 'Selesai'),
                       ],
+                      nilai: _filter,
+                      onChanged: (f) => setState(() {
+                        _filter = f;
+                        _pilih = null;
+                      }),
                     ),
-                  ),
-                  detail: aktif == null
-                      ? const Panel(
-                          child: KosongState(
-                            icon: LucideIcons.undo2,
-                            judul: 'Pilih pengajuan',
-                            pesan: 'Rincian refund dan rekening tujuan muncul di sini.',
-                          ),
-                        )
-                      : _Detail(r: aktif, onSelesai: () => _selesaikan(aktif)),
+                    const SizedBox(height: 12),
+                    Expanded(
+                      child: daftar.isEmpty
+                          ? KosongState(
+                              icon: LucideIcons.circleCheck,
+                              judul: _filter == _Filter.menunggu
+                                  ? 'Semua refund sudah ditransfer'
+                                  : 'Belum ada refund selesai',
+                              pesan: 'Pengajuan pembatalan dari penyewa muncul di sini.',
+                            )
+                          : ListView(
+                              children: [
+                                for (final r in daftar)
+                                  KartuAntrian(
+                                    terpilih: r == aktif,
+                                    onTap: () => setState(() => _pilih = r),
+                                    child: _ItemDaftar(r: r),
+                                  ),
+                              ],
+                            ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 12),
-            ],
+              detail: aktif == null
+                  ? const Panel(
+                      child: KosongState(
+                        icon: LucideIcons.undo2,
+                        judul: 'Pilih pengajuan',
+                        pesan: 'Rincian refund dan rekening tujuan muncul di sini.',
+                      ),
+                    )
+                  : _Detail(r: aktif, onSelesai: () => _selesaikan(aktif)),
+            ),
           ),
-        );
-      },
+          const SizedBox(height: 12),
+        ],
+      ),
     );
   }
 }
@@ -146,7 +137,7 @@ class _ItemDaftar extends StatelessWidget {
         children: [
           Text(r.booking.kode, style: AdminText.mono),
           const Spacer(),
-          if (r.status == StatusAntrian.menunggu)
+          if (r.status == StatusRefund.diproses)
             SlaPill(tenggat: r.tenggat)
           else
             const Pill(
@@ -178,7 +169,8 @@ class _Detail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final b = r.booking;
-    final menunggu = r.status == StatusAntrian.menunggu;
+    final store = context.watch<AdminStore>();
+    final menunggu = r.status == StatusRefund.diproses;
     return Panel(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -190,7 +182,7 @@ class _Detail extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(b.kode, style: AdminText.mono.copyWith(fontSize: 20)),
-              Pill.booking(b.status),
+              Pill.label(store.labelStatus(b)),
               if (menunggu) SlaPill(tenggat: r.tenggat),
             ],
           ),
@@ -206,7 +198,7 @@ class _Detail extends StatelessWidget {
               child: PitaHasil(
                 ok: true,
                 judul: 'Refund sudah ditransfer',
-                pesan: 'Ref. ${r.referensi} · ${tanggalJam(r.diproses!)}',
+                pesan: 'Ref. ${r.referensi} · ${tanggalJam(r.selesaiAt!)}',
               ),
             ),
           Container(
