@@ -63,7 +63,9 @@ class _VerifikasiPageState extends State<VerifikasiPage> {
     final store = context.watch<AdminStore>();
     final daftar = _daftar(store);
     final aktif = _aktif(daftar);
-    final jumlahMenunggu = store.verifikasiMenunggu.length;
+    final menunggu = store.verifikasiMenunggu;
+    final jumlahMenunggu = menunggu.length;
+    final sekarang = DateTime.now();
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
       child: Column(
@@ -73,8 +75,34 @@ class _VerifikasiPageState extends State<VerifikasiPage> {
             title: 'Verifikasi pembayaran',
             subtitle: 'Cocokkan nominal dan kode unik dengan mutasi rekening QRIS Rapatin. Tenggat 1×24 jam.',
           ),
+          BarisRingkas(
+            kartu: [
+              KartuRingkas(
+                LucideIcons300.receiptText,
+                rupiah(menunggu.fold(0, (s, v) => s + v.nominalTransfer)),
+                '$jumlahMenunggu bukti menunggu',
+              ),
+              KartuRingkas(
+                LucideIcons300.circleAlert,
+                '${menunggu.where((v) => !v.cocok).length}',
+                'Nominal tidak cocok',
+                bahaya: menunggu.any((v) => !v.cocok),
+              ),
+              KartuRingkas(
+                LucideIcons300.triangleAlert,
+                '${menunggu.where((v) => v.tenggat.isBefore(sekarang)).length}',
+                'Lewat tenggat',
+                bahaya: menunggu.any((v) => v.tenggat.isBefore(sekarang)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           Expanded(
             child: DaftarDetail(
+              terbuka: _pilih != null && daftar.contains(_pilih),
+              onTutup: () => setState(() => _pilih = null),
+              onGeser: (arah) =>
+                  setState(() => _pilih = geserPilihan(daftar, aktif, arah)),
               daftar: Panel(
                 padding: const EdgeInsets.fromLTRB(14, 16, 14, 8),
                 child: Column(
@@ -224,9 +252,8 @@ class _DetailState extends State<_Detail> {
     final menunggu = v.status == StatusAntrian.menunggu;
     final store = context.watch<AdminStore>();
 
-    return Panel(
-      padding: const EdgeInsets.all(24),
-      child: Column(
+    return PanelDetail(
+      kepala: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Wrap(
@@ -244,88 +271,94 @@ class _DetailState extends State<_Detail> {
             'Diunggah ${waktuLalu(v.diunggah)} oleh ${v.namaPenyewa} · ${b.organisasi}',
             style: AdminText.caption,
           ),
-          const SizedBox(height: 20),
-          if (v.status == StatusAntrian.selesai)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: PitaHasil(
-                ok: true,
-                judul: 'Pembayaran diterima',
-                pesan:
-                    'Diverifikasi ${tanggalJam(v.diproses!)}. Booking berstatus Lunas.',
-              ),
+        ],
+      ),
+      isi: [
+        const SizedBox(height: 20),
+        if (v.status == StatusAntrian.selesai)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: PitaHasil(
+              ok: true,
+              judul: 'Pembayaran diterima',
+              pesan:
+                  'Diverifikasi ${tanggalJam(v.diproses!)}. Booking berstatus Lunas.',
             ),
-          if (v.status == StatusAntrian.ditolak)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: PitaHasil(
-                ok: false,
-                judul: 'Bukti ditolak',
-                pesan: '${v.alasanTolak} · ${tanggalJam(v.diproses!)}',
-              ),
+          ),
+        if (v.status == StatusAntrian.ditolak)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: PitaHasil(
+              ok: false,
+              judul: 'Bukti ditolak',
+              pesan: '${v.alasanTolak} · ${tanggalJam(v.diproses!)}',
             ),
-          LayoutBuilder(
-            builder: (context, c) {
-              final bukti = _BuktiTransfer(v: v);
-              final cocok = _Pencocokan(v: v);
-              if (c.maxWidth < 640) {
-                return Column(
-                  children: [cocok, const SizedBox(height: 16), bukti],
-                );
-              }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(width: 260, child: bukti),
-                  const SizedBox(width: 20),
-                  Expanded(child: cocok),
-                ],
+          ),
+        LayoutBuilder(
+          builder: (context, c) {
+            final bukti = _BuktiTransfer(v: v);
+            final cocok = _Pencocokan(v: v);
+            if (c.maxWidth < 640) {
+              return Column(
+                children: [cocok, const SizedBox(height: 16), bukti],
               );
-            },
-          ),
-          const SizedBox(height: 20),
-          const Divider(),
-          const SizedBox(height: 16),
-          Text('Booking', style: AdminText.panelTitle),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 32,
-            runSpacing: 14,
-            children: [
-              InfoItem('Acara', b.acara),
-              InfoItem('Tempat', '${b.venue.nama} · ${b.room.nama}'),
-              InfoItem('Jadwal', jadwalBooking(b)),
-              InfoItem('Peserta', '${b.orang} orang'),
-            ],
-          ),
-          if (menunggu) ...[
-            const SizedBox(height: 24),
-            Container(
-              decoration: BoxDecoration(
-                color: AdminColors.subtle,
-                borderRadius: AdminRadii.tileAll,
-              ),
-              child: CheckboxListTile(
-                value: _mutasiDicek,
-                onChanged: (x) => setState(() => _mutasiDicek = x ?? false),
-                controlAffinity: ListTileControlAffinity.leading,
-                shape: RoundedRectangleBorder(borderRadius: AdminRadii.tileAll),
-                title: Text(
-                  'Dana ${rupiah(v.nominalTransfer)} dari ${v.bankPengirim} sudah ada di mutasi rekening Rapatin',
-                  style: AdminText.body,
-                ),
-                subtitle: Text(
-                  'Wajib dicentang sebelum menerima. Bukti gambar saja tidak cukup.',
-                  style: AdminText.caption,
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Wrap(
-              alignment: WrapAlignment.end,
-              spacing: 8,
-              runSpacing: 8,
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                SizedBox(width: 260, child: bukti),
+                const SizedBox(width: 20),
+                Expanded(child: cocok),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 20),
+        const Divider(),
+        const SizedBox(height: 16),
+        Text('Booking', style: AdminText.panelTitle),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 32,
+          runSpacing: 14,
+          children: [
+            InfoItem('Acara', b.acara),
+            InfoItem('Tempat', '${b.venue.nama} · ${b.room.nama}'),
+            InfoItem('Jadwal', jadwalBooking(b)),
+            InfoItem('Peserta', '${b.orang} orang'),
+          ],
+        ),
+      ],
+      aksi: !menunggu
+          ? null
+          : BarAksi(
+              lebarBaris: 760,
+              awal: Container(
+                decoration: BoxDecoration(
+                  color: _mutasiDicek
+                      ? AdminColors.successSoft
+                      : AdminColors.subtle,
+                  borderRadius: AdminRadii.tileAll,
+                ),
+                child: CheckboxListTile(
+                  value: _mutasiDicek,
+                  onChanged: (x) => setState(() => _mutasiDicek = x ?? false),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  dense: true,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AdminRadii.tileAll,
+                  ),
+                  title: Text(
+                    'Dana ${rupiah(v.nominalTransfer)} dari ${v.bankPengirim} sudah ada di mutasi rekening Rapatin',
+                    style: AdminText.body,
+                  ),
+                  subtitle: Text(
+                    'Wajib dicentang sebelum menerima. Bukti gambar saja tidak cukup.',
+                    style: AdminText.caption,
+                  ),
+                ),
+              ),
+              tombol: [
                 GhostButton(
                   label: 'Tolak bukti',
                   icon: LucideIcons300.x,
@@ -349,9 +382,6 @@ class _DetailState extends State<_Detail> {
                   ),
               ],
             ),
-          ],
-        ],
-      ),
     );
   }
 }

@@ -22,7 +22,10 @@ String waktuLalu(DateTime t, [DateTime? now]) {
 
 /// "Sab, 21 Nov · 19.00–21.00"
 String jadwalBooking(Booking b) =>
-    '${tanggalPendek(b.tanggal)} · ${jam(b.jamMulai)}–${jam(b.jamSelesai)}';
+    '${tanggalPendek(b.tanggal)} · ${jamBooking(b)}';
+
+/// "19.00–21.00"
+String jamBooking(Booking b) => '${jam(b.jamMulai)}–${jam(b.jamSelesai)}';
 
 // ───────────────────────── Panel ─────────────────────────
 
@@ -793,18 +796,40 @@ class TabelBaris extends StatelessWidget {
 }
 
 /// Tabel tetap terbaca di layar sempit: lebar minimum + geser horizontal.
-class TabelGeser extends StatelessWidget {
+/// Tabel yang bisa digeser ke samping bila layar lebih sempit dari
+/// [minimum]. Scrollbar selalu tampil supaya admin tahu masih ada kolom
+/// di kanan (tanpa ini kolom Status tampak "hilang").
+class TabelGeser extends StatefulWidget {
   const TabelGeser({super.key, required this.child, this.minimum = 860});
   final Widget child;
   final double minimum;
 
   @override
+  State<TabelGeser> createState() => _TabelGeserState();
+}
+
+class _TabelGeserState extends State<TabelGeser> {
+  final _gulir = ScrollController();
+
+  @override
+  void dispose() {
+    _gulir.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) {
-      if (c.maxWidth >= minimum) return child;
-      return SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: SizedBox(width: minimum, child: child),
+      if (c.maxWidth >= widget.minimum) return widget.child;
+      return Scrollbar(
+        controller: _gulir,
+        thumbVisibility: true,
+        child: SingleChildScrollView(
+          controller: _gulir,
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.only(bottom: 14),
+          child: SizedBox(width: widget.minimum, child: widget.child),
+        ),
       );
     },
   );
@@ -838,48 +863,408 @@ class SelDuaBaris extends StatelessWidget {
   );
 }
 
-// ───────────────────────── Daftar + detail ─────────────────────────
+// ───────────────────────── Pintasan keyboard ─────────────────────────
 
-/// Layout antrian: daftar di kiri, detail item terpilih di kanan.
-/// Di layar sempit keduanya ditumpuk.
-class DaftarDetail extends StatelessWidget {
-  const DaftarDetail({
+/// Menjaga fokus keyboard di halaman supaya pintasan (↑/↓, Esc, /) langsung
+/// jalan saat halaman dibuka, dan kembali aktif setelah halaman diklik.
+class FokusHalaman extends StatefulWidget {
+  const FokusHalaman({
     super.key,
-    required this.daftar,
-    required this.detail,
-    this.lebarDaftar = 360,
+    required this.child,
+    this.bindings = const {},
+    this.onKeyEvent,
   });
 
-  final Widget daftar;
-  final Widget detail;
-  final double lebarDaftar;
+  final Widget child;
+  final Map<ShortcutActivator, VoidCallback> bindings;
+  final FocusOnKeyEventCallback? onKeyEvent;
+
+  @override
+  State<FokusHalaman> createState() => _FokusHalamanState();
+}
+
+class _FokusHalamanState extends State<FokusHalaman> {
+  final _node = FocusNode(debugLabel: 'halaman');
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_node.hasFocus) _node.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    behavior: HitTestBehavior.translucent,
+    onPointerDown: (_) {
+      if (!_node.hasFocus) _node.requestFocus();
+    },
+    child: CallbackShortcuts(
+      bindings: widget.bindings,
+      child: Focus(
+        focusNode: _node,
+        onKeyEvent: widget.onKeyEvent,
+        child: widget.child,
+      ),
+    ),
+  );
+}
+
+// ───────────────────────── Ringkasan antrian ─────────────────────────
+
+/// Kartu angka ringkas di atas antrian (total, jumlah, lewat tenggat).
+class KartuRingkas extends StatelessWidget {
+  const KartuRingkas(
+    this.icon,
+    this.nilai,
+    this.label, {
+    super.key,
+    this.bahaya = false,
+  });
+
+  final IconData icon;
+  final String nilai;
+  final String label;
+  final bool bahaya;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: AdminColors.panel,
+      borderRadius: AdminRadii.panelAll,
+    ),
+    child: Row(
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: bahaya ? AdminColors.dangerSoft : AdminColors.subtle,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            icon,
+            size: 18,
+            color: bahaya ? AdminColors.danger : AdminColors.text,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                nilai,
+                style: AdminText.panelTitle.copyWith(
+                  color: bahaya ? AdminColors.danger : null,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(
+                label,
+                style: AdminText.caption,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Deretan [KartuRingkas]: lebar tetap 240 di layar lebar, dibagi rata
+/// bila layar sempit supaya tetap satu baris.
+class BarisRingkas extends StatelessWidget {
+  const BarisRingkas({super.key, required this.kartu});
+  final List<KartuRingkas> kartu;
+
+  static const _lebar = 240.0;
+  static const _jarak = 12.0;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) {
-      if (c.maxWidth < 900) {
-        return ListView(
-          children: [
-            SizedBox(height: 360, child: daftar),
-            const SizedBox(height: 12),
-            detail,
-          ],
+      final perlu = kartu.length * _lebar + (kartu.length - 1) * _jarak;
+      if (c.maxWidth >= perlu) {
+        return Wrap(
+          spacing: _jarak,
+          children: [for (final k in kartu) SizedBox(width: _lebar, child: k)],
         );
       }
       return Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(width: lebarDaftar, child: daftar),
-          const SizedBox(width: 12),
-          Expanded(child: SingleChildScrollView(child: detail)),
+          for (var i = 0; i < kartu.length; i++) ...[
+            if (i > 0) const SizedBox(width: _jarak),
+            Expanded(child: kartu[i]),
+          ],
         ],
       );
     },
   );
 }
 
-/// Kartu item di daftar antrian.
-class KartuAntrian extends StatelessWidget {
+// ───────────────────────── Daftar + detail ─────────────────────────
+
+/// Item sebelum/sesudah [aktif] di [daftar] untuk navigasi ↑/↓.
+T? geserPilihan<T>(List<T> daftar, T? aktif, int arah) {
+  if (daftar.isEmpty) return null;
+  final i = aktif == null ? -1 : daftar.indexOf(aktif);
+  if (i < 0) return daftar.first;
+  return daftar[(i + arah).clamp(0, daftar.length - 1)];
+}
+
+/// Layout antrian: daftar di kiri, detail item terpilih di kanan.
+///
+/// Di layar sempit (tablet) daftar memakai tinggi penuh dan detail muncul
+/// sebagai panel samping di atasnya saat [terbuka]; tutup lewat tombol ×,
+/// klik area gelap, atau Esc. ↑/↓ memindah pilihan lewat [onGeser].
+class DaftarDetail extends StatelessWidget {
+  const DaftarDetail({
+    super.key,
+    required this.daftar,
+    required this.detail,
+    this.lebarDaftar = 360,
+    this.terbuka = false,
+    this.onTutup,
+    this.onGeser,
+  });
+
+  final Widget daftar;
+  final Widget detail;
+  final double lebarDaftar;
+
+  /// Apakah item dipilih secara eksplisit (dipakai di layar sempit).
+  final bool terbuka;
+  final VoidCallback? onTutup;
+  final ValueChanged<int>? onGeser;
+
+  static const batasSempit = 900.0;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      final sempit = c.maxWidth < batasSempit;
+      final tutup = sempit && terbuka ? onTutup : null;
+      final Widget isi;
+      if (sempit) {
+        isi = Stack(
+          children: [
+            Positioned.fill(child: daftar),
+            if (terbuka) ...[
+              Positioned.fill(
+                child: GestureDetector(
+                  onTap: onTutup,
+                  child: const ColoredBox(color: Color(0x401F1611)),
+                ),
+              ),
+              Positioned(
+                top: 0,
+                bottom: 0,
+                right: 0,
+                width: (c.maxWidth - 48).clamp(320.0, 680.0),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: 1),
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, t, child) => FractionalTranslation(
+                    translation: Offset((1 - t) * 0.06, 0),
+                    child: Opacity(opacity: t, child: child),
+                  ),
+                  child: _TutupDetail(onTutup: onTutup, child: detail),
+                ),
+              ),
+            ],
+          ],
+        );
+      } else {
+        isi = Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(width: lebarDaftar, child: daftar),
+            const SizedBox(width: 12),
+            Expanded(child: detail),
+          ],
+        );
+      }
+      return FokusHalaman(
+        bindings: {
+          if (onGeser != null) ...{
+            const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                onGeser!(1),
+            const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                onGeser!(-1),
+          },
+          const SingleActivator(LogicalKeyboardKey.escape): ?tutup,
+        },
+        child: isi,
+      );
+    },
+  );
+}
+
+/// Memberi tahu [PanelDetail] bahwa ia tampil sebagai panel samping yang
+/// bisa ditutup.
+class _TutupDetail extends InheritedWidget {
+  const _TutupDetail({required this.onTutup, required super.child});
+  final VoidCallback? onTutup;
+
+  static VoidCallback? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_TutupDetail>()?.onTutup;
+
+  @override
+  bool updateShouldNotify(_TutupDetail old) => old.onTutup != onTutup;
+}
+
+/// Panel detail antrian. [isi] bisa di-scroll, sedangkan [aksi] menempel
+/// di bawah panel supaya tombol keputusan selalu terlihat tanpa scroll.
+class PanelDetail extends StatefulWidget {
+  const PanelDetail({
+    super.key,
+    required this.kepala,
+    required this.isi,
+    this.aksi,
+  });
+
+  final Widget kepala;
+  final List<Widget> isi;
+  final Widget? aksi;
+
+  @override
+  State<PanelDetail> createState() => _PanelDetailState();
+}
+
+class _PanelDetailState extends State<PanelDetail> {
+  final _gulir = ScrollController();
+
+  @override
+  void dispose() {
+    _gulir.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tutup = _TutupDetail.of(context);
+    final aksi = widget.aksi;
+    return Panel(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Scrollbar(
+              controller: _gulir,
+              child: SingleChildScrollView(
+                controller: _gulir,
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (tutup == null)
+                      widget.kepala
+                    else
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: widget.kepala),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            tooltip: 'Tutup (Esc)',
+                            onPressed: tutup,
+                            icon: const Icon(LucideIcons300.x, size: 18),
+                          ),
+                        ],
+                      ),
+                    ...widget.isi,
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (aksi != null)
+            DecoratedBox(
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: AdminColors.line)),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 14, 24, 16),
+                child: aksi,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Isi bar aksi [PanelDetail]: keterangan atau [awal] di kiri, tombol di
+/// kanan. Bila lebar kurang dari [lebarBaris], keduanya ditumpuk.
+class BarAksi extends StatelessWidget {
+  const BarAksi({
+    super.key,
+    required this.tombol,
+    this.keterangan,
+    this.awal,
+    this.lebarBaris = 560,
+  });
+
+  final List<Widget> tombol;
+  final String? keterangan;
+  final Widget? awal;
+  final double lebarBaris;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      final kiri =
+          awal ??
+          (keterangan == null
+              ? null
+              : Text(keterangan!, style: AdminText.caption));
+      final kanan = Wrap(
+        alignment: WrapAlignment.end,
+        spacing: 8,
+        runSpacing: 8,
+        children: tombol,
+      );
+      if (kiri == null) {
+        return Align(alignment: Alignment.centerRight, child: kanan);
+      }
+      if (c.maxWidth < lebarBaris) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            kiri,
+            const SizedBox(height: 12),
+            Align(alignment: Alignment.centerRight, child: kanan),
+          ],
+        );
+      }
+      return Row(
+        children: [
+          Expanded(child: kiri),
+          const SizedBox(width: 16),
+          kanan,
+        ],
+      );
+    },
+  );
+}
+
+/// Kartu item di daftar antrian. Saat terpilih (mis. lewat ↑/↓), kartu
+/// digulir supaya tetap terlihat.
+class KartuAntrian extends StatefulWidget {
   const KartuAntrian({
     super.key,
     required this.terpilih,
@@ -892,29 +1277,58 @@ class KartuAntrian extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 6),
-    child: Material(
-      color: terpilih ? AdminColors.inkSoft : AdminColors.panel,
-      borderRadius: AdminRadii.tileAll,
-      child: InkWell(
-        onTap: onTap,
+  State<KartuAntrian> createState() => _KartuAntrianState();
+}
+
+class _KartuAntrianState extends State<KartuAntrian> {
+  @override
+  void didUpdateWidget(KartuAntrian old) {
+    super.didUpdateWidget(old);
+    if (widget.terpilih && !old.terpilih) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        await Scrollable.ensureVisible(
+          context,
+          duration: const Duration(milliseconds: 150),
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        );
+        if (!mounted) return;
+        await Scrollable.ensureVisible(
+          context,
+          duration: const Duration(milliseconds: 150),
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+        );
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final terpilih = widget.terpilih;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: terpilih ? AdminColors.inkSoft : AdminColors.panel,
         borderRadius: AdminRadii.tileAll,
-        hoverColor: AdminColors.subtle,
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: AdminRadii.tileAll,
-            border: Border.all(
-              color: terpilih ? AdminColors.ink : AdminColors.line,
-              width: terpilih ? 1.5 : 1,
+        child: InkWell(
+          onTap: widget.onTap,
+          borderRadius: AdminRadii.tileAll,
+          hoverColor: AdminColors.subtle,
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: AdminRadii.tileAll,
+              border: Border.all(
+                color: terpilih ? AdminColors.ink : AdminColors.line,
+                width: terpilih ? 1.5 : 1,
+              ),
             ),
+            child: widget.child,
           ),
-          child: child,
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Pita hasil di detail item yang sudah diproses.
