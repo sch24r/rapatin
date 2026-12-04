@@ -3,9 +3,10 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
-import 'admin_data.dart';
+import 'admin_store.dart';
 import 'admin_theme.dart';
 import 'admin_widgets.dart';
+import 'data/auth_service.dart';
 
 class _Menu {
   const _Menu(this.path, this.label, this.icon, [this.hitung]);
@@ -67,7 +68,7 @@ class AdminShell extends StatelessWidget {
             children: [
               _Sidebar(location: location, ringkas: ringkas),
               const SizedBox(width: 12),
-              Expanded(child: SelectionArea(child: child)),
+              Expanded(child: _Konten(child: child)),
             ],
           ),
         ),
@@ -100,7 +101,9 @@ class _Sidebar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Logo(ringkas: ringkas),
+          ringkas
+              ? const Center(child: TandaRapatin())
+              : const MerekRapatin(),
           const SizedBox(height: 28),
           for (final m in _menu)
             Padding(
@@ -116,50 +119,6 @@ class _Sidebar extends StatelessWidget {
           _ProfilAdmin(ringkas: ringkas),
         ],
       ),
-    );
-  }
-}
-
-class _Logo extends StatelessWidget {
-  const _Logo({required this.ringkas});
-  final bool ringkas;
-
-  @override
-  Widget build(BuildContext context) {
-    final tanda = Container(
-      width: 36,
-      height: 36,
-      decoration: BoxDecoration(
-        color: AdminColors.ink,
-        borderRadius: BorderRadius.circular(11),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        'R',
-        style: AdminText.panelTitle.copyWith(
-          color: AdminColors.onInk,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-    if (ringkas) return Center(child: tanda);
-    return Row(
-      children: [
-        tanda,
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Rapatin',
-                style: AdminText.panelTitle.copyWith(height: 1.1),
-              ),
-              Text('Panel admin', style: AdminText.caption),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }
@@ -276,29 +235,142 @@ class _ProfilAdmin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const nama = 'Admin Rapatin';
-    if (ringkas) return const Center(child: Inisial(nama, dark: true));
+    final auth = context.watch<AuthService>();
+    final admin = auth.pengguna;
+    final nama = admin?.nama ?? 'Admin';
+    final keluar = IconButton(
+      tooltip: 'Keluar',
+      onPressed: auth.keluar,
+      icon: const Icon(LucideIcons.logOut, size: 18),
+      color: AdminColors.muted,
+      style: IconButton.styleFrom(minimumSize: const Size(40, 40)),
+    );
+    if (ringkas) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Tooltip(message: nama, child: Inisial(nama, dark: true)),
+          const SizedBox(height: 6),
+          keluar,
+        ],
+      );
+    }
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
       decoration: BoxDecoration(
         color: AdminColors.subtle,
         borderRadius: AdminRadii.tileAll,
       ),
       child: Row(
         children: [
-          const Inisial(nama, dark: true),
+          Inisial(nama, dark: true),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(nama, style: AdminText.tableStrong),
-                Text('Operasional', style: AdminText.caption),
+                Text(
+                  nama,
+                  style: AdminText.tableStrong,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  admin?.jabatan ?? '',
+                  style: AdminText.caption,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ],
             ),
           ),
+          keluar,
         ],
       ),
     );
   }
+}
+
+/// Area halaman. Selama data pertama dimuat atau bila gagal, halaman
+/// diganti status memuat/galat (sidebar tetap bisa dipakai).
+class _Konten extends StatelessWidget {
+  const _Konten({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<AdminStore>();
+    return switch (store.status) {
+      StatusMuat.siap => SelectionArea(child: child),
+      StatusMuat.memuat => const _StatusPanel(
+        ikon: null,
+        judul: 'Memuat data…',
+        isi: 'Mengambil antrian terbaru.',
+      ),
+      StatusMuat.gagal => _StatusPanel(
+        ikon: LucideIcons.cloudOff,
+        judul: 'Data gagal dimuat',
+        isi: store.galat ?? 'Coba lagi beberapa saat lagi.',
+        aksi: InkButton(
+          label: 'Coba lagi',
+          icon: LucideIcons.refreshCw,
+          onPressed: store.muat,
+        ),
+      ),
+    };
+  }
+}
+
+class _StatusPanel extends StatelessWidget {
+  const _StatusPanel({
+    required this.ikon,
+    required this.judul,
+    required this.isi,
+    this.aksi,
+  });
+
+  /// Null: tampilkan indikator berputar.
+  final IconData? ikon;
+  final String judul;
+  final String isi;
+  final Widget? aksi;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: AdminColors.panel,
+      borderRadius: AdminRadii.panelAll,
+    ),
+    alignment: Alignment.center,
+    padding: const EdgeInsets.all(24),
+    child: Semantics(
+      liveRegion: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 48,
+            height: 48,
+            child: ikon == null
+                ? const Padding(
+                    padding: EdgeInsets.all(10),
+                    child: CircularProgressIndicator(strokeWidth: 3),
+                  )
+                : DecoratedBox(
+                    decoration: const BoxDecoration(
+                      color: AdminColors.dangerSoft,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(ikon, size: 22, color: AdminColors.danger),
+                  ),
+          ),
+          const SizedBox(height: 14),
+          Text(judul, style: AdminText.panelTitle, textAlign: TextAlign.center),
+          const SizedBox(height: 4),
+          Text(isi, style: AdminText.caption, textAlign: TextAlign.center),
+          if (aksi != null) ...[const SizedBox(height: 18), aksi!],
+        ],
+      ),
+    ),
+  );
 }

@@ -2,12 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import 'admin_data.dart';
 import 'admin_shell.dart';
+import 'admin_store.dart';
 import 'admin_theme.dart';
+import 'data/admin_repository.dart';
+import 'data/auth_service.dart';
+import 'data/dummy_admin_repository.dart';
 import 'pages/beranda_page.dart';
 import 'pages/booking_page.dart';
 import 'pages/chat_page.dart';
+import 'pages/login_page.dart';
 import 'pages/pencairan_page.dart';
 import 'pages/refund_page.dart';
 import 'pages/tempat_page.dart';
@@ -16,8 +20,30 @@ import 'pages/verifikasi_page.dart';
 Page<void> _halaman(GoRouterState state, Widget child) =>
     NoTransitionPage(key: state.pageKey, child: child);
 
-final adminRouter = GoRouter(
+/// Tujuan setelah masuk, dari `?dari=`. Hanya path lokal yang diterima,
+/// supaya tautan masuk tidak bisa mengarahkan ke situs lain.
+String _tujuanAman(String? dari) =>
+    dari != null && dari.startsWith('/') && !dari.startsWith('//') ? dari : '/';
+
+GoRouter buatRouter(AuthService auth) => GoRouter(
+  refreshListenable: auth,
+  redirect: (context, state) {
+    final keLogin = state.matchedLocation == '/login';
+    if (!auth.sudahMasuk) {
+      if (keLogin) return null;
+      final dari = state.uri.toString();
+      return dari == '/'
+          ? '/login'
+          : Uri(path: '/login', queryParameters: {'dari': dari}).toString();
+    }
+    if (keLogin) return _tujuanAman(state.uri.queryParameters['dari']);
+    return null;
+  },
   routes: [
+    GoRoute(
+      path: '/login',
+      pageBuilder: (_, s) => _halaman(s, const LoginPage()),
+    ),
     ShellRoute(
       builder: (context, state, child) =>
           AdminShell(location: state.uri.path, child: child),
@@ -56,17 +82,63 @@ final adminRouter = GoRouter(
   ],
 );
 
-class AdminApp extends StatelessWidget {
-  const AdminApp({super.key});
+/// Aplikasi dashboard admin.
+///
+/// [auth] dan [repository] bisa diganti (mis. implementasi Supabase di
+/// tahap 2, atau tiruan di test). Default: versi dummy.
+class AdminApp extends StatefulWidget {
+  const AdminApp({super.key, this.auth, this.repository});
+
+  final AuthService? auth;
+  final AdminRepository? repository;
 
   @override
-  Widget build(BuildContext context) => ChangeNotifierProvider(
-    create: (_) => AdminStore(),
+  State<AdminApp> createState() => _AdminAppState();
+}
+
+class _AdminAppState extends State<AdminApp> {
+  late final AuthService _auth = widget.auth ?? DummyAuthService();
+  late final AdminStore _store = AdminStore(
+    widget.repository ?? DummyAdminRepository(),
+  );
+  late final GoRouter _router = buatRouter(_auth);
+
+  @override
+  void initState() {
+    super.initState();
+    _auth.addListener(_sesiBerubah);
+    _sesiBerubah();
+  }
+
+  /// Data hanya dimuat selama admin masuk (RLS menolak sebelum login).
+  void _sesiBerubah() {
+    if (_auth.sudahMasuk) {
+      _store.mulai();
+    } else {
+      _store.berhenti();
+    }
+  }
+
+  @override
+  void dispose() {
+    _auth.removeListener(_sesiBerubah);
+    _router.dispose();
+    _store.dispose();
+    if (widget.auth == null) _auth.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MultiProvider(
+    providers: [
+      ChangeNotifierProvider.value(value: _auth),
+      ChangeNotifierProvider.value(value: _store),
+    ],
     child: MaterialApp.router(
       title: 'Rapatin Admin',
       debugShowCheckedModeBanner: false,
       theme: AdminTheme.light(),
-      routerConfig: adminRouter,
+      routerConfig: _router,
     ),
   );
 }

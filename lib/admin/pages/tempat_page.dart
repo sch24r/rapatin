@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
 import '../admin_data.dart';
+import '../admin_store.dart';
 import '../admin_theme.dart';
 import '../admin_widgets.dart';
 
@@ -58,9 +59,13 @@ class _TempatPageState extends State<TempatPage> {
       ),
     );
     if (ok != true || !mounted) return;
-    context.read<AdminStore>().verifikasiTempat(t, setuju: true);
-    setState(() => _pilih = null);
-    kabari(context, '${t.nama} terverifikasi. Mitra diberi tahu.');
+    final store = context.read<AdminStore>();
+    final berhasil = await jalankanAksi(
+      context,
+      () => store.verifikasiTempat(t, setuju: true),
+      sukses: '${t.nama} terverifikasi. Mitra diberi tahu.',
+    );
+    if (berhasil && mounted) setState(() => _pilih = null);
   }
 
   Future<void> _tolak(PengajuanTempat t) async {
@@ -69,13 +74,13 @@ class _TempatPageState extends State<TempatPage> {
       builder: (_) => _DialogTolak(t: t),
     );
     if (alasan == null || !mounted) return;
-    context.read<AdminStore>().verifikasiTempat(
-      t,
-      setuju: false,
-      catatan: alasan,
+    final store = context.read<AdminStore>();
+    final berhasil = await jalankanAksi(
+      context,
+      () => store.verifikasiTempat(t, setuju: false, catatan: alasan),
+      sukses: '${t.nama} ditolak. Alasan dikirim ke mitra.',
     );
-    setState(() => _pilih = null);
-    kabari(context, '${t.nama} ditolak. Alasan dikirim ke mitra.');
+    if (berhasil && mounted) setState(() => _pilih = null);
   }
 
   @override

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
 import '../admin_data.dart';
+import '../admin_store.dart';
 import '../admin_theme.dart';
 import '../admin_widgets.dart';
 
@@ -238,11 +239,19 @@ class _RuangChatState extends State<_RuangChat> {
     super.dispose();
   }
 
-  void _kirim([String? teks]) {
+  Future<void> _kirim([String? teks]) async {
     final t = (teks ?? _ctrl.text).trim();
     if (t.isEmpty) return;
-    context.read<AdminStore>().kirimPesan(widget.c, t);
+    final store = context.read<AdminStore>();
+    final draf = _ctrl.text;
     _ctrl.clear();
+    final ok = await jalankanAksi(context, () => store.kirimPesan(widget.c, t));
+    if (!mounted) return;
+    // Gagal terkirim: kembalikan teks supaya admin tidak mengetik ulang.
+    if (!ok) {
+      if (teks == null && _ctrl.text.isEmpty) _ctrl.text = draf;
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
         _scroll.animateTo(

@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../data/models.dart';
 import '../admin_data.dart';
+import '../admin_store.dart';
 import '../admin_theme.dart';
 import '../admin_widgets.dart';
 
@@ -150,11 +151,29 @@ class _QuickStats extends StatelessWidget {
             builder: (context, c) {
               final kolom = c.maxWidth >= 980 ? 7 : (c.maxWidth >= 520 ? 4 : 2);
               const gap = 10.0;
-              final w = (c.maxWidth - gap * (kolom - 1)) / kolom;
-              return Wrap(
-                spacing: gap,
-                runSpacing: gap,
-                children: [for (final t in tiles) SizedBox(width: w, child: t)],
+              // Per baris memakai IntrinsicHeight supaya semua kotak dalam
+              // satu baris sama tinggi walau labelnya terbungkus beda baris.
+              return Column(
+                children: [
+                  for (var i = 0; i < tiles.length; i += kolom) ...[
+                    if (i > 0) const SizedBox(height: gap),
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var j = i; j < i + kolom; j++) ...[
+                            if (j > i) const SizedBox(width: gap),
+                            Expanded(
+                              child: j < tiles.length
+                                  ? tiles[j]
+                                  : const SizedBox.shrink(),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
               );
             },
           ),
@@ -261,7 +280,7 @@ class _PanelStatistik extends StatelessWidget {
                   ),
                   barTouchData: BarTouchData(
                     touchTooltipData: BarTouchTooltipData(
-                      getTooltipColor: (_) => AdminColors.ink,
+                      getTooltipColor: (_) => AdminColors.text,
                       tooltipBorderRadius: AdminRadii.controlAll,
                       getTooltipItem: (group, _, rod, _) {
                         final d = hariIni.subtract(
