@@ -6,8 +6,8 @@ import '../core/theme/app_colors.dart';
 /// Token visual dashboard admin.
 ///
 /// Semua warna diambil dari [AppColors] (koleksi "Rapatin" di Figma), jadi
-/// dashboard selalu sewarna dengan aplikasi Android: kanvas krem, panel putih
-/// bersudut besar, aksen cokelat kopi.
+/// dashboard selalu sewarna dengan aplikasi Android: kanvas netral hangat,
+/// panel putih bersudut besar, aksen espresso.
 abstract final class AdminColors {
   static const canvas = AppColors.surfaceMuted;
   static const panel = AppColors.card;
@@ -19,13 +19,20 @@ abstract final class AdminColors {
   static const inkHover = AppColors.primaryPressed;
   static const onInk = AppColors.onPrimary;
 
-  /// Aksen sekunder (kuning madu), sama dengan app.
+  /// Aksen sekunder (karamel), sama dengan app.
   static const accent = AppColors.accent;
   static const accentSoft = AppColors.accentSoft;
 
   static const text = AppColors.text;
   static const muted = AppColors.textMuted;
-  static const barSoft = AppColors.primarySoft;
+
+  /// Latte lembut: menu aktif dan kartu antrian terpilih (sama dengan
+  /// indikator bottom nav di aplikasi).
+  static const inkSoft = AppColors.primarySoft;
+
+  /// Latte sedikit lebih tegas untuk batang grafik dan track progres, supaya
+  /// tetap terlihat di atas panel putih.
+  static const barSoft = Color(0xFFE8DCD2);
 
   static const success = AppColors.success;
   static const successSoft = AppColors.successSoft;
@@ -181,7 +188,7 @@ abstract final class AdminTheme {
         ),
       ),
       scrollbarTheme: ScrollbarThemeData(
-        thumbColor: WidgetStateProperty.all(AdminColors.barSoft),
+        thumbColor: WidgetStateProperty.all(AppColors.neutral),
         radius: const Radius.circular(8),
         thickness: WidgetStateProperty.all(6),
       ),

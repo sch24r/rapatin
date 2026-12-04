@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
@@ -83,13 +83,17 @@ class _PencairanPageState extends State<PencairanPage> {
             runSpacing: 12,
             children: [
               _Ringkasan(
-                LucideIcons.wallet,
+                LucideIcons300.wallet,
                 rupiah(total),
                 'Total perlu dicairkan',
               ),
-              _Ringkasan(LucideIcons.store, '${grup.length}', 'Mitra menunggu'),
               _Ringkasan(
-                LucideIcons.triangleAlert,
+                LucideIcons300.store,
+                '${grup.length}',
+                'Mitra menunggu',
+              ),
+              _Ringkasan(
+                LucideIcons300.triangleAlert,
                 '$terlambat',
                 'Lewat tenggat',
                 bahaya: terlambat > 0,
@@ -118,7 +122,7 @@ class _PencairanPageState extends State<PencairanPage> {
           else if (grup.isEmpty)
             const Panel(
               child: KosongState(
-                icon: LucideIcons.circleCheck,
+                icon: LucideIcons300.circleCheck,
                 judul: 'Tidak ada dana yang siap dicairkan',
                 pesan: 'Dana muncul di sini setelah masa pembatalan booking berakhir.',
               ),
@@ -165,7 +169,11 @@ class _InfoDitahan extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(LucideIcons.hourglass, size: 16, color: AdminColors.muted),
+          const Icon(
+            LucideIcons300.hourglass,
+            size: 16,
+            color: AdminColors.muted,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text.rich(
@@ -356,7 +364,7 @@ class _GrupMitra extends StatelessWidget {
               ),
               InkButton(
                 label: 'Tandai sudah ditransfer',
-                icon: LucideIcons.send,
+                icon: LucideIcons300.send,
                 onPressed: ikut.isEmpty ? null : onTransfer,
               ),
             ],
@@ -387,7 +395,7 @@ class _Riwayat extends StatelessWidget {
     return Panel(
       child: daftar.isEmpty
           ? const KosongState(
-              icon: LucideIcons.history,
+              icon: LucideIcons300.history,
               judul: 'Belum ada riwayat pencairan',
               pesan: 'Pencairan yang ditandai selesai tercatat di sini.',
             )

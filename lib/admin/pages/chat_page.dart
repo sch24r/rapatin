@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
@@ -73,7 +73,7 @@ class _ChatPageState extends State<ChatPage> {
                 final ruang = aktif == null
                     ? const Panel(
                         child: KosongState(
-                          icon: LucideIcons.messagesSquare,
+                          icon: LucideIcons300.messagesSquare,
                           judul: 'Belum ada chat',
                           pesan: 'Pesan dari penyewa dan mitra muncul di sini.',
                         ),
@@ -360,7 +360,7 @@ class _RuangChatState extends State<_RuangChat> {
                         foregroundColor: AdminColors.onInk,
                         minimumSize: const Size(44, 44),
                       ),
-                      icon: const Icon(LucideIcons.sendHorizontal, size: 18),
+                      icon: const Icon(LucideIcons300.sendHorizontal, size: 18),
                     ),
                   ],
                 ),
