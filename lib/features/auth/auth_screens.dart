@@ -284,7 +284,11 @@ class AuthScaffold extends StatelessWidget {
     required this.fields,
     required this.cta,
     this.footer,
+    this.brand = true,
   });
+
+  /// Tampilkan tanda Rapatin di atas judul (layar masuk/daftar).
+  final bool brand;
   final String title;
   final String subtitle;
   final List<Widget> fields;
@@ -298,6 +302,10 @@ class AuthScaffold extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(Gap.x20, 0, Gap.x20, Gap.x24),
         children: [
+          if (brand) ...[
+            const _TandaRapatin(),
+            const SizedBox(height: Gap.x24),
+          ],
           Text(title, style: AppText.h1),
           const SizedBox(height: Gap.x4),
           Text(subtitle, style: AppText.body.muted),
@@ -308,6 +316,44 @@ class AuthScaffold extends StatelessWidget {
           if (footer != null) ...[const SizedBox(height: Gap.x8), footer!],
         ],
       ),
+    );
+  }
+}
+
+/// Tanda Rapatin kecil di layar masuk/daftar, menyambung dari splash.
+class _TandaRapatin extends StatelessWidget {
+  const _TandaRapatin();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 44,
+          height: 44,
+          padding: const EdgeInsets.all(9),
+          decoration: BoxDecoration(
+            color: AppColors.primary,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Image.asset(Brand.logoPutih, semanticLabel: 'Logo Rapatin'),
+        ),
+        const SizedBox(width: Gap.x12),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'RAPATIN',
+              style: AppText.h3.copyWith(
+                letterSpacing: 2,
+                fontWeight: FontWeight.w800,
+                color: AppColors.primary,
+              ),
+            ),
+            Text('Satu slip, semua beres.', style: AppText.caption.muted),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -598,6 +644,7 @@ class _ProfilOrganisasiScreenState extends State<ProfilOrganisasiScreen> {
   Widget build(BuildContext context) {
     final isTambah = ModalRoute.of(context)?.settings.arguments == true;
     return AuthScaffold(
+      brand: false,
       title: isTambah ? 'Tambah organisasi' : 'Profil organisasi',
       subtitle: isTambah
           ? 'Organisasi baru akan otomatis menjadi organisasi aktifmu.'

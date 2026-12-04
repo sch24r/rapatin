@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app.dart';
+import '../../core/bagikan.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
@@ -22,6 +23,20 @@ class DetailTempatScreen extends StatefulWidget {
 class _DetailTempatScreenState extends State<DetailTempatScreen> {
   bool _favorit = false;
 
+  static const _tinggiFoto = 280.0;
+
+  /// True setelah foto tergulung habis dan app bar berlatar terang.
+  bool _tergulung = false;
+
+  bool _gulir(ScrollNotification n) {
+    if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
+    final batas =
+        _tinggiFoto - kToolbarHeight - MediaQuery.paddingOf(context).top;
+    final tergulung = n.metrics.pixels > batas;
+    if (tergulung != _tergulung) setState(() => _tergulung = tergulung);
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final v = widget.venue;
@@ -33,181 +48,190 @@ class _DetailTempatScreenState extends State<DetailTempatScreen> {
         : ruangAktif
               .map((r) => r.sewaPerJam)
               .fold<int?>(null, (a, b) => a == null || b < a ? b : a);
+    // Ikon status bar putih selama foto terlihat, gelap setelah tergulung.
+    final gayaStatus =
+        (_tergulung ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light)
+            .copyWith(statusBarColor: Colors.transparent);
     return AnnotatedRegion(
-      value: SystemUiOverlayStyle.light,
+      value: gayaStatus,
       child: Scaffold(
-        body: CustomScrollView(
-          slivers: [
-            SliverAppBar(
-              expandedHeight: 280,
-              pinned: true,
-              automaticallyImplyLeading: false,
-              backgroundColor: AppColors.bg,
-              leadingWidth: 64,
-              leading: const Padding(
-                padding: EdgeInsets.only(left: Gap.x8),
-                child: AppBackButton(),
-              ),
-              actions: [
-                CircleIconButton(
-                  icon: LucideIcons300.share2,
-                  tooltip: 'Bagikan',
-                  onPressed: () => showSoon(context, 'Bagikan'),
+        body: NotificationListener<ScrollNotification>(
+          onNotification: _gulir,
+          child: CustomScrollView(
+            slivers: [
+              SliverAppBar(
+                expandedHeight: _tinggiFoto,
+                systemOverlayStyle: gayaStatus,
+                pinned: true,
+                automaticallyImplyLeading: false,
+                backgroundColor: AppColors.bg,
+                leadingWidth: 64,
+                leading: const Padding(
+                  padding: EdgeInsets.only(left: Gap.x8),
+                  child: AppBackButton(),
                 ),
-                CircleIconButton(
-                  icon: LucideIcons300.heart,
-                  tooltip: _favorit
-                      ? 'Hapus dari favorit'
-                      : 'Simpan ke favorit',
-                  onPressed: () => setState(() => _favorit = !_favorit),
-                ),
-                const SizedBox(width: Gap.x8),
-              ],
-              flexibleSpace: FlexibleSpaceBar(
-                background: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Image.asset(
-                      v.foto,
-                      fit: BoxFit.cover,
-                      semanticLabel: 'Foto ${v.nama}',
-                    ),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.center,
-                          colors: [Color(0x66000000), Color(0x00000000)],
-                        ),
+                actions: [
+                  CircleIconButton(
+                    icon: LucideIcons300.share2,
+                    tooltip: 'Bagikan',
+                    onPressed: () =>
+                        bagikanTeks(context, teksTempat(v), subjek: v.nama),
+                  ),
+                  CircleIconButton(
+                    icon: LucideIcons300.heart,
+                    tooltip: _favorit
+                        ? 'Hapus dari favorit'
+                        : 'Simpan ke favorit',
+                    onPressed: () => setState(() => _favorit = !_favorit),
+                  ),
+                  const SizedBox(width: Gap.x8),
+                ],
+                flexibleSpace: FlexibleSpaceBar(
+                  background: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.asset(
+                        v.foto,
+                        fit: BoxFit.cover,
+                        semanticLabel: 'Foto ${v.nama}',
                       ),
-                    ),
-                    Positioned(
-                      right: 12,
-                      bottom: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
+                      const DecoratedBox(
                         decoration: BoxDecoration(
-                          color: const Color(0xB32B1D14),
-                          borderRadius: Radii.pillAll,
-                        ),
-                        child: Text(
-                          '1/8 foto',
-                          style: AppText.label.tint(Colors.white),
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.center,
+                            colors: [Color(0x66000000), Color(0x00000000)],
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                      Positioned(
+                        right: 12,
+                        bottom: 12,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xB32B1D14),
+                            borderRadius: Radii.pillAll,
+                          ),
+                          child: Text(
+                            '1/8 foto',
+                            style: AppText.label.tint(Colors.white),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(
-                Gap.x16,
-                Gap.x16,
-                Gap.x16,
-                Gap.x24,
-              ),
-              sliver: SliverList.list(
-                children: [
-                  if (v.promo != null) ...[
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: PromoBadge(v.promo!),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(
+                  Gap.x16,
+                  Gap.x16,
+                  Gap.x16,
+                  Gap.x24,
+                ),
+                sliver: SliverList.list(
+                  children: [
+                    if (v.promo != null) ...[
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: PromoBadge(v.promo!),
+                      ),
+                      const SizedBox(height: Gap.x12),
+                    ],
+                    Text(v.nama, style: AppText.h1.copyWith(fontSize: 24)),
+                    const SizedBox(height: Gap.x8),
+                    IconLine(
+                      Icons.star_rounded,
+                      '${v.rating.toStringAsFixed(1).replaceAll('.', ',')} · ${v.ulasan} ulasan dari panitia',
+                      color: AppColors.accent,
+                      style: AppText.body,
+                    ),
+                    const SizedBox(height: 6),
+                    IconLine(LucideIcons300.mapPin, v.alamat),
+                    const SizedBox(height: 6),
+                    IconLine(LucideIcons300.clock, v.jamBuka),
+                    const SizedBox(height: Gap.x24),
+                    Text('Fasilitas', style: AppText.h2),
+                    const SizedBox(height: Gap.x12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [for (final f in v.fasilitas) FacilityChip(f)],
+                    ),
+                    const SizedBox(height: Gap.x24),
+                    SectionHeader(
+                      title: 'Pilih ruang',
+                      trailing: '${ruangAktif.length} ruang',
                     ),
                     const SizedBox(height: Gap.x12),
-                  ],
-                  Text(v.nama, style: AppText.h1.copyWith(fontSize: 24)),
-                  const SizedBox(height: Gap.x8),
-                  IconLine(
-                    Icons.star_rounded,
-                    '${v.rating.toStringAsFixed(1).replaceAll('.', ',')} · ${v.ulasan} ulasan dari panitia',
-                    color: AppColors.accent,
-                    style: AppText.body,
-                  ),
-                  const SizedBox(height: 6),
-                  IconLine(LucideIcons300.mapPin, v.alamat),
-                  const SizedBox(height: 6),
-                  IconLine(LucideIcons300.clock, v.jamBuka),
-                  const SizedBox(height: Gap.x24),
-                  Text('Fasilitas', style: AppText.h2),
-                  const SizedBox(height: Gap.x12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [for (final f in v.fasilitas) FacilityChip(f)],
-                  ),
-                  const SizedBox(height: Gap.x24),
-                  SectionHeader(
-                    title: 'Pilih ruang',
-                    trailing: '${ruangAktif.length} ruang',
-                  ),
-                  const SizedBox(height: Gap.x12),
-                  for (final r in ruangAktif) ...[
-                    RoomRow(
-                      room: r,
-                      onTap: () => Navigator.pushNamed(
-                        context,
-                        Routes.pilihSlot,
-                        arguments: v,
+                    for (final r in ruangAktif) ...[
+                      RoomRow(
+                        room: r,
+                        onTap: () => Navigator.pushNamed(
+                          context,
+                          Routes.pilihSlot,
+                          arguments: v,
+                        ),
+                      ),
+                      const SizedBox(height: Gap.x8),
+                    ],
+                    const SizedBox(height: Gap.x16),
+                    Text('Menu & paket', style: AppText.h2),
+                    const SizedBox(height: Gap.x12),
+                    SizedBox(
+                      height: 224,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.fromLTRB(0, 0, 0, Gap.x8),
+                        itemCount: v.menu.length,
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(width: Gap.x12),
+                        itemBuilder: (_, i) => MenuCard(menu: v.menu[i]),
                       ),
                     ),
-                    const SizedBox(height: Gap.x8),
-                  ],
-                  const SizedBox(height: Gap.x16),
-                  Text('Menu & paket', style: AppText.h2),
-                  const SizedBox(height: Gap.x12),
-                  SizedBox(
-                    height: 224,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.fromLTRB(0, 0, 0, Gap.x8),
-                      itemCount: v.menu.length,
-                      separatorBuilder: (_, _) =>
-                          const SizedBox(width: Gap.x12),
-                      itemBuilder: (_, i) => MenuCard(menu: v.menu[i]),
-                    ),
-                  ),
-                  const SizedBox(height: Gap.x20),
-                  Text('Ketentuan', style: AppText.h2),
-                  const SizedBox(height: Gap.x12),
-                  AppCard(
-                    child: Column(
-                      children: [
-                        for (final (i, t) in const [
-                          (
-                            LucideIcons300.utensils,
-                            'Minimum order dihitung per orang dan dibayar di muka.',
-                          ),
-                          (
-                            LucideIcons300.clock,
-                            'Datang paling cepat 15 menit sebelum slot dimulai.',
-                          ),
-                          (
-                            LucideIcons300.calendarX,
-                            'Batal gratis 2×24 jam setelah lunas, paling lambat 24 jam sebelum acara.',
-                          ),
-                        ])
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 6),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Icon(i, size: 18, color: AppColors.primary),
-                                const SizedBox(width: Gap.x12),
-                                Expanded(child: Text(t, style: AppText.body)),
-                              ],
+                    const SizedBox(height: Gap.x20),
+                    Text('Ketentuan', style: AppText.h2),
+                    const SizedBox(height: Gap.x12),
+                    AppCard(
+                      child: Column(
+                        children: [
+                          for (final (i, t) in const [
+                            (
+                              LucideIcons300.utensils,
+                              'Minimum order dihitung per orang dan dibayar di muka.',
                             ),
-                          ),
-                      ],
+                            (
+                              LucideIcons300.clock,
+                              'Datang paling cepat 15 menit sebelum slot dimulai.',
+                            ),
+                            (
+                              LucideIcons300.calendarX,
+                              'Batal gratis 2×24 jam setelah lunas, paling lambat 24 jam sebelum acara.',
+                            ),
+                          ])
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(i, size: 18, color: AppColors.primary),
+                                  const SizedBox(width: Gap.x12),
+                                  Expanded(child: Text(t, style: AppText.body)),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         bottomNavigationBar: BottomActionBar(
           child: Row(

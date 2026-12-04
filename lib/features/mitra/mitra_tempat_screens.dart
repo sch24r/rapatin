@@ -24,7 +24,12 @@ class KelolaTempatTab extends StatefulWidget {
 
 final _menuMitra = ValueNotifier<List<MenuPaket>>(kingKong.menu);
 
-Future<Uint8List?> _bacaFoto(BuildContext context, ImageSource sumber) async {
+/// Baca foto tempat dari galeri/kamera (maks. 5 MB, divalidasi sebagai
+/// gambar). Null bila batal atau gagal; pesan galat sudah ditampilkan.
+Future<Uint8List?> bacaFotoTempat(
+  BuildContext context,
+  ImageSource sumber,
+) async {
   try {
     final file = await ImagePicker().pickImage(
       source: sumber,
@@ -64,7 +69,8 @@ Future<Uint8List?> _bacaFoto(BuildContext context, ImageSource sumber) async {
   }
 }
 
-final _fotoTempat = ValueNotifier<List<ImageProvider>>(
+/// Foto tempat milik mitra (dipakai layar Foto tempat dan onboarding).
+final fotoTempat = ValueNotifier<List<ImageProvider>>(
   {
     AssetImage(kingKong.foto),
     for (final ruang in kingKong.rooms) ruang.foto,
@@ -84,9 +90,9 @@ class _MitraFotoTempatScreenState extends State<MitraFotoTempatScreen> {
   Future<void> _tambahFoto() async {
     setState(() => _memilih = true);
     try {
-      final data = await _bacaFoto(context, ImageSource.gallery);
+      final data = await bacaFotoTempat(context, ImageSource.gallery);
       if (mounted && data != null) {
-        _fotoTempat.value = [MemoryImage(data), ..._fotoTempat.value];
+        fotoTempat.value = [MemoryImage(data), ...fotoTempat.value];
       }
     } finally {
       if (mounted) setState(() => _memilih = false);
@@ -106,7 +112,7 @@ class _MitraFotoTempatScreenState extends State<MitraFotoTempatScreen> {
       ),
       body: SafeArea(
         child: ValueListenableBuilder<List<ImageProvider>>(
-          valueListenable: _fotoTempat,
+          valueListenable: fotoTempat,
           builder: (_, daftar, _) => GridView.extent(
             maxCrossAxisExtent: 240,
             padding: const EdgeInsets.all(Gap.x16),
@@ -204,7 +210,7 @@ class _TambahMenuScreenState extends State<_TambahMenuScreen> {
   Future<void> _pilihFoto(ImageSource sumber) async {
     setState(() => _memilihFoto = true);
     try {
-      final data = await _bacaFoto(context, sumber);
+      final data = await bacaFotoTempat(context, sumber);
       if (mounted && data != null) setState(() => _foto = data);
     } finally {
       if (mounted) setState(() => _memilihFoto = false);
@@ -458,7 +464,7 @@ class _KelolaTempatTabState extends State<KelolaTempatTab> {
                   ),
                 ),
                 ValueListenableBuilder<List<ImageProvider>>(
-                  valueListenable: _fotoTempat,
+                  valueListenable: fotoTempat,
                   builder: (_, daftar, _) => MenuTile(
                     icon: LucideIcons300.image,
                     title: 'Foto tempat',
@@ -486,13 +492,13 @@ class EditRuangScreen extends StatefulWidget {
 }
 
 class _EditRuangScreenState extends State<EditRuangScreen> {
-  final _pilihanFoto = [..._fotoTempat.value];
+  final _pilihanFoto = [...fotoTempat.value];
   bool _memilihFoto = false;
 
   Future<void> _tambahFotoRuang() async {
     setState(() => _memilihFoto = true);
     try {
-      final data = await _bacaFoto(context, ImageSource.gallery);
+      final data = await bacaFotoTempat(context, ImageSource.gallery);
       if (data == null || !mounted) return;
       setState(() {
         _fotoRuang = MemoryImage(data);
@@ -549,8 +555,8 @@ class _EditRuangScreenState extends State<EditRuangScreen> {
           .showSnackBar(SnackBar(content: Text(pesan)));
       return;
     }
-    if (!_fotoTempat.value.contains(_fotoRuang)) {
-      _fotoTempat.value = [_fotoRuang, ..._fotoTempat.value];
+    if (!fotoTempat.value.contains(_fotoRuang)) {
+      fotoTempat.value = [_fotoRuang, ...fotoTempat.value];
     }
     Navigator.pop(
       context,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app.dart';
+import '../../core/bagikan.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
@@ -11,6 +12,7 @@ import '../../data/models.dart';
 import '../../widgets/common.dart';
 import '../../widgets/foto_profil.dart';
 import '../penyewa/penyewa_shell.dart' show konfirmasiKeluar;
+import 'laporan_pdf.dart';
 
 /// M14 · Pendapatan & pencairan.
 class PendapatanScreen extends StatelessWidget {
@@ -171,13 +173,9 @@ class LaporanScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const minggu = [
-      ('1–7', 1, 900000),
-      ('8–14', 2, 1585000),
-      ('15–21', 1, 1005000),
-      ('22–30', 0, 0),
-    ];
-    const maks = 1585000;
+    final l = _laporanDemo();
+    final minggu = l.perMinggu;
+    final maks = minggu.fold(0, (m, w) => w.$3 > m ? w.$3 : m);
     return Scaffold(
       appBar: TopBar(title: 'Laporan ${namaBulanDari(Demo.sekarang)}'),
       body: ListView(
@@ -271,11 +269,7 @@ class LaporanScreen extends StatelessWidget {
             padding: EdgeInsets.zero,
             child: Column(
               children: [
-                for (final (org, kali) in const [
-                  ('BEM Fakultas Teknik', 2),
-                  ('HIMA Sipil', 1),
-                  ('UKM Paduan Suara', 1),
-                ])
+                for (final (org, kali) in l.organisasi)
                   ListTile(
                     leading: const IconBox(LucideIcons300.building2, size: 40),
                     title: Text(org, style: AppText.bodyMedium),
@@ -288,13 +282,85 @@ class LaporanScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: Gap.x16),
-          OutlinedButton.icon(
-            onPressed: () => showSoon(context, 'Unduh laporan PDF'),
-            icon: const Icon(LucideIcons300.download, size: 18),
-            label: const Text('Unduh laporan (PDF)'),
-          ),
+          _TombolPdf(laporan: l),
         ],
       ),
+    );
+  }
+}
+
+LaporanBulanan _laporanDemo() => LaporanBulanan(
+  namaTempat: kingKong.nama,
+  bulan: namaBulanDari(Demo.sekarang),
+  tahun: Demo.sekarang.year,
+  rombongan: 4,
+  orangDatang: 81,
+  kotor: 3570000,
+  feePerBooking: Booking.feeMitra,
+  rating: kingKong.rating,
+  ulasan: kingKong.ulasan,
+  perMinggu: const [
+    ('1–7', 1, 900000),
+    ('8–14', 2, 1585000),
+    ('15–21', 1, 1005000),
+    ('22–30', 0, 0),
+  ],
+  organisasi: const [
+    ('BEM Fakultas Teknik', 2),
+    ('HIMA Sipil', 1),
+    ('UKM Paduan Suara', 1),
+  ],
+);
+
+/// Susun laporan jadi PDF lalu buka lembar bagikan (simpan ke Files/Drive,
+/// kirim ke WhatsApp, dsb.).
+class _TombolPdf extends StatefulWidget {
+  const _TombolPdf({required this.laporan});
+  final LaporanBulanan laporan;
+
+  @override
+  State<_TombolPdf> createState() => _TombolPdfState();
+}
+
+class _TombolPdfState extends State<_TombolPdf> {
+  bool _menyusun = false;
+
+  Future<void> _buat() async {
+    setState(() => _menyusun = true);
+    final l = widget.laporan;
+    try {
+      final data = await buatLaporanPdf(l);
+      if (!mounted) return;
+      await bagikanBerkas(
+        context,
+        data: data,
+        nama:
+            'Laporan-${l.namaTempat.replaceAll(' ', '-')}-${l.bulan}-${l.tahun}.pdf',
+        mimeType: 'application/pdf',
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Laporan gagal disusun. Coba lagi.')),
+        );
+    } finally {
+      if (mounted) setState(() => _menyusun = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton.icon(
+      onPressed: _menyusun ? null : _buat,
+      icon: _menyusun
+          ? const SizedBox.square(
+              dimension: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(LucideIcons300.fileDown, size: 18),
+      label: Text(_menyusun ? 'Menyusun PDF…' : 'Unduh laporan (PDF)'),
     );
   }
 }
