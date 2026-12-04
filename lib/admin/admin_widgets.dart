@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../core/brand.dart';
 import '../core/format.dart';
@@ -41,7 +41,18 @@ class Panel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: padding,
-    decoration: BoxDecoration(color: color, borderRadius: AdminRadii.panelAll),
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: AdminRadii.panelAll,
+      // Bayangan sangat halus: panel terasa mengambang di kanvas.
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x0A1F1611),
+          blurRadius: 18,
+          offset: Offset(0, 4),
+        ),
+      ],
+    ),
     child: child,
   );
 }
@@ -203,8 +214,8 @@ class LinkButton extends StatelessWidget {
   Widget build(BuildContext context) => TextButton(
     onPressed: onPressed,
     style: TextButton.styleFrom(
-      foregroundColor: AdminColors.text,
-      textStyle: AdminText.label,
+      foregroundColor: AdminColors.ink,
+      textStyle: AdminText.label.copyWith(fontWeight: FontWeight.w600),
       minimumSize: const Size(0, 36),
       shape: RoundedRectangleBorder(borderRadius: AdminRadii.pillAll),
     ),
@@ -213,7 +224,7 @@ class LinkButton extends StatelessWidget {
       children: [
         Text(label),
         const SizedBox(width: 4),
-        const Icon(LucideIcons.arrowRight, size: 14),
+        const Icon(LucideIcons300.arrowRight, size: 14),
       ],
     ),
   );
@@ -284,7 +295,7 @@ class SlaPill extends StatelessWidget {
         lewat < 1 ? 'Lewat tenggat' : 'Lewat $lewat jam',
         fg: AdminColors.danger,
         bg: AdminColors.dangerSoft,
-        icon: LucideIcons.triangleAlert,
+        icon: LucideIcons300.triangleAlert,
       );
     }
     final jamSisa = sisa.inHours;
@@ -296,14 +307,14 @@ class SlaPill extends StatelessWidget {
         teks,
         fg: AdminColors.warning,
         bg: AdminColors.warningSoft,
-        icon: LucideIcons.clock,
+        icon: LucideIcons300.clock,
       );
     }
     return Pill(
       teks,
       fg: AdminColors.muted,
       bg: AdminColors.neutralSoft,
-      icon: LucideIcons.clock,
+      icon: LucideIcons300.clock,
     );
   }
 }
@@ -575,7 +586,7 @@ class RekeningCard extends StatelessWidget {
             color: AdminColors.panel,
             shape: BoxShape.circle,
           ),
-          child: const Icon(LucideIcons.landmark, size: 18),
+          child: const Icon(LucideIcons300.landmark, size: 18),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -590,7 +601,7 @@ class RekeningCard extends StatelessWidget {
         IconButton(
           tooltip: 'Salin nomor rekening',
           onPressed: () => salin(context, nomor, label: 'Nomor rekening'),
-          icon: const Icon(LucideIcons.copy, size: 18),
+          icon: const Icon(LucideIcons300.copy, size: 18),
         ),
       ],
     ),
@@ -884,7 +895,7 @@ class KartuAntrian extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 6),
     child: Material(
-      color: terpilih ? AdminColors.subtle : AdminColors.panel,
+      color: terpilih ? AdminColors.inkSoft : AdminColors.panel,
       borderRadius: AdminRadii.tileAll,
       child: InkWell(
         onTap: onTap,
@@ -929,7 +940,7 @@ class PitaHasil extends StatelessWidget {
     child: Row(
       children: [
         Icon(
-          ok ? LucideIcons.circleCheck : LucideIcons.circleX,
+          ok ? LucideIcons300.circleCheck : LucideIcons300.circleX,
           color: ok ? AdminColors.success : AdminColors.danger,
           size: 20,
         ),
@@ -1007,7 +1018,7 @@ Future<String?> mintaReferensi(
         GhostButton(label: 'Batal', onPressed: () => Navigator.pop(ctx)),
         InkButton(
           label: tombol,
-          icon: LucideIcons.check,
+          icon: LucideIcons300.check,
           onPressed: () {
             if (formKey.currentState!.validate()) {
               Navigator.pop(ctx, ctrl.text.trim());

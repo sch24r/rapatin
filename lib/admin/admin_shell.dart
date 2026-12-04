@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
+import 'package:lucide_icons_flutter/lucide_icons_500.dart';
 import 'package:provider/provider.dart';
 
 import 'admin_store.dart';
@@ -9,41 +10,64 @@ import 'admin_widgets.dart';
 import 'data/auth_service.dart';
 
 class _Menu {
-  const _Menu(this.path, this.label, this.icon, [this.hitung]);
+  const _Menu(this.path, this.label, this.icon, this.iconAktif, [this.hitung]);
   final String path;
   final String label;
   final IconData icon;
+
+  /// Varian stroke lebih tebal untuk menu yang sedang dibuka.
+  final IconData iconAktif;
 
   /// Jumlah item yang menunggu tindakan (badge di sidebar).
   final int Function(AdminStore s)? hitung;
 }
 
 final _menu = <_Menu>[
-  const _Menu('/', 'Beranda', LucideIcons.layoutDashboard),
+  const _Menu(
+    '/',
+    'Beranda',
+    LucideIcons300.layoutDashboard,
+    LucideIcons500.layoutDashboard,
+  ),
   _Menu(
     '/verifikasi',
     'Verifikasi bayar',
-    LucideIcons.receiptText,
+    LucideIcons300.receiptText,
+    LucideIcons500.receiptText,
     (s) => s.verifikasiMenunggu.length,
   ),
   _Menu(
     '/tempat',
     'Verifikasi tempat',
-    LucideIcons.store,
+    LucideIcons300.store,
+    LucideIcons500.store,
     (s) => s.tempatMenunggu.length,
   ),
-  _Menu('/refund', 'Refund', LucideIcons.undo2, (s) => s.refundMenunggu.length),
+  _Menu(
+    '/refund',
+    'Refund',
+    LucideIcons300.undo2,
+    LucideIcons500.undo2,
+    (s) => s.refundMenunggu.length,
+  ),
   _Menu(
     '/pencairan',
     'Pencairan mitra',
-    LucideIcons.wallet,
+    LucideIcons300.wallet,
+    LucideIcons500.wallet,
     (s) => s.pencairanMenunggu.length,
   ),
-  const _Menu('/booking', 'Semua booking', LucideIcons.calendarDays),
+  const _Menu(
+    '/booking',
+    'Semua booking',
+    LucideIcons300.calendarDays,
+    LucideIcons500.calendarDays,
+  ),
   _Menu(
     '/chat',
     'Chat bantuan',
-    LucideIcons.messagesSquare,
+    LucideIcons300.messagesSquare,
+    LucideIcons500.messagesSquare,
     (s) => s.chatPerluDibalas,
   ),
 ];
@@ -101,9 +125,7 @@ class _Sidebar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ringkas
-              ? const Center(child: TandaRapatin())
-              : const MerekRapatin(),
+          ringkas ? const Center(child: TandaRapatin()) : const MerekRapatin(),
           const SizedBox(height: 28),
           for (final m in _menu)
             Padding(
@@ -138,14 +160,17 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = aktif ? AdminColors.onInk : AdminColors.text;
+    // Menu aktif: latar latte lembut + ikon lebih tebal (sama seperti
+    // indikator bottom nav di aplikasi), bukan blok cokelat penuh.
+    final fg = aktif ? AdminColors.ink : AdminColors.muted;
+    final ikon = aktif ? menu.iconAktif : menu.icon;
     final badge = jumlah == 0
         ? null
         : Container(
             constraints: const BoxConstraints(minWidth: 20),
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
             decoration: BoxDecoration(
-              color: aktif ? AdminColors.onInk : AdminColors.ink,
+              color: AdminColors.ink,
               borderRadius: AdminRadii.pillAll,
             ),
             child: Text(
@@ -153,7 +178,7 @@ class _NavItem extends StatelessWidget {
               textAlign: TextAlign.center,
               style: AdminText.label.copyWith(
                 fontSize: 11,
-                color: aktif ? AdminColors.ink : AdminColors.onInk,
+                color: AdminColors.onInk,
               ),
             ),
           );
@@ -165,7 +190,7 @@ class _NavItem extends StatelessWidget {
               alignment: Alignment.center,
               clipBehavior: Clip.none,
               children: [
-                Icon(menu.icon, size: 20, color: fg),
+                Icon(ikon, size: 20, color: fg),
                 if (jumlah > 0)
                   Positioned(
                     right: 6,
@@ -174,7 +199,7 @@ class _NavItem extends StatelessWidget {
                       width: 8,
                       height: 8,
                       decoration: BoxDecoration(
-                        color: aktif ? AdminColors.onInk : AdminColors.danger,
+                        color: AdminColors.danger,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -186,13 +211,13 @@ class _NavItem extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             child: Row(
               children: [
-                Icon(menu.icon, size: 18, color: fg),
+                Icon(ikon, size: 18, color: fg),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     menu.label,
                     style: AdminText.body.copyWith(
-                      color: fg,
+                      color: aktif ? AdminColors.ink : AdminColors.text,
                       fontWeight: aktif ? FontWeight.w600 : FontWeight.w500,
                     ),
                   ),
@@ -209,12 +234,11 @@ class _NavItem extends StatelessWidget {
       child: Material(
         // Buat ulang saat status aktif berubah agar sorotan hover lama hilang.
         key: ValueKey('${menu.path}-$aktif'),
-        color: aktif ? AdminColors.ink : Colors.transparent,
+        color: aktif ? AdminColors.inkSoft : Colors.transparent,
         borderRadius: AdminRadii.pillAll,
         child: InkWell(
           borderRadius: AdminRadii.pillAll,
-          // Menu aktif berlatar gelap: hover cukup terangkan sedikit.
-          hoverColor: aktif ? Colors.white10 : AdminColors.subtle,
+          hoverColor: aktif ? Colors.transparent : AdminColors.subtle,
           onTap: () => context.go(menu.path),
           child: isi,
         ),
@@ -241,7 +265,7 @@ class _ProfilAdmin extends StatelessWidget {
     final keluar = IconButton(
       tooltip: 'Keluar',
       onPressed: auth.keluar,
-      icon: const Icon(LucideIcons.logOut, size: 18),
+      icon: const Icon(LucideIcons300.logOut, size: 18),
       color: AdminColors.muted,
       style: IconButton.styleFrom(minimumSize: const Size(40, 40)),
     );
@@ -308,12 +332,12 @@ class _Konten extends StatelessWidget {
         isi: 'Mengambil antrian terbaru.',
       ),
       StatusMuat.gagal => _StatusPanel(
-        ikon: LucideIcons.cloudOff,
+        ikon: LucideIcons300.cloudOff,
         judul: 'Data gagal dimuat',
         isi: store.galat ?? 'Coba lagi beberapa saat lagi.',
         aksi: InkButton(
           label: 'Coba lagi',
-          icon: LucideIcons.refreshCw,
+          icon: LucideIcons300.refreshCw,
           onPressed: store.muat,
         ),
       ),

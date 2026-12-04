@@ -16,10 +16,7 @@ enum StatusMuat { memuat, siap, gagal }
 /// menurunkan angka untuk tampilan; aturan bisnis yang mengubah data ada di
 /// repository (nanti fungsi RPC di Supabase).
 class AdminStore extends ChangeNotifier {
-  AdminStore(
-    this._repo, {
-    this.segarkanTiap = const Duration(minutes: 1),
-  });
+  AdminStore(this._repo, {this.segarkanTiap = const Duration(minutes: 1)});
 
   final AdminRepository _repo;
 
@@ -255,9 +252,8 @@ class AdminStore extends ChangeNotifier {
     PengajuanTempat t, {
     required bool setuju,
     String? catatan,
-  }) => _aksi(
-    () => _repo.verifikasiTempat(t, setuju: setuju, catatan: catatan),
-  );
+  }) =>
+      _aksi(() => _repo.verifikasiTempat(t, setuju: setuju, catatan: catatan));
 
   Future<void> kirimPesan(Percakapan c, String teks) =>
       _aksi(() => _repo.kirimPesan(c, teks));
