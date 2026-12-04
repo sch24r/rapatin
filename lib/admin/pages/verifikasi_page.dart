@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../data/models.dart';
 import '../admin_data.dart';
+import '../admin_store.dart';
 import '../admin_theme.dart';
 import '../admin_widgets.dart';
 
@@ -31,10 +32,14 @@ class _VerifikasiPageState extends State<VerifikasiPage> {
     return d.isEmpty ? null : d.first;
   }
 
-  void _terima(Verifikasi v) {
-    context.read<AdminStore>().terimaPembayaran(v);
-    setState(() => _pilih = null);
-    kabari(context, '${v.booking.kode} lunas. Penyewa dan mitra diberi tahu.');
+  Future<void> _terima(Verifikasi v) async {
+    final store = context.read<AdminStore>();
+    final ok = await jalankanAksi(
+      context,
+      () => store.terimaPembayaran(v),
+      sukses: '${v.booking.kode} lunas. Penyewa dan mitra diberi tahu.',
+    );
+    if (ok && mounted) setState(() => _pilih = null);
   }
 
   Future<void> _tolak(Verifikasi v) async {
@@ -43,12 +48,14 @@ class _VerifikasiPageState extends State<VerifikasiPage> {
       builder: (_) => _DialogTolak(v: v),
     );
     if (alasan == null || !mounted) return;
-    context.read<AdminStore>().tolakPembayaran(v, alasan);
-    setState(() => _pilih = null);
-    kabari(
+    final store = context.read<AdminStore>();
+    final ok = await jalankanAksi(
       context,
-      'Bukti ${v.booking.kode} ditolak. Penyewa diminta mengunggah ulang.',
+      () => store.tolakPembayaran(v, alasan),
+      sukses:
+          'Bukti ${v.booking.kode} ditolak. Penyewa diminta mengunggah ulang.',
     );
+    if (ok && mounted) setState(() => _pilih = null);
   }
 
   @override
@@ -385,6 +392,7 @@ class _Pencocokan extends StatelessWidget {
                 fg: AdminColors.success,
                 bg: AdminColors.successSoft,
                 icon: LucideIcons.circleCheck,
+                maxLines: 2,
               )
             : Pill(
                 v.selisih < 0
@@ -393,6 +401,7 @@ class _Pencocokan extends StatelessWidget {
                 fg: AdminColors.danger,
                 bg: AdminColors.dangerSoft,
                 icon: LucideIcons.circleAlert,
+                maxLines: 2,
               ),
         const SizedBox(height: 16),
         Text('Rincian tagihan', style: AdminText.label),

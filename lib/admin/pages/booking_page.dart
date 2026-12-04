@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../data/models.dart';
 import '../admin_data.dart';
+import '../admin_store.dart';
 import '../admin_theme.dart';
 import '../admin_widgets.dart';
 
@@ -286,7 +287,7 @@ class _BookingPageState extends State<BookingPage> {
 /// Keterangan di bawah angka pendapatan; angkanya dari
 /// [AdminStore.pendapatanRapatin].
 String _ketPendapatan(AdminStore s, Booking b) {
-  if (s.dibayar(b)) {
+  if (dibayar(b)) {
     return 'Biaya layanan + fee mitra − kode unik ${rupiah(b.kodeUnik)}';
   }
   final refund = b.status == BookingStatus.dibatalkan
@@ -381,7 +382,7 @@ class _DetailBooking extends StatelessWidget {
               const Divider(height: 16),
               RincianRow('Total', rupiah(b.total), strong: true),
               const SizedBox(height: 20),
-              if (store.dibayar(b)) ...[
+              if (dibayar(b)) ...[
                 Text('Bagian mitra', style: AdminText.label),
                 const SizedBox(height: 4),
                 RincianRow('Pendapatan kotor', rupiah(b.kotor)),

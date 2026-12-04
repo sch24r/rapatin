@@ -6,6 +6,7 @@ import '../core/format.dart';
 import '../data/models.dart';
 import 'admin_data.dart';
 import 'admin_theme.dart';
+import 'data/admin_repository.dart';
 
 // ───────────────────────── Format waktu ─────────────────────────
 
@@ -147,7 +148,7 @@ class InkButton extends StatelessWidget {
         backgroundColor: bg,
         foregroundColor: AdminColors.onInk,
         disabledBackgroundColor: AdminColors.barSoft,
-        disabledForegroundColor: AdminColors.panel,
+        disabledForegroundColor: AdminColors.muted,
         textStyle: AdminText.button,
         minimumSize: const Size(0, 44),
         padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -228,12 +229,16 @@ class Pill extends StatelessWidget {
     required this.fg,
     required this.bg,
     this.icon,
+    this.maxLines = 1,
   });
 
   final String text;
   final Color fg;
   final Color bg;
   final IconData? icon;
+
+  /// Naikkan untuk pesan panjang yang tidak boleh terpotong.
+  final int maxLines;
 
   /// Status booking. Pakai `store.labelStatus(b)`, bukan `b.status`, supaya
   /// booking yang dibatalkan tampil sebagai "Refund diproses/selesai".
@@ -243,20 +248,25 @@ class Pill extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
     decoration: BoxDecoration(color: bg, borderRadius: AdminRadii.pillAll),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (icon != null) ...[
-          Icon(icon, size: 12, color: fg),
-          const SizedBox(width: 4),
+    // Text.rich (bukan Row) supaya pil memendek dengan elipsis bila ruangnya
+    // sempit, tapi tetap aman dipakai di dalam tabel geser (lebar tak terbatas).
+    child: Text.rich(
+      TextSpan(
+        children: [
+          if (icon != null)
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: Icon(icon, size: 12, color: fg),
+              ),
+            ),
+          TextSpan(text: text),
         ],
-        Text(
-          text,
-          style: AdminText.label.copyWith(color: fg),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ],
+      ),
+      style: AdminText.label.copyWith(color: fg),
+      maxLines: maxLines,
+      overflow: TextOverflow.ellipsis,
     ),
   );
 }
@@ -383,7 +393,8 @@ class StatTile extends StatelessWidget {
                 label,
                 style: AdminText.caption,
                 textAlign: TextAlign.center,
-                maxLines: 2,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),
@@ -394,6 +405,56 @@ class StatTile extends StatelessWidget {
 }
 
 // ───────────────────────── Avatar ─────────────────────────
+
+/// Logo Rapatin: huruf R di kotak cokelat (sama dengan ikon web).
+class TandaRapatin extends StatelessWidget {
+  const TandaRapatin({super.key, this.size = 36});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      color: AdminColors.ink,
+      borderRadius: BorderRadius.circular(size * 11 / 36),
+    ),
+    alignment: Alignment.center,
+    child: ExcludeSemantics(
+      child: Text(
+        'R',
+        style: AdminText.panelTitle.copyWith(
+          fontSize: size * 16 / 36,
+          color: AdminColors.onInk,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    ),
+  );
+}
+
+/// Logo + nama produk, dipakai di sidebar dan halaman masuk.
+class MerekRapatin extends StatelessWidget {
+  const MerekRapatin({super.key, this.size = 36});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      TandaRapatin(size: size),
+      SizedBox(width: size * 10 / 36),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Rapatin', style: AdminText.panelTitle.copyWith(height: 1.1)),
+            Text('Panel admin', style: AdminText.caption),
+          ],
+        ),
+      ),
+    ],
+  );
+}
 
 class Inisial extends StatelessWidget {
   const Inisial(this.nama, {super.key, this.size = 36, this.dark = false});
@@ -971,4 +1032,33 @@ void kabari(BuildContext context, String pesan) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(pesan)));
+}
+
+/// Jalankan aksi admin. Bila berhasil tampilkan [sukses]; bila gagal
+/// tampilkan pesan galat dari repository. Mengembalikan true bila berhasil.
+Future<bool> jalankanAksi(
+  BuildContext context,
+  Future<void> Function() aksi, {
+  String? sukses,
+}) async {
+  final pesan = ScaffoldMessenger.of(context);
+  try {
+    await aksi();
+  } catch (e) {
+    pesan
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          backgroundColor: AdminColors.danger,
+          content: Text('Gagal: ${pesanGalat(e)}'),
+        ),
+      );
+    return false;
+  }
+  if (sukses != null) {
+    pesan
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(sukses)));
+  }
+  return true;
 }
