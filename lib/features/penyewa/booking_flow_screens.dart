@@ -5,6 +5,7 @@ import '../../app.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
+import '../../core/waktu.dart';
 import '../../data/dummy_data.dart';
 import '../../data/models.dart';
 import '../../widgets/cards.dart';
@@ -218,7 +219,9 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
                             ? 0
                             : (room.sewaPerJam * promoJam * 0.1).round();
                         final draft = Booking(
-                          kode: 'RPT-0427',
+                          // Booking baru: kode berikutnya setelah data contoh.
+                          kode: 'RPT-0434',
+                          kodeUnik: 434,
                           venue: v,
                           room: room,
                           organisasi: organisasiAktif.value.nama,
@@ -284,7 +287,7 @@ class _Kalender extends StatefulWidget {
 
 class _KalenderState extends State<_Kalender> {
   late DateTime _bulan = DateTime(widget.selected.year, widget.selected.month);
-  static final _hariIni = DateTime(2026, 11, 20);
+  static final _hariIni = Demo.hariIni;
 
   @override
   Widget build(BuildContext context) {
@@ -440,7 +443,7 @@ class CheckoutScreen extends StatelessWidget {
           LabeledField(
             label: 'Nama acara',
             initialValue: b.acara,
-            icon: LucideIcons.calendar,
+            icon: LucideIcons.notebookPen,
           ),
           const SizedBox(height: Gap.x16),
           LabeledField(

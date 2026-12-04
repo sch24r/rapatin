@@ -5,6 +5,8 @@ import '../../app.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
+import '../../core/waktu.dart';
+import '../../data/dummy_data.dart';
 import '../../widgets/common.dart';
 import '../penyewa/penyewa_shell.dart' show konfirmasiKeluar;
 
@@ -14,11 +16,39 @@ class PendapatanScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const riwayat = [
-      ('RPT-0427', 'BEM Fakultas Teknik', 'Cair Sen, 16 Nov', 1005000, false),
-      ('RPT-0398', 'HIMA Sipil', 'Masuk 12 Nov', 785000, true),
-      ('RPT-0390', 'BEM Fakultas Teknik', 'Masuk 10 Nov', 900000, true),
-      ('RPT-0371', 'UKM Paduan Suara', 'Masuk 5 Nov', 800000, true),
+    final cair = Demo.batasPembatalan(
+      bookingUtama,
+      Demo.lunasContoh(bookingUtama),
+    );
+    final riwayat = [
+      (
+        'RPT-0427',
+        'BEM Fakultas Teknik',
+        'Cair ${tanggalPendek(cair)}',
+        1005000,
+        false,
+      ),
+      (
+        'RPT-0398',
+        'HIMA Sipil',
+        'Masuk ${tanggalSingkat(Demo.hari(-6))}',
+        785000,
+        true,
+      ),
+      (
+        'RPT-0390',
+        'BEM Fakultas Teknik',
+        'Masuk ${tanggalSingkat(Demo.hari(-8))}',
+        900000,
+        true,
+      ),
+      (
+        'RPT-0371',
+        'UKM Paduan Suara',
+        'Masuk ${tanggalSingkat(Demo.hari(-13))}',
+        800000,
+        true,
+      ),
     ];
     return Scaffold(
       appBar: const TopBar(title: 'Pendapatan'),
@@ -33,7 +63,7 @@ class PendapatanScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Bersih November',
+                  'Bersih ${namaBulanDari(Demo.sekarang)}',
                   style: AppText.body.tint(AppColors.primarySoft),
                 ),
                 Text(
@@ -145,13 +175,19 @@ class LaporanScreen extends StatelessWidget {
     ];
     const maks = 1585000;
     return Scaffold(
-      appBar: const TopBar(title: 'Laporan November'),
+      appBar: TopBar(title: 'Laporan ${namaBulanDari(Demo.sekarang)}'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(Gap.x16, 0, Gap.x16, Gap.x24),
         children: [
           Row(
             children: [
-              Expanded(child: _Stat('Rombongan', '4', '+1 dari Okt')),
+              Expanded(
+                child: _Stat(
+                  'Rombongan',
+                  '4',
+                  '+1 dari ${namaBulanDari(Demo.sekarang, -1).substring(0, 3)}',
+                ),
+              ),
               const SizedBox(width: Gap.x12),
               Expanded(child: _Stat('Orang datang', '81', 'rata-rata 20')),
             ],
@@ -330,7 +366,8 @@ class AkunMitraTab extends StatelessWidget {
                 MenuTile(
                   icon: LucideIcons.wallet,
                   title: 'Pendapatan',
-                  subtitle: 'Bersih Nov ${rupiah(3490000)}',
+                  subtitle:
+                      'Bersih ${namaBulanDari(Demo.sekarang).substring(0, 3)} ${rupiah(3490000)}',
                   onTap: () =>
                       Navigator.pushNamed(context, Routes.mitraPendapatan),
                 ),

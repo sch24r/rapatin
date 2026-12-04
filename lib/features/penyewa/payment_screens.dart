@@ -79,9 +79,13 @@ class PembayaranScreen extends StatefulWidget {
     super.key,
     required this.booking,
     this.ditolak = false,
+    this.batasBayar,
   });
   final Booking booking;
   final bool ditolak;
+
+  /// 24 jam setelah mitra menerima. Bila kosong: 23 jam 41 menit lagi.
+  final DateTime? batasBayar;
 
   @override
   State<PembayaranScreen> createState() => _PembayaranScreenState();
@@ -104,7 +108,24 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
   _Bukti? _bukti;
   bool _memuat = false;
 
-  bool get _terunggah => _bukti != null;
+  /// `pembayaran.nominal_transfer` dan `bank_pengirim` (dibaca admin saat
+  /// mencocokkan mutasi).
+  final _nominal = TextEditingController();
+  String? _bank;
+
+  late final DateTime _batas =
+      widget.batasBayar ??
+      DateTime.now().add(const Duration(hours: 23, minutes: 41));
+
+  int? get _nominalAngka => angkaDariTeks(_nominal.text);
+  bool get _lengkap =>
+      _bukti != null && (_nominalAngka ?? 0) > 0 && _bank != null;
+
+  @override
+  void dispose() {
+    _nominal.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -254,6 +275,17 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
     );
   }
 
+  /// Peringatan bila nominal berbeda dari tagihan. Tidak memblokir kirim:
+  /// admin yang memutuskan, tapi penyewa diberi tahu lebih dulu.
+  String? _selisihTeks(int tagihan) {
+    final n = _nominalAngka;
+    if (n == null || n == tagihan) return null;
+    final beda = n - tagihan;
+    return beda < 0
+        ? 'Kurang ${rupiah(-beda)} dari tagihan. Bukti bisa ditolak admin.'
+        : 'Lebih ${rupiah(beda)} dari tagihan. Pastikan sesuai bukti.';
+  }
+
   @override
   Widget build(BuildContext context) {
     final b = widget.booking;
@@ -281,9 +313,9 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
           InfoBanner(
             tone: BannerTone.warning,
             title: 'Sisa waktu bayar',
-            message: 'Batas: Min, 15 Nov · 20.15',
+            message: 'Batas: ${tanggalJam(_batas)}',
             trailing: Countdown(
-              start: const Duration(hours: 23, minutes: 41, seconds: 8),
+              start: _sisa(_batas),
               style: AppText.monoCode.copyWith(fontSize: 17),
             ),
           ),
@@ -440,6 +472,35 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
             onRemove: () => setState(() => _bukti = null),
           ),
           const SizedBox(height: Gap.x16),
+          LabeledField(
+            label: 'Nominal yang kamu transfer',
+            hint: rupiah(b.total, withPrefix: false),
+            controller: _nominal,
+            icon: LucideIcons.banknote,
+            prefixText: 'Rp',
+            keyboardType: TextInputType.number,
+            maxLength: 11,
+            inputFormatters: const [RupiahInputFormatter()],
+            onChanged: (_) => setState(() {}),
+            errorText: _selisihTeks(b.total),
+            helperText: 'Tulis sesuai bukti, sampai 3 digit terakhir.',
+          ),
+          const SizedBox(height: Gap.x16),
+          Text('Dibayar dari', style: AppText.bodyMedium),
+          const SizedBox(height: Gap.x8),
+          Wrap(
+            spacing: Gap.x8,
+            runSpacing: Gap.x8,
+            children: [
+              for (final bank in daftarBank)
+                PillChip(
+                  label: bank,
+                  selected: _bank == bank,
+                  onTap: () => setState(() => _bank = bank),
+                ),
+            ],
+          ),
+          const SizedBox(height: Gap.x16),
           const InfoBanner(
             icon: LucideIcons.shieldCheck,
             message: 'Setelah lunas, kamu bisa membatalkan dalam 2×24 jam (paling lambat 24 jam sebelum acara). Dana kembali penuh kecuali biaya layanan Rp3.000.',
@@ -447,9 +508,11 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
         ],
       ),
       bottomNavigationBar: BottomActionBar(
-        note: 'Status jadi Menunggu verifikasi setelah dikirim',
+        note: _lengkap
+            ? 'Status jadi Menunggu verifikasi setelah dikirim'
+            : 'Lengkapi bukti, nominal, dan bank pengirim',
         child: FilledButton(
-          onPressed: _terunggah
+          onPressed: _lengkap
               ? () => Navigator.pushNamedAndRemoveUntil(
                   context,
                   Routes.detailBooking,
@@ -470,13 +533,23 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
 
 /// 14 · Bukti ditolak: layar pembayaran dengan banner galat.
 class BuktiDitolakScreen extends StatelessWidget {
-  const BuktiDitolakScreen({super.key, required this.booking});
+  const BuktiDitolakScreen({super.key, required this.booking, this.batasBayar});
   final Booking booking;
+  final DateTime? batasBayar;
 
   @override
   Widget build(BuildContext context) =>
-      PembayaranScreen(booking: booking, ditolak: true);
+      PembayaranScreen(booking: booking, ditolak: true, batasBayar: batasBayar);
 }
+
+/// Sisa waktu sampai [batas], minimal nol.
+Duration _sisa(DateTime batas) {
+  final d = batas.difference(DateTime.now());
+  return d.isNegative ? Duration.zero : d;
+}
+
+/// Sisa waktu untuk [Countdown] di layar lain.
+Duration sisaWaktu(DateTime batas) => _sisa(batas);
 
 class _SoftButton extends StatelessWidget {
   const _SoftButton({

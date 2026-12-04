@@ -26,10 +26,13 @@ class _DetailTempatScreenState extends State<DetailTempatScreen> {
   Widget build(BuildContext context) {
     final v = widget.venue;
     final ruangAktif = v.rooms.where((r) => r.aktif);
-    final mulai = ruangAktif
-        .map((r) => r.sewaPerJam)
-        .where((s) => s > 0)
-        .fold<int?>(null, (a, b) => a == null || b < a ? b : a);
+    // Ada ruang tanpa sewa (cukup min. order) → tampilkan "Gratis sewa".
+    final adaGratis = ruangAktif.any((r) => r.sewaPerJam == 0);
+    final mulai = adaGratis
+        ? null
+        : ruangAktif
+              .map((r) => r.sewaPerJam)
+              .fold<int?>(null, (a, b) => a == null || b < a ? b : a);
     return AnnotatedRegion(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -215,7 +218,7 @@ class _DetailTempatScreenState extends State<DetailTempatScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Mulai dari',
+                      adaGratis ? 'Ada ruang' : 'Mulai dari',
                       style: AppText.caption.copyWith(fontSize: 13),
                     ),
                     Text.rich(

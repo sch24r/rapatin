@@ -299,3 +299,19 @@ class Notif {
   final bool baru;
   final Color? tone;
 }
+
+/// Bank dan e-wallet yang umum dipakai mahasiswa. Dipakai untuk
+/// `pembayaran.bank_pengirim` dan `pembatalan.bank_tujuan`.
+const daftarBank = [
+  'BCA',
+  'Mandiri',
+  'BNI',
+  'BRI',
+  'BSI',
+  'Jago',
+  'SeaBank',
+  'GoPay',
+  'OVO',
+  'DANA',
+  'ShopeePay',
+];

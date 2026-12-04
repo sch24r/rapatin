@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart';
+
 /// Format angka ke Rupiah: 1027573 -> "Rp1.027.573".
 String rupiah(int value, {bool withPrefix = true}) {
   final negative = value < 0;
@@ -58,3 +60,48 @@ String jam(int h) => '${h.toString().padLeft(2, '0')}.00';
 /// "09.05"
 String jamMenit(DateTime d) =>
     '${d.hour.toString().padLeft(2, '0')}.${d.minute.toString().padLeft(2, '0')}';
+
+/// "1.027.573" -> 1027573. Mengabaikan semua selain angka.
+int? angkaDariTeks(String teks) {
+  final d = teks.replaceAll(RegExp(r'[^0-9]'), '');
+  return d.isEmpty ? null : int.parse(d);
+}
+
+/// Input nominal: hanya angka, otomatis diberi titik ribuan (1.027.573).
+class RupiahInputFormatter extends TextInputFormatter {
+  const RupiahInputFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final n = angkaDariTeks(newValue.text);
+    if (n == null) return const TextEditingValue();
+    final teks = rupiah(n, withPrefix: false);
+    return TextEditingValue(
+      text: teks,
+      selection: TextSelection.collapsed(offset: teks.length),
+    );
+  }
+}
+
+/// "Sab, 21 Nov · 19.02"
+String tanggalJam(DateTime d) => '${tanggalPendek(d)} · ${jamMenit(d)}';
+
+/// "21 Nov"
+String tanggalSingkat(DateTime d) =>
+    '${d.day} ${namaBulan[d.month - 1].substring(0, 3)}';
+
+/// Nama bulan dari tanggal: "Desember". [geser] untuk bulan lain (−1 = lalu).
+String namaBulanDari(DateTime d, [int geser = 0]) =>
+    namaBulan[(d.month - 1 + geser) % 12];
+
+/// Sapaan sesuai jam: pagi (< 11), siang (< 15), sore (< 18), malam.
+String salamWaktu(DateTime t) {
+  final h = t.hour;
+  if (h >= 4 && h < 11) return 'Selamat pagi';
+  if (h >= 11 && h < 15) return 'Selamat siang';
+  if (h >= 15 && h < 18) return 'Selamat sore';
+  return 'Selamat malam';
+}

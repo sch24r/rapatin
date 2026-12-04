@@ -77,7 +77,8 @@ class AppBackButton extends StatelessWidget {
       }
       final popped = await Navigator.of(context).maybePop();
       if (!popped && context.mounted) {
-        Navigator.of(context).pushReplacementNamed(fallbackRoute ?? Routes.penyewa);
+        Navigator.of(context)
+            .pushReplacementNamed(fallbackRoute ?? Routes.penyewa);
       }
     },
   );
@@ -543,6 +544,10 @@ class LabeledField extends StatelessWidget {
     this.readOnly = false,
     this.onTap,
     this.onChanged,
+    this.inputFormatters,
+    this.prefixText,
+    this.helperText,
+    this.maxLength,
   });
 
   final String label;
@@ -558,6 +563,10 @@ class LabeledField extends StatelessWidget {
   final bool readOnly;
   final VoidCallback? onTap;
   final ValueChanged<String>? onChanged;
+  final List<TextInputFormatter>? inputFormatters;
+  final String? prefixText;
+  final String? helperText;
+  final int? maxLength;
 
   @override
   Widget build(BuildContext context) {
@@ -575,10 +584,16 @@ class LabeledField extends StatelessWidget {
           readOnly: readOnly,
           onTap: onTap,
           onChanged: onChanged,
+          inputFormatters: inputFormatters,
+          maxLength: maxLength,
           style: AppText.body.copyWith(fontSize: 15),
           decoration: InputDecoration(
             hintText: hint,
             errorText: errorText,
+            helperText: helperText,
+            helperMaxLines: 3,
+            prefixText: prefixText,
+            counterText: '',
             prefixIcon: icon == null ? null : Icon(icon, size: 20),
             suffixIcon: suffix,
           ),
@@ -588,11 +603,11 @@ class LabeledField extends StatelessWidget {
   }
 }
 
-/// Field password dengan tombol lihat/sembunyikan.
+/// Field kata sandi dengan tombol lihat/sembunyikan.
 class PasswordField extends StatefulWidget {
   const PasswordField({
     super.key,
-    this.label = 'Password',
+    this.label = 'Kata sandi',
     this.initialValue,
     this.errorText,
   });
@@ -617,7 +632,7 @@ class _PasswordFieldState extends State<PasswordField> {
       obscure: _hidden,
       errorText: widget.errorText,
       suffix: IconButton(
-        tooltip: _hidden ? 'Tampilkan password' : 'Sembunyikan password',
+        tooltip: _hidden ? 'Tampilkan kata sandi' : 'Sembunyikan kata sandi',
         icon: Icon(_hidden ? LucideIcons.eye : LucideIcons.eyeOff, size: 20),
         onPressed: () => setState(() => _hidden = !_hidden),
       ),
@@ -934,4 +949,57 @@ void showSoon(BuildContext context, String fitur) {
     ..showSnackBar(
       SnackBar(content: Text('$fitur belum tersedia di versi UI ini.')),
     );
+}
+
+/// Tombol back Android di shell bertab: dari tab lain kembali ke Beranda;
+/// di Beranda harus ditekan dua kali (dalam 2 detik) untuk keluar.
+class ShellBackHandler extends StatefulWidget {
+  const ShellBackHandler({
+    super.key,
+    required this.diBeranda,
+    required this.keBeranda,
+    required this.child,
+  });
+
+  final bool diBeranda;
+  final VoidCallback keBeranda;
+  final Widget child;
+
+  @override
+  State<ShellBackHandler> createState() => _ShellBackHandlerState();
+}
+
+class _ShellBackHandlerState extends State<ShellBackHandler> {
+  DateTime? _terakhir;
+
+  void _back() {
+    if (!widget.diBeranda) {
+      widget.keBeranda();
+      return;
+    }
+    final now = DateTime.now();
+    final t = _terakhir;
+    if (t != null && now.difference(t) < const Duration(seconds: 2)) {
+      SystemNavigator.pop();
+      return;
+    }
+    _terakhir = now;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Tekan sekali lagi untuk keluar'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) _back();
+    },
+    child: widget.child,
+  );
 }
