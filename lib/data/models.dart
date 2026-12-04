@@ -4,6 +4,15 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_colors.dart';
 
+/// "Alden Pratama" -> "AP", "Alden" -> "AL", "" -> "?".
+String inisialDari(String nama) {
+  final kata = nama.trim().split(RegExp(r'\s+'));
+  if (kata.first.isEmpty) return '?';
+  if (kata.length >= 2) return '${kata[0][0]}${kata[1][0]}'.toUpperCase();
+  final k = kata.first;
+  return (k.length >= 2 ? k.substring(0, 2) : k).toUpperCase();
+}
+
 /// Data diri pemilik akun (Penyewa).
 class ProfilPengguna {
   const ProfilPengguna({
@@ -11,6 +20,7 @@ class ProfilPengguna {
     required this.email,
     required this.hp,
     required this.kampus,
+    this.foto,
   });
 
   final String nama;
@@ -18,15 +28,12 @@ class ProfilPengguna {
   final String hp;
   final String kampus;
 
+  /// Foto profil (bytes gambar). Kosong: tampil inisial.
+  final Uint8List? foto;
+
   String get namaDepan => nama.trim().split(RegExp(r'\s+')).first;
 
-  /// "Alden Pratama" -> "AP", "Alden" -> "AL".
-  String get inisial {
-    final kata = nama.trim().split(RegExp(r'\s+'));
-    if (kata.length >= 2) return '${kata[0][0]}${kata[1][0]}'.toUpperCase();
-    final k = kata.first;
-    return (k.length >= 2 ? k.substring(0, 2) : k).toUpperCase();
-  }
+  String get inisial => inisialDari(nama);
 
   ProfilPengguna copyWith({
     String? nama,
@@ -38,7 +45,36 @@ class ProfilPengguna {
     email: email ?? this.email,
     hp: hp ?? this.hp,
     kampus: kampus ?? this.kampus,
+    foto: foto,
   );
+}
+
+/// Peran pengelola akun Mitra di tempatnya.
+const daftarPeranMitra = ['Pemilik', 'Manajer', 'Staf'];
+
+/// Data diri pengelola akun (Mitra).
+class ProfilMitra {
+  const ProfilMitra({
+    required this.nama,
+    required this.email,
+    required this.hp,
+    required this.peran,
+    this.foto,
+  });
+
+  final String nama;
+  final String email;
+  final String hp;
+
+  /// Salah satu [daftarPeranMitra].
+  final String peran;
+
+  /// Foto profil (bytes gambar). Kosong: tampil inisial.
+  final Uint8List? foto;
+
+  String get namaDepan => nama.trim().split(RegExp(r'\s+')).first;
+
+  String get inisial => inisialDari(nama);
 }
 
 class Organisasi {

@@ -12,6 +12,7 @@ import '../../data/filter_pencarian.dart';
 import '../../data/models.dart';
 import '../../widgets/cards.dart';
 import '../../widgets/common.dart';
+import '../../widgets/foto_profil.dart';
 import '../../widgets/nav_bar.dart';
 
 /// Kerangka peran Penyewa: Beranda, Cari, Booking, Akun.
@@ -1000,17 +1001,7 @@ class AkunPenyewaTab extends StatelessWidget {
               onTap: () => Navigator.pushNamed(context, Routes.editProfil),
               child: Row(
                 children: [
-                  CircleAvatar(
-                    radius: 28,
-                    backgroundColor: AppColors.primarySoft,
-                    child: Text(
-                      p.inisial,
-                      style: const TextStyle(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
+                  AvatarProfil(inisial: p.inisial, foto: p.foto),
                   const SizedBox(width: Gap.x16),
                   Expanded(
                     child: Column(
@@ -1043,7 +1034,7 @@ class AkunPenyewaTab extends StatelessWidget {
                 MenuTile(
                   icon: LucideIcons300.pencil,
                   title: 'Edit profil',
-                  subtitle: 'Nama, email, nomor HP, kampus',
+                  subtitle: 'Foto, nama, email, nomor HP, kampus',
                   onTap: () => Navigator.pushNamed(context, Routes.editProfil),
                 ),
                 ValueListenableBuilder<Organisasi>(

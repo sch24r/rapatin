@@ -9,6 +9,7 @@ import 'features/auth/auth_screens.dart';
 import 'features/auth/splash_screen.dart';
 import 'features/bantuan/bantuan_screens.dart';
 import 'features/mitra/mitra_booking_screens.dart';
+import 'features/mitra/mitra_edit_profil_screen.dart';
 import 'features/mitra/mitra_onboarding_screens.dart';
 import 'features/mitra/mitra_shell.dart';
 import 'features/mitra/mitra_tempat_screens.dart';
@@ -58,6 +59,7 @@ abstract final class Routes {
   static const mitraBuatPromo = '/mitra/promo/baru';
   static const mitraPendapatan = '/mitra/pendapatan';
   static const mitraLaporan = '/mitra/laporan';
+  static const mitraEditProfil = '/mitra/akun/edit';
 }
 
 class AppScrollBehavior extends MaterialScrollBehavior {
@@ -171,6 +173,7 @@ class RapatinApp extends StatelessWidget {
       Routes.mitraBuatPromo => const BuatPromoScreen(),
       Routes.mitraPendapatan => const PendapatanScreen(),
       Routes.mitraLaporan => const LaporanScreen(),
+      Routes.mitraEditProfil => const MitraEditProfilScreen(),
       _ => const PilihPeranScreen(),
     };
     return MaterialPageRoute(builder: (_) => page, settings: s);

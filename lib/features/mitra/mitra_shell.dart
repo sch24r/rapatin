@@ -119,9 +119,12 @@ class MitraBerandaTab extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          '${salamWaktu(DateTime.now())}, Mas Mamed',
-                          style: AppText.caption.copyWith(fontSize: 13),
+                        ValueListenableBuilder(
+                          valueListenable: profilMitra,
+                          builder: (context, p, _) => Text(
+                            '${salamWaktu(DateTime.now())}, ${p.namaDepan}',
+                            style: AppText.caption.copyWith(fontSize: 13),
+                          ),
                         ),
                         Row(
                           children: [
