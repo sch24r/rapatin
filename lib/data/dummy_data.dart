@@ -390,6 +390,16 @@ final profilPenyewa = ValueNotifier<ProfilPengguna>(
   ),
 );
 
+/// Profil pengelola akun Mitra yang sedang masuk. Diubah lewat Edit profil.
+final profilMitra = ValueNotifier<ProfilMitra>(
+  const ProfilMitra(
+    nama: 'Mamed',
+    email: 'mamed@kingkongresto.id',
+    hp: '081331224821',
+    peran: 'Pemilik',
+  ),
+);
+
 final organisasiAktif = ValueNotifier<Organisasi>(
   daftarOrganisasiPenyewa.value.first,
 );

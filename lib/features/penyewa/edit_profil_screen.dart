@@ -1,13 +1,15 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_text.dart';
 import '../../data/dummy_data.dart';
 import '../../data/models.dart';
 import '../../widgets/common.dart';
+import '../../widgets/foto_profil.dart';
 
-/// 20b · Edit profil Penyewa: nama, email, nomor HP, kampus.
+/// 20b · Edit profil Penyewa: foto, nama, email, nomor HP, kampus.
 class EditProfilScreen extends StatefulWidget {
   const EditProfilScreen({super.key});
 
@@ -21,6 +23,7 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
   late final _email = TextEditingController(text: _awal.email);
   late final _hp = TextEditingController(text: _awal.hp);
   late final _kampus = TextEditingController(text: _awal.kampus);
+  late Uint8List? _foto = _awal.foto;
 
   /// Galat baru ditampilkan setelah user mencoba menyimpan.
   bool _sudahCoba = false;
@@ -38,6 +41,7 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
     email: _email.text.trim().toLowerCase(),
     hp: _hp.text.replaceAll(RegExp(r'[\s-]'), ''),
     kampus: _kampus.text.trim(),
+    foto: _foto,
   );
 
   bool get _berubah {
@@ -45,7 +49,8 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
     return d.nama != _awal.nama ||
         d.email != _awal.email ||
         d.hp != _awal.hp ||
-        d.kampus != _awal.kampus;
+        d.kampus != _awal.kampus ||
+        !identical(d.foto, _awal.foto);
   }
 
   static final _polaEmail = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
@@ -96,32 +101,8 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
     Navigator.pop(context);
   }
 
-  Future<bool> _bolehKeluar() async {
-    if (!_berubah) return true;
-    final buang = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        backgroundColor: AppColors.card,
-        title: Text('Buang perubahan?', style: AppText.h2),
-        content: Text(
-          'Perubahan profil yang belum disimpan akan hilang.',
-          style: AppText.body.muted,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: const Text('Lanjut edit'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(c, true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-            child: const Text('Buang'),
-          ),
-        ],
-      ),
-    );
-    return buang ?? false;
-  }
+  Future<bool> _bolehKeluar() async =>
+      !_berubah || await konfirmasiBuangPerubahan(context);
 
   @override
   Widget build(BuildContext context) {
@@ -139,16 +120,32 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
           padding: const EdgeInsets.fromLTRB(Gap.x16, 0, Gap.x16, Gap.x24),
           children: [
             Center(
-              child: CircleAvatar(
-                radius: 40,
-                backgroundColor: AppColors.primarySoft,
-                child: Text(
-                  d.nama.isEmpty ? '?' : d.inisial,
-                  style: AppText.h1.tint(AppColors.primary),
-                ),
+              child: AvatarBisaDiubah(
+                inisial: d.inisial,
+                foto: _foto,
+                onChanged: (f) => setState(() => _foto = f),
               ),
             ),
-            const SizedBox(height: Gap.x24),
+            const SizedBox(height: Gap.x8),
+            Center(
+              child: TextButton(
+                onPressed: () async {
+                  final hasil = await pilihFotoProfil(
+                    context,
+                    adaFoto: _foto != null,
+                  );
+                  if (hasil == null) return;
+                  setState(
+                    () => _foto = switch (hasil) {
+                      FotoDipilih(:final bytes) => bytes,
+                      FotoDihapus() => null,
+                    },
+                  );
+                },
+                child: Text(_foto == null ? 'Tambah foto' : 'Ganti foto'),
+              ),
+            ),
+            const SizedBox(height: Gap.x16),
             LabeledField(
               label: 'Nama lengkap',
               hint: 'Nama sesuai KTM',
