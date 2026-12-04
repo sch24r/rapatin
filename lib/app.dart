@@ -17,6 +17,7 @@ import 'features/mitra/mitra_uang_screens.dart';
 import 'features/penyewa/booking_flow_screens.dart';
 import 'features/penyewa/edit_profil_screen.dart';
 import 'features/penyewa/payment_screens.dart';
+import 'features/penyewa/kuitansi_screen.dart';
 import 'features/penyewa/penyewa_shell.dart';
 import 'features/penyewa/status_screens.dart';
 import 'features/penyewa/venue_screens.dart';
@@ -39,6 +40,7 @@ abstract final class Routes {
   static const pembayaran = '/pembayaran';
   static const buktiDitolak = '/pembayaran/ditolak';
   static const detailBooking = '/booking';
+  static const kuitansi = '/booking/kuitansi';
   static const notifikasi = '/notifikasi';
   static const rating = '/rating';
   static const editProfil = '/akun/edit';
@@ -150,6 +152,10 @@ class RapatinApp extends StatelessWidget {
         _ => BuktiDitolakScreen(booking: arg as Booking),
       },
       Routes.detailBooking => DetailBookingScreen(booking: arg as Booking),
+      Routes.kuitansi => switch (arg) {
+        (Booking b, DateTime lunas) => KuitansiScreen(booking: b, lunas: lunas),
+        _ => const PilihPeranScreen(),
+      },
       Routes.notifikasi => const NotifikasiScreen(),
       Routes.rating => RatingScreen(booking: arg as Booking),
       Routes.editProfil => const EditProfilScreen(),

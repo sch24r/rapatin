@@ -630,22 +630,28 @@ class _JadwalTabState extends State<JadwalTab> {
           const SizedBox(height: Gap.x16),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: Gap.x16),
-            child: Wrap(
-              spacing: 14,
-              runSpacing: 6,
-              children: [
-                _dot(AppColors.card, AppColors.border, 'Kosong'),
-                _dot(
-                  AppColors.primarySoft,
-                  AppColors.primary,
-                  'Booking Rapatin',
-                ),
-                _dot(
-                  AppColors.neutralSoft,
-                  AppColors.neutralSoft,
-                  'Diblokir/tamu langsung',
-                ),
-              ],
+            // Legenda satu baris; contoh warnanya berbentuk slot (lebar),
+            // bukan kotak kecil, supaya tidak terbaca sebagai checkbox.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                children: [
+                  _dot(AppColors.card, AppColors.border, 'Kosong'),
+                  const SizedBox(width: 14),
+                  _dot(
+                    AppColors.primarySoft,
+                    AppColors.primary,
+                    'Booking Rapatin',
+                  ),
+                  const SizedBox(width: 14),
+                  _dot(
+                    AppColors.neutralSoft,
+                    AppColors.neutralSoft,
+                    'Diblokir / tamu langsung',
+                  ),
+                ],
+              ),
             ),
           ),
           for (final r in widget.rooms) ...[
@@ -727,16 +733,16 @@ class _JadwalTabState extends State<JadwalTab> {
     mainAxisSize: MainAxisSize.min,
     children: [
       Container(
-        width: 14,
-        height: 14,
+        width: 20,
+        height: 12,
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: border, width: 1.5),
+          border: Border.all(color: border),
         ),
       ),
       const SizedBox(width: 6),
-      Text(t, style: AppText.caption.copyWith(fontSize: 13)),
+      Text(t, style: AppText.caption.copyWith(fontSize: 12)),
     ],
   );
 
