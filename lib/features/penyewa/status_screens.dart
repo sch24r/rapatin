@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app.dart';
+import '../../core/bagikan.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
@@ -131,7 +132,7 @@ class _DetailBookingScreenState extends State<DetailBookingScreen> {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: () => showSoon(context, 'Bagikan ke WhatsApp'),
+                    onPressed: () => bagikanKeWhatsApp(context, teksBooking(b)),
                     icon: const Icon(LucideIcons300.share2, size: 18),
                     label: const Text('Bagikan ke WA'),
                   ),
@@ -139,8 +140,11 @@ class _DetailBookingScreenState extends State<DetailBookingScreen> {
                 const SizedBox(width: Gap.x8),
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: () => showSoon(context, 'Unduh kuitansi'),
-                    icon: const Icon(LucideIcons300.download, size: 18),
+                    onPressed: () => Navigator.of(context).pushNamed(
+                      Routes.kuitansi,
+                      arguments: (b, _waktu[3] ?? Demo.lunasContoh(b)),
+                    ),
+                    icon: const Icon(LucideIcons300.receiptText, size: 18),
                     label: const Text('Kuitansi'),
                   ),
                 ),
