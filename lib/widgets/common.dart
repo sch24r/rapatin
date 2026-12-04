@@ -1000,14 +1000,6 @@ Future<bool> konfirmasiBuangPerubahan(BuildContext context) async {
   return buang ?? false;
 }
 
-void showSoon(BuildContext context, String fitur) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(content: Text('$fitur belum tersedia di versi UI ini.')),
-    );
-}
-
 /// Tombol back Android di shell bertab: dari tab lain kembali ke Beranda;
 /// di Beranda harus ditekan dua kali (dalam 2 detik) untuk keluar.
 class ShellBackHandler extends StatefulWidget {
