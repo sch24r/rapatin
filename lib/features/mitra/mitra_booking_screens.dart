@@ -5,6 +5,7 @@ import '../../app.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
+import '../../core/waktu.dart';
 import '../../data/dummy_data.dart';
 import '../../data/models.dart';
 import '../../widgets/cards.dart';
@@ -411,11 +412,13 @@ class MitraDetailBookingScreen extends StatelessWidget {
               ),
               if (lunas) ...[
                 const SizedBox(height: Gap.x16),
-                const InfoBanner(
+                InfoBanner(
                   tone: BannerTone.success,
                   icon: LucideIcons.wallet,
                   title: 'Dana cair setelah masa pembatalan',
-                  message: 'Paling cepat Sen, 16 Nov · 20.15 ke BCA ••4821. Min. order dibayar penuh di aplikasi, jadi panitia tinggal makan.',
+                  message:
+                      'Paling cepat ${tanggalJam(Demo.batasPembatalan(b, Demo.lunasContoh(b)))} '
+                      'ke BCA ••4821. Min. order dibayar penuh di aplikasi, jadi panitia tinggal makan.',
                 ),
               ],
             ],
@@ -524,26 +527,30 @@ class JadwalTab extends StatefulWidget {
 }
 
 class _JadwalTabState extends State<JadwalTab> {
-  DateTime _hari = DateTime(2026, 11, 21);
-  final _blokir = <(int, Object, int)>{(21, 'Privat', 12)};
+  DateTime _hari = tanggalAcara;
+
+  /// (selisih hari dari hari ini, ruang, jam) yang diblokir mitra.
+  final _blokir = <(int, Object, int)>{(3, 'Privat', 12)};
+
+  int get _h => Demo.selisihHari(_hari);
 
   static const _tamu = 'Tamu';
 
   // Slot terisi per tanggal dan ruang (jam mulai → label).
-  Map<int, String> _isi(Object ruang) => switch ((_hari.day, ruang)) {
-    (20, 'Privat') => {18: 'UKM Foto', 19: 'UKM Foto'},
-    (20, 'Reguler') => {19: _tamu, 20: _tamu},
-    (21, 'VIP') => {19: 'BEM FT', 20: 'BEM FT'},
-    (21, 'Reguler') => {12: _tamu, 13: _tamu},
-    (22, 'Reguler') => {15: 'HIMA IF', 16: 'HIMA IF'},
-    (23, 'VIP') => {10: 'Himatika', 11: 'Himatika'},
-    (24, 'Privat') => {13: _tamu},
+  Map<int, String> _isi(Object ruang) => switch ((_h, ruang)) {
+    (2, 'Privat') => {18: 'UKM Foto', 19: 'UKM Foto'},
+    (2, 'Reguler') => {19: _tamu, 20: _tamu},
+    (3, 'VIP') => {19: 'BEM FT', 20: 'BEM FT'},
+    (3, 'Reguler') => {12: _tamu, 13: _tamu},
+    (4, 'Reguler') => {15: 'HIMA IF', 16: 'HIMA IF'},
+    (5, 'VIP') => {10: 'Himatika', 11: 'Himatika'},
+    (6, 'Privat') => {13: _tamu},
     _ => {},
   };
 
   @override
   Widget build(BuildContext context) {
-    final hari = List.generate(7, (i) => DateTime(2026, 11, 20 + i));
+    final hari = List.generate(7, Demo.hari);
     return SafeArea(
       bottom: false,
       child: ListView(
@@ -660,7 +667,7 @@ class _JadwalTabState extends State<JadwalTab> {
               itemBuilder: (_, i) {
                 final h = 10 + i;
                 final isi = _isi(r.idJadwal)[h];
-                final blok = _blokir.contains((_hari.day, r.idJadwal, h));
+                final blok = _blokir.contains((_h, r.idJadwal, h));
                 final rapatin = isi != null && isi != _tamu;
                 final bg = rapatin
                     ? AppColors.primarySoft
@@ -819,7 +826,7 @@ class _JadwalTabState extends State<JadwalTab> {
     if (ok == true && mounted) {
       setState(() {
         for (var h = mulai; h < sampai; h++) {
-          _blokir.add((_hari.day, ruang.idJadwal, h));
+          _blokir.add((_h, ruang.idJadwal, h));
         }
       });
       if (context.mounted) {

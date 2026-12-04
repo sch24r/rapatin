@@ -2,7 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show AssetImage;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../core/format.dart';
 import '../core/theme/app_colors.dart';
+import '../core/waktu.dart';
 import 'models.dart';
 
 /// Data contoh untuk tahap UI. Nanti diganti data dari Supabase.
@@ -164,7 +166,8 @@ const warungSinar = Venue(
 
 final semuaVenue = [kingKong, kopiRotan, terasKaca, warungSinar];
 
-final tanggalAcara = DateTime(2026, 11, 21);
+/// Acara utama (RPT-0427): 3 hari lagi.
+final tanggalAcara = Demo.hari(3);
 
 /// Booking utama di semua layar: RPT-0427.
 final bookingUtama = Booking(
@@ -190,7 +193,7 @@ final bookingPenyewa = <Booking>[
     room: kopiRotan.rooms.first,
     organisasi: 'BEM Fakultas Teknik',
     acara: 'Evaluasi Proker Kominfo',
-    tanggal: DateTime(2026, 11, 28),
+    tanggal: Demo.hari(10),
     jamMulai: 14,
     jamSelesai: 16,
     orang: 12,
@@ -206,7 +209,7 @@ final riwayatPenyewa = <Booking>[
     room: terasKaca.rooms.first,
     organisasi: 'BEM Fakultas Teknik',
     acara: 'Rapat Pleno Panitia',
-    tanggal: DateTime(2026, 11, 7),
+    tanggal: Demo.hari(-11),
     jamMulai: 16,
     jamSelesai: 18,
     orang: 10,
@@ -219,7 +222,7 @@ final riwayatPenyewa = <Booking>[
     room: warungSinar.rooms.first,
     organisasi: 'BEM Fakultas Teknik',
     acara: 'Open Recruitment Staf',
-    tanggal: DateTime(2026, 10, 24),
+    tanggal: Demo.hari(-25),
     jamMulai: 13,
     jamSelesai: 15,
     orang: 30,
@@ -237,7 +240,7 @@ final bookingMitra = <Booking>[
     room: kingKong.rooms[0],
     organisasi: 'HIMA Informatika',
     acara: 'Rapat Panitia Schematics',
-    tanggal: DateTime(2026, 11, 22),
+    tanggal: Demo.hari(4),
     jamMulai: 15,
     jamSelesai: 17,
     orang: 14,
@@ -251,7 +254,7 @@ final bookingMitra = <Booking>[
     room: kingKong.rooms[2],
     organisasi: 'UKM Fotografi',
     acara: 'Kurasi Pameran',
-    tanggal: DateTime(2026, 11, 20),
+    tanggal: Demo.hari(2),
     jamMulai: 18,
     jamSelesai: 20,
     orang: 10,
@@ -264,7 +267,7 @@ final bookingMitra = <Booking>[
     room: kingKong.rooms[1],
     organisasi: 'Himatika ITS',
     acara: 'Rapat Kerja Pengurus',
-    tanggal: DateTime(2026, 11, 23),
+    tanggal: Demo.hari(5),
     jamMulai: 10,
     jamSelesai: 12,
     orang: 20,
@@ -277,7 +280,7 @@ final bookingMitra = <Booking>[
     room: kingKong.rooms[1],
     organisasi: 'BEM Fakultas Teknik',
     acara: 'Rapat Pleno',
-    tanggal: DateTime(2026, 11, 8),
+    tanggal: Demo.hari(-10),
     jamMulai: 19,
     jamSelesai: 21,
     orang: 22,
@@ -286,7 +289,7 @@ final bookingMitra = <Booking>[
   ),
 ];
 
-const notifPenyewa = [
+final notifPenyewa = [
   Notif(
     LucideIcons.circleCheck,
     'Pembayaran terverifikasi',
@@ -319,15 +322,15 @@ const notifPenyewa = [
     LucideIcons.star,
     'Bagaimana rapatnya?',
     'Beri rating untuk Teras Kaca Coffee agar panitia lain terbantu.',
-    '7 Nov',
+    tanggalSingkat(Demo.hari(-11)),
   ),
 ];
 
-const notifMitra = [
+final notifMitra = [
   Notif(
     LucideIcons.ticket,
     'Booking baru masuk',
-    'HIMA Informatika · 14 orang · Min, 22 Nov 15.00–17.00. Balas dalam 15 menit.',
+    'HIMA Informatika · 14 orang · ${tanggalPendek(Demo.hari(4))} 15.00–17.00. Balas dalam 15 menit.',
     '2 mnt',
     baru: true,
     tone: AppColors.warning,

@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'core/theme/app_theme.dart';
 import 'data/models.dart';
@@ -76,11 +77,22 @@ class AppScrollBehavior extends MaterialScrollBehavior {
     Widget child,
     ScrollableDetails details,
   ) {
-    return Scrollbar(
-      controller: details.controller,
-      thumbVisibility: true,
-      child: child,
-    );
+    // Di HP (Android/iOS) scrollbar tidak ditampilkan, termasuk di daftar
+    // chip dan carousel horizontal. Di web/desktop tetap terlihat.
+    switch (getPlatform(context)) {
+      case TargetPlatform.android:
+      case TargetPlatform.iOS:
+      case TargetPlatform.fuchsia:
+        return child;
+      case TargetPlatform.linux:
+      case TargetPlatform.macOS:
+      case TargetPlatform.windows:
+        return Scrollbar(
+          controller: details.controller,
+          thumbVisibility: true,
+          child: child,
+        );
+    }
   }
 }
 
@@ -94,6 +106,14 @@ class RapatinApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       scrollBehavior: const AppScrollBehavior(),
+      // Default ikon status bar gelap (latar app terang). Layar berlatar
+      // gelap (splash, foto tempat) memasang AnnotatedRegion sendiri.
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.dark.copyWith(
+          statusBarColor: Colors.transparent,
+        ),
+        child: child!,
+      ),
       initialRoute: Routes.splash,
       onGenerateRoute: _route,
     );
@@ -112,8 +132,21 @@ class RapatinApp extends StatelessWidget {
       Routes.detailTempat => DetailTempatScreen(venue: arg as Venue),
       Routes.pilihSlot => PilihSlotScreen(venue: arg as Venue),
       Routes.checkout => CheckoutScreen(booking: arg as Booking),
-      Routes.pembayaran => PembayaranScreen(booking: arg as Booking),
-      Routes.buktiDitolak => BuktiDitolakScreen(booking: arg as Booking),
+      // Argumen: Booking, atau (Booking, batas bayar).
+      Routes.pembayaran => switch (arg) {
+        (Booking b, DateTime batas) => PembayaranScreen(
+          booking: b,
+          batasBayar: batas,
+        ),
+        _ => PembayaranScreen(booking: arg as Booking),
+      },
+      Routes.buktiDitolak => switch (arg) {
+        (Booking b, DateTime batas) => BuktiDitolakScreen(
+          booking: b,
+          batasBayar: batas,
+        ),
+        _ => BuktiDitolakScreen(booking: arg as Booking),
+      },
       Routes.detailBooking => DetailBookingScreen(booking: arg as Booking),
       Routes.notifikasi => const NotifikasiScreen(),
       Routes.rating => RatingScreen(booking: arg as Booking),

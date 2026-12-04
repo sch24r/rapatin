@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
+import '../../core/waktu.dart';
 import '../../data/dummy_data.dart';
 import '../../data/models.dart';
 import '../../widgets/cards.dart';
@@ -23,9 +25,69 @@ class DetailBookingScreen extends StatefulWidget {
 
 class _DetailBookingScreenState extends State<DetailBookingScreen> {
   late BookingStatus _status = widget.booking.status;
-  bool _final = false;
+
+  /// Waktu tiap tahap terjadi: 0 dibuat, 1 dikonfirmasi mitra, 2 bukti
+  /// dikirim, 3 lunas. Tahap yang sudah lewat saat layar dibuka diisi waktu
+  /// contoh yang masuk akal; tahap dari panel demo memakai jam sekarang.
+  late final List<DateTime?> _waktu = _waktuAwal();
+
+  late bool _final =
+      _status == BookingStatus.lunas &&
+      _batasBatal != null &&
+      _batasBatal!.isBefore(DateTime.now());
 
   Booking get b => widget.booking.copyWith(status: _status);
+
+  static int _tahap(BookingStatus s) => switch (s) {
+    BookingStatus.menungguKonfirmasi ||
+    BookingStatus.ditolak ||
+    BookingStatus.dibatalkan => 0,
+    BookingStatus.menungguPembayaran || BookingStatus.kedaluwarsa => 1,
+    BookingStatus.menungguVerifikasi => 2,
+    BookingStatus.lunas ||
+    BookingStatus.selesai ||
+    BookingStatus.refundDiproses ||
+    BookingStatus.refundSelesai => 3,
+  };
+
+  List<DateTime?> _waktuAwal() {
+    DateTime menit(DateTime t) =>
+        DateTime(t.year, t.month, t.day, t.hour, t.minute);
+    final now = DateTime.now();
+    final tahap = _tahap(widget.booking.status);
+    final w = List<DateTime?>.filled(4, null);
+    w[tahap] = switch (tahap) {
+      3 => Demo.lunasContoh(widget.booking),
+      2 => now.subtract(const Duration(minutes: 25)),
+      1 => now.subtract(const Duration(minutes: 18)),
+      _ => now.subtract(const Duration(minutes: 2)),
+    };
+    // Jarak antartahap: dibuat → 8 mnt → konfirmasi → 38 mnt → bukti → 27 mnt → lunas.
+    const jarak = [8, 38, 27];
+    for (var i = tahap - 1; i >= 0; i--) {
+      w[i] = w[i + 1]!.subtract(Duration(minutes: jarak[i]));
+    }
+    return [for (final t in w) t == null ? null : menit(t)];
+  }
+
+  /// Pindah status dari panel demo; catat waktu tahap yang baru terjadi.
+  void _ke(BookingStatus s) => setState(() {
+    final t = _tahap(s);
+    for (var i = 0; i <= t; i++) {
+      _waktu[i] ??= DateTime.now();
+    }
+    _status = s;
+  });
+
+  /// Waktu penyewa mengajukan pembatalan (refund).
+  DateTime? _waktuBatal;
+
+  DateTime? get _batasBayar => _waktu[1]?.add(const Duration(hours: 24));
+
+  DateTime? get _batasBatal {
+    final lunas = _waktu[3];
+    return lunas == null ? null : Demo.batasPembatalan(b, lunas);
+  }
 
   SlipCap? get _cap => switch (_status) {
     BookingStatus.lunas ||
@@ -36,60 +98,21 @@ class _DetailBookingScreenState extends State<DetailBookingScreen> {
     _ => null,
   };
 
+  /// Rekening tujuan refund yang diisi penyewa saat mengajukan pembatalan
+  /// (`pembatalan.bank_tujuan`, `no_rekening_tujuan`, `nama_rekening_tujuan`).
+  RekeningRefund? _rekeningRefund;
+
   Future<void> _ajukanBatal() async {
-    final ok = await showModalBottomSheet<bool>(
+    final data = await showModalBottomSheet<RekeningRefund>(
       context: context,
-      builder: (c) => Padding(
-        padding: const EdgeInsets.fromLTRB(Gap.x20, 0, Gap.x20, Gap.x24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Batalkan booking ${b.kode}?', style: AppText.h2),
-            const SizedBox(height: Gap.x8),
-            Text(
-              'Slot di ${b.venue.nama} akan dilepas. Dana dikembalikan ke rekening asal dalam 1–3 hari kerja.',
-              style: AppText.body.muted,
-            ),
-            const SizedBox(height: Gap.x16),
-            Container(
-              padding: const EdgeInsets.all(Gap.x16),
-              decoration: BoxDecoration(
-                color: AppColors.paper,
-                borderRadius: Radii.mdAll,
-              ),
-              child: Column(
-                children: [
-                  PriceRow('Dibayar', rupiah(b.total)),
-                  PriceRow(
-                    'Biaya layanan (tidak kembali)',
-                    '−${rupiah(Booking.biayaLayanan)}',
-                    discount: true,
-                  ),
-                  PriceRow(
-                    'Dana kembali',
-                    rupiah(b.total - Booking.biayaLayanan),
-                    total: true,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: Gap.x20),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-              onPressed: () => Navigator.pop(c, true),
-              child: const Text('Ya, batalkan booking'),
-            ),
-            const SizedBox(height: Gap.x8),
-            OutlinedButton(
-              onPressed: () => Navigator.pop(c, false),
-              child: const Text('Tetap booking'),
-            ),
-          ],
-        ),
-      ),
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => FormPembatalan(booking: b),
     );
-    if (ok == true) setState(() => _status = BookingStatus.refundDiproses);
+    if (data == null || !mounted) return;
+    _rekeningRefund = data;
+    _waktuBatal = DateTime.now();
+    _ke(BookingStatus.refundDiproses);
   }
 
   @override
@@ -149,15 +172,19 @@ class _DetailBookingScreenState extends State<DetailBookingScreen> {
         ];
       case BookingStatus.menungguPembayaran:
         return [
-          const InfoBanner(
+          InfoBanner(
             tone: BannerTone.warning,
             title: 'Mitra menerima booking',
-            message: 'Bayar penuh lewat QRIS Rapatin dalam 24 jam agar slot tidak dilepas.',
+            message:
+                'Bayar penuh lewat QRIS Rapatin sebelum ${tanggalJam(_batasBayar!)} agar slot tidak dilepas.',
           ),
           const SizedBox(height: Gap.x12),
           FilledButton(
-            onPressed: () =>
-                Navigator.pushNamed(context, Routes.pembayaran, arguments: b),
+            onPressed: () => Navigator.pushNamed(
+              context,
+              Routes.pembayaran,
+              arguments: (b, _batasBayar ?? DateTime.now()),
+            ),
             child: const Text('Bayar sekarang'),
           ),
         ];
@@ -182,9 +209,10 @@ class _DetailBookingScreenState extends State<DetailBookingScreen> {
           InfoBanner(
             tone: BannerTone.warning,
             title: 'Masa pembatalan',
-            message: 'Bisa dibatalkan sampai Sen, 16 Nov · 20.15. Setelah itu booking final.',
+            message:
+                'Bisa dibatalkan sampai ${tanggalJam(_batasBatal!)}. Setelah itu booking final.',
             trailing: Countdown(
-              start: const Duration(hours: 5, minutes: 42, seconds: 10),
+              start: sisaWaktu(_batasBatal!),
               style: AppText.monoCode.copyWith(fontSize: 15),
             ),
           ),
@@ -211,7 +239,9 @@ class _DetailBookingScreenState extends State<DetailBookingScreen> {
             tone: BannerTone.warning,
             title: 'Refund diproses',
             message:
-                '${rupiah(b.total - Booking.biayaLayanan)} dikirim ke rekening asal dalam 1–3 hari kerja.',
+                '${rupiah(b.total - Booking.biayaLayanan)} ditransfer admin ke '
+                '${_rekeningRefund?.ringkas ?? 'rekening yang kamu isi'} '
+                'paling lambat 2×24 jam.',
           ),
         ];
       case BookingStatus.refundSelesai:
@@ -219,7 +249,7 @@ class _DetailBookingScreenState extends State<DetailBookingScreen> {
           InfoBanner(
             tone: BannerTone.success,
             title: 'Refund selesai',
-            message: 'Dana sudah dikembalikan ke rekening asal.',
+            message: 'Dana sudah ditransfer ke rekening tujuan refund. Cek mutasi rekeningmu.',
           ),
         ];
       case BookingStatus.ditolak:
@@ -261,20 +291,34 @@ class _DetailBookingScreenState extends State<DetailBookingScreen> {
       BookingStatus.refundSelesai => 4,
       _ => urut.indexOf(_status).clamp(0, 4),
     };
+    String? t(int i) => _waktu[i] == null ? null : tanggalJam(_waktu[i]!);
+    final batas = _batasBatal;
+    final refund =
+        _status == BookingStatus.refundDiproses ||
+        _status == BookingStatus.refundSelesai;
     final langkah = [
-      ('Booking dibuat', 'Menunggu konfirmasi mitra', 'Sab, 14 Nov · 19.02'),
-      ('Dikonfirmasi mitra', 'King Kong Resto menerima', 'Sab, 14 Nov · 19.10'),
-      (
-        'Bukti bayar dikirim',
-        'QRIS Rapatin · ${b.kode}',
-        'Sab, 14 Nov · 19.48',
-      ),
-      ('Lunas', 'Diverifikasi admin Rapatin', 'Sab, 14 Nov · 20.15'),
-      (
-        _final ? 'Booking final' : 'Masa pembatalan',
-        _final ? 'Dana diteruskan ke mitra' : 'Berakhir Sen, 16 Nov · 20.15',
-        null,
-      ),
+      ('Booking dibuat', 'Menunggu konfirmasi mitra', t(0)),
+      ('Dikonfirmasi mitra', '${b.venue.nama} menerima', t(1)),
+      ('Bukti bayar dikirim', 'QRIS Rapatin · ${b.kode}', t(2)),
+      ('Lunas', 'Diverifikasi admin Rapatin', t(3)),
+      if (refund)
+        (
+          'Dibatalkan',
+          _status == BookingStatus.refundSelesai
+              ? 'Refund sudah ditransfer'
+              : 'Refund diproses admin',
+          _waktuBatal == null ? null : tanggalJam(_waktuBatal!),
+        )
+      else
+        (
+          _final ? 'Booking final' : 'Masa pembatalan',
+          _final
+              ? 'Dana diteruskan ke mitra'
+              : batas == null
+              ? 'Maks. 2×24 jam setelah lunas'
+              : 'Berakhir ${tanggalJam(batas)}',
+          null,
+        ),
     ];
     // Langkah 0..posisi sudah terjadi; langkah berikutnya sedang ditunggu.
     bool done(int i) => i < 4 ? i <= posisi : (_final || posisi == 4);
@@ -283,7 +327,7 @@ class _DetailBookingScreenState extends State<DetailBookingScreen> {
         TimelineStep(
           title: langkah[i].$1,
           subtitle: langkah[i].$2,
-          time: done(i) && i < 4 ? langkah[i].$3 : null,
+          time: done(i) ? langkah[i].$3 : null,
           done: done(i),
           current: !done(i) && i == posisi + 1,
           last: i == langkah.length - 1,
@@ -302,29 +346,21 @@ class _DetailBookingScreenState extends State<DetailBookingScreen> {
     );
     return switch (_status) {
       BookingStatus.menungguKonfirmasi => [
-        btn(
-          'Mitra menerima',
-          () => setState(() => _status = BookingStatus.menungguPembayaran),
-        ),
-        btn(
-          'Mitra menolak',
-          () => setState(() => _status = BookingStatus.ditolak),
-        ),
+        btn('Mitra menerima', () => _ke(BookingStatus.menungguPembayaran)),
+        btn('Mitra menolak', () => _ke(BookingStatus.ditolak)),
       ],
       BookingStatus.menungguPembayaran => [
-        btn(
-          'Lewat 24 jam',
-          () => setState(() => _status = BookingStatus.kedaluwarsa),
-        ),
+        btn('Lewat 24 jam', () => _ke(BookingStatus.kedaluwarsa)),
       ],
       BookingStatus.menungguVerifikasi => [
-        btn(
-          'Admin verifikasi',
-          () => setState(() => _status = BookingStatus.lunas),
-        ),
+        btn('Admin verifikasi', () => _ke(BookingStatus.lunas)),
         btn(
           'Bukti ditolak',
-          () => Navigator.pushNamed(context, Routes.buktiDitolak, arguments: b),
+          () => Navigator.pushNamed(
+            context,
+            Routes.buktiDitolak,
+            arguments: (b, _batasBayar ?? DateTime.now()),
+          ),
         ),
       ],
       BookingStatus.lunas => [
@@ -332,21 +368,21 @@ class _DetailBookingScreenState extends State<DetailBookingScreen> {
           _final ? 'Masih masa batal' : 'Masa batal lewat',
           () => setState(() => _final = !_final),
         ),
-        btn(
-          'Acara selesai',
-          () => setState(() => _status = BookingStatus.selesai),
-        ),
+        btn('Acara selesai', () => _ke(BookingStatus.selesai)),
       ],
       BookingStatus.refundDiproses => [
-        btn(
-          'Refund selesai',
-          () => setState(() => _status = BookingStatus.refundSelesai),
-        ),
+        btn('Refund selesai', () => _ke(BookingStatus.refundSelesai)),
       ],
       _ => [
         btn(
           'Ulang dari awal',
-          () => setState(() => _status = BookingStatus.menungguKonfirmasi),
+          () => setState(() {
+            _waktu.fillRange(0, 4, null);
+            _waktu[0] = DateTime.now();
+            _waktuBatal = null;
+            _final = false;
+            _status = BookingStatus.menungguKonfirmasi;
+          }),
         ),
       ],
     };
@@ -588,4 +624,249 @@ class _RatingScreenState extends State<RatingScreen> {
       ),
     );
   }
+}
+
+/// Rekening tujuan refund dari form pembatalan.
+class RekeningRefund {
+  const RekeningRefund({
+    required this.bank,
+    required this.nomor,
+    required this.atasNama,
+    this.alasan,
+  });
+
+  final String bank;
+  final String nomor;
+  final String atasNama;
+  final String? alasan;
+
+  /// "BCA ••6789 a.n. Alden Pratama"
+  String get ringkas =>
+      '$bank ••${nomor.length > 4 ? nomor.substring(nomor.length - 4) : nomor} a.n. $atasNama';
+}
+
+/// Lembar pengajuan pembatalan: rincian dana kembali + rekening tujuan.
+class FormPembatalan extends StatefulWidget {
+  const FormPembatalan({super.key, required this.booking});
+  final Booking booking;
+
+  @override
+  State<FormPembatalan> createState() => _FormPembatalanState();
+}
+
+class _FormPembatalanState extends State<FormPembatalan> {
+  static const _alasanUmum = [
+    'Acara diundur',
+    'Peserta berkurang',
+    'Pindah tempat',
+    'Lainnya',
+  ];
+
+  final _form = GlobalKey<FormState>();
+  final _nomor = TextEditingController();
+  final _nama = TextEditingController();
+  String? _bank;
+  String? _alasan;
+  bool _cobaKirim = false;
+
+  @override
+  void dispose() {
+    _nomor.dispose();
+    _nama.dispose();
+    super.dispose();
+  }
+
+  bool get _ewallet =>
+      const {'GoPay', 'OVO', 'DANA', 'ShopeePay'}.contains(_bank);
+
+  void _kirim() {
+    setState(() => _cobaKirim = true);
+    final valid = _form.currentState!.validate();
+    if (!valid || _bank == null) return;
+    Navigator.pop(
+      context,
+      RekeningRefund(
+        bank: _bank!,
+        nomor: _nomor.text.trim(),
+        atasNama: _nama.text.trim(),
+        alasan: _alasan,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final b = widget.booking;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(Gap.x20, 0, Gap.x20, Gap.x24),
+        child: Form(
+          key: _form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Batalkan booking ${b.kode}?', style: AppText.h2),
+              const SizedBox(height: Gap.x8),
+              Text(
+                'Slot di ${b.venue.nama} akan dilepas. Admin Rapatin mentransfer '
+                'dana kembali paling lambat 2×24 jam ke rekening di bawah.',
+                style: AppText.body.muted,
+              ),
+              const SizedBox(height: Gap.x16),
+              Container(
+                padding: const EdgeInsets.all(Gap.x16),
+                decoration: BoxDecoration(
+                  color: AppColors.paper,
+                  borderRadius: Radii.mdAll,
+                ),
+                child: Column(
+                  children: [
+                    PriceRow('Dibayar', rupiah(b.total)),
+                    PriceRow(
+                      'Biaya layanan (tidak kembali)',
+                      '−${rupiah(Booking.biayaLayanan)}',
+                    ),
+                    PriceRow(
+                      'Dana kembali',
+                      rupiah(b.total - Booking.biayaLayanan),
+                      total: true,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: Gap.x20),
+              Text('Alasan (opsional)', style: AppText.bodyMedium),
+              const SizedBox(height: Gap.x8),
+              Wrap(
+                spacing: Gap.x8,
+                runSpacing: Gap.x8,
+                children: [
+                  for (final a in _alasanUmum)
+                    PillChip(
+                      label: a,
+                      selected: _alasan == a,
+                      onTap: () =>
+                          setState(() => _alasan = _alasan == a ? null : a),
+                    ),
+                ],
+              ),
+              const SizedBox(height: Gap.x20),
+              Text('Refund ke', style: AppText.bodyMedium),
+              const SizedBox(height: Gap.x8),
+              Wrap(
+                spacing: Gap.x8,
+                runSpacing: Gap.x8,
+                children: [
+                  for (final bank in daftarBank)
+                    PillChip(
+                      label: bank,
+                      selected: _bank == bank,
+                      onTap: () => setState(() => _bank = bank),
+                    ),
+                ],
+              ),
+              if (_cobaKirim && _bank == null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Pilih bank atau e-wallet tujuan refund.',
+                  style: AppText.caption.tint(AppColors.danger),
+                ),
+              ],
+              const SizedBox(height: Gap.x16),
+              _FieldValidasi(
+                label: _ewallet ? 'Nomor HP e-wallet' : 'Nomor rekening',
+                hint: _ewallet ? '08xxxxxxxxxx' : 'Hanya angka',
+                icon: LucideIcons.creditCard,
+                controller: _nomor,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(20),
+                ],
+                validator: (v) {
+                  final t = (v ?? '').trim();
+                  if (t.isEmpty) return 'Wajib diisi.';
+                  if (!RegExp(r'^[0-9]{8,20}$').hasMatch(t)) {
+                    return 'Isi 8–20 angka, tanpa spasi atau titik.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: Gap.x16),
+              _FieldValidasi(
+                label: 'Atas nama',
+                hint: 'Sesuai buku tabungan atau akun e-wallet',
+                icon: LucideIcons.user,
+                controller: _nama,
+                textCapitalization: TextCapitalization.words,
+                validator: (v) => (v ?? '').trim().length < 3
+                    ? 'Tulis nama pemilik rekening.'
+                    : null,
+              ),
+              const SizedBox(height: Gap.x24),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.danger,
+                ),
+                onPressed: _kirim,
+                child: const Text('Ya, batalkan booking'),
+              ),
+              const SizedBox(height: Gap.x8),
+              OutlinedButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Tetap booking'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Field berlabel dengan validator (untuk form pembatalan).
+class _FieldValidasi extends StatelessWidget {
+  const _FieldValidasi({
+    required this.label,
+    required this.hint,
+    required this.icon,
+    required this.controller,
+    required this.validator,
+    this.keyboardType,
+    this.inputFormatters,
+    this.textCapitalization = TextCapitalization.none,
+  });
+
+  final String label;
+  final String hint;
+  final IconData icon;
+  final TextEditingController controller;
+  final FormFieldValidator<String> validator;
+  final TextInputType? keyboardType;
+  final List<TextInputFormatter>? inputFormatters;
+  final TextCapitalization textCapitalization;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label, style: AppText.bodyMedium),
+      const SizedBox(height: Gap.x8),
+      TextFormField(
+        controller: controller,
+        keyboardType: keyboardType,
+        inputFormatters: inputFormatters,
+        textCapitalization: textCapitalization,
+        validator: validator,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        style: AppText.body.copyWith(fontSize: 15),
+        decoration: InputDecoration(
+          hintText: hint,
+          prefixIcon: Icon(icon, size: 20),
+        ),
+      ),
+    ],
+  );
 }
