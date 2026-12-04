@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
@@ -92,7 +92,7 @@ class _RefundPageState extends State<RefundPage> {
                     Expanded(
                       child: daftar.isEmpty
                           ? KosongState(
-                              icon: LucideIcons.circleCheck,
+                              icon: LucideIcons300.circleCheck,
                               judul: _filter == _Filter.menunggu
                                   ? 'Semua refund sudah ditransfer'
                                   : 'Belum ada refund selesai',
@@ -115,7 +115,7 @@ class _RefundPageState extends State<RefundPage> {
               detail: aktif == null
                   ? const Panel(
                       child: KosongState(
-                        icon: LucideIcons.undo2,
+                        icon: LucideIcons300.undo2,
                         judul: 'Pilih pengajuan',
                         pesan: 'Rincian refund dan rekening tujuan muncul di sini.',
                       ),
@@ -216,7 +216,7 @@ class _Detail extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Icon(
-                  LucideIcons.messageSquareQuote,
+                  LucideIcons300.messageSquareQuote,
                   size: 18,
                   color: AdminColors.muted,
                 ),
@@ -305,7 +305,7 @@ class _Detail extends StatelessWidget {
               alignment: Alignment.centerRight,
               child: InkButton(
                 label: 'Tandai sudah ditransfer',
-                icon: LucideIcons.send,
+                icon: LucideIcons300.send,
                 onPressed: onSelesai,
               ),
             ),

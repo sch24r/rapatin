@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:provider/provider.dart';
 
 import '../admin_theme.dart';
@@ -102,7 +102,7 @@ class _LoginPageState extends State<LoginPage> {
                               style: AdminText.body,
                               decoration: const InputDecoration(
                                 hintText: 'nama@rapatin.id',
-                                prefixIcon: Icon(LucideIcons.mail, size: 18),
+                                prefixIcon: Icon(LucideIcons300.mail, size: 18),
                               ),
                               validator: (v) {
                                 final t = v?.trim() ?? '';
@@ -127,7 +127,7 @@ class _LoginPageState extends State<LoginPage> {
                               decoration: InputDecoration(
                                 hintText: 'Kata sandi',
                                 prefixIcon: const Icon(
-                                  LucideIcons.lockKeyhole,
+                                  LucideIcons300.lockKeyhole,
                                   size: 18,
                                 ),
                                 suffixIcon: IconButton(
@@ -136,8 +136,8 @@ class _LoginPageState extends State<LoginPage> {
                                       : 'Sembunyikan kata sandi',
                                   icon: Icon(
                                     _sembunyikan
-                                        ? LucideIcons.eye
-                                        : LucideIcons.eyeOff,
+                                        ? LucideIcons300.eye
+                                        : LucideIcons300.eyeOff,
                                     size: 18,
                                   ),
                                   onPressed: () => setState(
@@ -158,7 +158,7 @@ class _LoginPageState extends State<LoginPage> {
                               height: 46,
                               child: InkButton(
                                 label: _memproses ? 'Memeriksa…' : 'Masuk',
-                                icon: _memproses ? null : LucideIcons.logIn,
+                                icon: _memproses ? null : LucideIcons300.logIn,
                                 // Tetap aktif saat memproses (warna tidak
                                 // pudar); _masuk sendiri menolak klik ganda.
                                 onPressed: _masuk,
@@ -183,7 +183,7 @@ class _LoginPageState extends State<LoginPage> {
                       child: Row(
                         children: [
                           const Icon(
-                            LucideIcons.info,
+                            LucideIcons300.info,
                             size: 16,
                             color: AdminColors.warning,
                           ),
@@ -226,7 +226,7 @@ class _KotakGalat extends StatelessWidget {
       child: Row(
         children: [
           const Icon(
-            LucideIcons.circleAlert,
+            LucideIcons300.circleAlert,
             size: 16,
             color: AdminColors.danger,
           ),
