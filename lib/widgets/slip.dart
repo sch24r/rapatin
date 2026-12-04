@@ -88,7 +88,7 @@ class SlipReservasi extends StatelessWidget {
                 ],
               ),
             ),
-            const Divider(color: Color(0xFFE4DCC6)),
+            const Divider(color: AppColors.paperLine),
           ],
           const SizedBox(height: 10),
           const _DashedLine(),

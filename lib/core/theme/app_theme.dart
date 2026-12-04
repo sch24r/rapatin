@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 import 'app_text.dart';
@@ -31,11 +30,11 @@ abstract final class AppTheme {
         );
 
     // google_fonts 9 memakai paket material_ui, jadi font dipasang lewat fontFamily
-    // (bukan poppinsTextTheme) agar tipe TextTheme tetap milik Flutter.
+    // (bukan *TextTheme) agar tipe TextTheme tetap milik Flutter.
     final base = ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      fontFamily: GoogleFonts.poppins().fontFamily,
+      fontFamily: AppText.family,
     );
     final textTheme = base.textTheme.apply(
       bodyColor: AppColors.text,

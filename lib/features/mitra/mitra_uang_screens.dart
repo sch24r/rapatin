@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app.dart';
 import '../../core/format.dart';
@@ -74,7 +74,7 @@ class PendapatanScreen extends StatelessWidget {
                 Row(
                   children: [
                     const Icon(
-                      LucideIcons.landmark,
+                      LucideIcons300.landmark,
                       size: 16,
                       color: AppColors.primarySoft,
                     ),
@@ -113,7 +113,7 @@ class PendapatanScreen extends StatelessWidget {
                 ),
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 6),
-                  child: Divider(color: Color(0xFFE4DCC6)),
+                  child: Divider(color: AppColors.paperLine),
                 ),
                 PriceRow('Bersih', rupiah(3490000), total: true),
               ],
@@ -121,7 +121,7 @@ class PendapatanScreen extends StatelessWidget {
           ),
           const SizedBox(height: Gap.x16),
           const InfoBanner(
-            icon: LucideIcons.info,
+            icon: LucideIcons300.info,
             message: 'Dana tiap booking cair otomatis setelah masa pembatalan 2×24 jam berakhir (paling lambat 24 jam sebelum acara).',
           ),
           const SizedBox(height: Gap.x24),
@@ -138,7 +138,9 @@ class PendapatanScreen extends StatelessWidget {
                       vertical: 4,
                     ),
                     leading: IconBox(
-                      masuk ? LucideIcons.circleCheck : LucideIcons.hourglass,
+                      masuk
+                          ? LucideIcons300.circleCheck
+                          : LucideIcons300.hourglass,
                       size: 40,
                       bg: masuk ? AppColors.successSoft : AppColors.warningSoft,
                       fg: masuk ? AppColors.success : AppColors.warning,
@@ -273,7 +275,7 @@ class LaporanScreen extends StatelessWidget {
                   ('UKM Paduan Suara', 1),
                 ])
                   ListTile(
-                    leading: const IconBox(LucideIcons.building2, size: 40),
+                    leading: const IconBox(LucideIcons300.building2, size: 40),
                     title: Text(org, style: AppText.bodyMedium),
                     trailing: Text(
                       '$kali×',
@@ -286,7 +288,7 @@ class LaporanScreen extends StatelessWidget {
           const SizedBox(height: Gap.x16),
           OutlinedButton.icon(
             onPressed: () => showSoon(context, 'Unduh laporan PDF'),
-            icon: const Icon(LucideIcons.download, size: 18),
+            icon: const Icon(LucideIcons300.download, size: 18),
             label: const Text('Unduh laporan (PDF)'),
           ),
         ],
@@ -335,7 +337,7 @@ class AkunMitraTab extends StatelessWidget {
                 const CircleAvatar(
                   radius: 28,
                   backgroundColor: AppColors.accentSoft,
-                  child: Icon(LucideIcons.store, color: AppColors.warning),
+                  child: Icon(LucideIcons300.store, color: AppColors.warning),
                 ),
                 const SizedBox(width: Gap.x16),
                 Expanded(
@@ -364,7 +366,7 @@ class AkunMitraTab extends StatelessWidget {
             child: Column(
               children: [
                 MenuTile(
-                  icon: LucideIcons.wallet,
+                  icon: LucideIcons300.wallet,
                   title: 'Pendapatan',
                   subtitle:
                       'Bersih ${namaBulanDari(Demo.sekarang).substring(0, 3)} ${rupiah(3490000)}',
@@ -372,26 +374,26 @@ class AkunMitraTab extends StatelessWidget {
                       Navigator.pushNamed(context, Routes.mitraPendapatan),
                 ),
                 MenuTile(
-                  icon: LucideIcons.chartColumn,
+                  icon: LucideIcons300.chartColumn,
                   title: 'Laporan bulanan',
                   onTap: () =>
                       Navigator.pushNamed(context, Routes.mitraLaporan),
                 ),
                 MenuTile(
-                  icon: LucideIcons.landmark,
+                  icon: LucideIcons300.landmark,
                   title: 'Rekening pencairan',
                   subtitle: 'BCA ••4821',
                   onTap: () =>
                       Navigator.pushNamed(context, Routes.mitraDataTempat),
                 ),
                 MenuTile(
-                  icon: LucideIcons.bell,
+                  icon: LucideIcons300.bell,
                   title: 'Notifikasi',
                   onTap: () =>
                       Navigator.pushNamed(context, Routes.mitraNotifikasi),
                 ),
                 MenuTile(
-                  icon: LucideIcons.messageCircle,
+                  icon: LucideIcons300.messageCircle,
                   title: 'Bantuan',
                   subtitle: 'FAQ dan chat admin Rapatin',
                   onTap: () => Navigator.pushNamed(
@@ -407,7 +409,7 @@ class AkunMitraTab extends StatelessWidget {
           AppCard(
             padding: EdgeInsets.zero,
             child: MenuTile(
-              icon: LucideIcons.logOut,
+              icon: LucideIcons300.logOut,
               title: 'Keluar',
               danger: true,
               onTap: () => konfirmasiKeluar(context),

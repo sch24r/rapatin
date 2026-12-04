@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app.dart';
 import '../../core/format.dart';
@@ -50,12 +50,12 @@ class _DetailTempatScreenState extends State<DetailTempatScreen> {
               ),
               actions: [
                 CircleIconButton(
-                  icon: LucideIcons.share2,
+                  icon: LucideIcons300.share2,
                   tooltip: 'Bagikan',
                   onPressed: () => showSoon(context, 'Bagikan'),
                 ),
                 CircleIconButton(
-                  icon: LucideIcons.heart,
+                  icon: LucideIcons300.heart,
                   tooltip: _favorit
                       ? 'Hapus dari favorit'
                       : 'Simpan ke favorit',
@@ -122,15 +122,15 @@ class _DetailTempatScreenState extends State<DetailTempatScreen> {
                   Text(v.nama, style: AppText.h1.copyWith(fontSize: 24)),
                   const SizedBox(height: Gap.x8),
                   IconLine(
-                    LucideIcons.star,
+                    Icons.star_rounded,
                     '${v.rating.toStringAsFixed(1).replaceAll('.', ',')} · ${v.ulasan} ulasan dari panitia',
                     color: AppColors.accent,
                     style: AppText.body,
                   ),
                   const SizedBox(height: 6),
-                  IconLine(LucideIcons.mapPin, v.alamat),
+                  IconLine(LucideIcons300.mapPin, v.alamat),
                   const SizedBox(height: 6),
-                  IconLine(LucideIcons.clock, v.jamBuka),
+                  IconLine(LucideIcons300.clock, v.jamBuka),
                   const SizedBox(height: Gap.x24),
                   Text('Fasilitas', style: AppText.h2),
                   const SizedBox(height: Gap.x12),
@@ -178,15 +178,15 @@ class _DetailTempatScreenState extends State<DetailTempatScreen> {
                       children: [
                         for (final (i, t) in const [
                           (
-                            LucideIcons.utensils,
+                            LucideIcons300.utensils,
                             'Minimum order dihitung per orang dan dibayar di muka.',
                           ),
                           (
-                            LucideIcons.clock,
+                            LucideIcons300.clock,
                             'Datang paling cepat 15 menit sebelum slot dimulai.',
                           ),
                           (
-                            LucideIcons.calendarX,
+                            LucideIcons300.calendarX,
                             'Batal gratis 2×24 jam setelah lunas, paling lambat 24 jam sebelum acara.',
                           ),
                         ])

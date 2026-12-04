@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
@@ -152,7 +152,7 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
             LabeledField(
               label: 'Nama lengkap',
               hint: 'Nama sesuai KTM',
-              icon: LucideIcons.user,
+              icon: LucideIcons300.user,
               controller: _nama,
               errorText: _sudahCoba ? _galatNama : null,
               onChanged: (_) => setState(() {}),
@@ -161,7 +161,7 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
             LabeledField(
               label: 'Email',
               hint: 'nama@student.its.ac.id',
-              icon: LucideIcons.mail,
+              icon: LucideIcons300.mail,
               keyboardType: TextInputType.emailAddress,
               controller: _email,
               errorText: _sudahCoba ? _galatEmail : null,
@@ -171,7 +171,7 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
             LabeledField(
               label: 'Nomor HP (WhatsApp)',
               hint: '08xx xxxx xxxx',
-              icon: LucideIcons.phone,
+              icon: LucideIcons300.phone,
               keyboardType: TextInputType.phone,
               controller: _hp,
               errorText: _sudahCoba ? _galatHp : null,
@@ -181,7 +181,7 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
             LabeledField(
               label: 'Kampus',
               hint: 'Institut Teknologi Sepuluh Nopember',
-              icon: LucideIcons.school,
+              icon: LucideIcons300.school,
               controller: _kampus,
               errorText: _sudahCoba ? _galatKampus : null,
               onChanged: (_) => setState(() {}),

@@ -3,13 +3,16 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_text.dart';
 
+/// Item bottom nav. [activeIcon]: varian stroke lebih tebal untuk tab aktif.
 class NavItem {
-  const NavItem(this.icon, this.label);
+  const NavItem(this.icon, this.label, {this.activeIcon});
   final IconData icon;
   final String label;
+  final IconData? activeIcon;
 }
 
-/// Bottom nav sesuai Figma: indikator pill primary-soft, label di bawah ikon.
+/// Bottom nav: permukaan putih mengambang dengan bayangan lembut (tanpa garis
+/// atas), indikator pill primary-soft, ikon aktif ber-stroke lebih tebal.
 class AppNavBar extends StatelessWidget {
   const AppNavBar({
     super.key,
@@ -25,17 +28,22 @@ class AppNavBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: AppColors.border)),
+        color: AppColors.card,
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.shadow,
+            blurRadius: 24,
+            offset: Offset(0, -4),
+          ),
+        ],
       ),
       child: NavigationBarTheme(
         data: NavigationBarThemeData(
           backgroundColor: AppColors.card,
           surfaceTintColor: Colors.transparent,
           indicatorColor: AppColors.primarySoft,
-          indicatorShape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(Radii.md),
-          ),
-          height: 72,
+          indicatorShape: const StadiumBorder(),
+          height: 70,
           labelTextStyle: WidgetStateProperty.resolveWith(
             (s) => AppText.label.copyWith(
               color: s.contains(WidgetState.selected)
@@ -60,7 +68,11 @@ class AppNavBar extends StatelessWidget {
           onDestinationSelected: onChanged,
           destinations: [
             for (final i in items)
-              NavigationDestination(icon: Icon(i.icon), label: i.label),
+              NavigationDestination(
+                icon: Icon(i.icon),
+                selectedIcon: Icon(i.activeIcon ?? i.icon),
+                label: i.label,
+              ),
           ],
         ),
       ),
