@@ -53,6 +53,13 @@ abstract final class AppTheme {
       scaffoldBackgroundColor: AppColors.bg,
       textTheme: textTheme,
       splashFactory: InkSparkle.splashFactory,
+      // Transisi halaman gaya Android terbaru: halaman baru meluncur dan
+      // memudar masuk, halaman lama bergeser pelan ke belakang.
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+        },
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.bg,
         surfaceTintColor: Colors.transparent,

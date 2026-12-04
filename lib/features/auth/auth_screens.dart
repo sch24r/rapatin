@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
@@ -142,18 +144,27 @@ class _HeroSlip extends StatelessWidget {
               ],
             ),
           ),
+          // Slip utuh di sisi kanan, sedikit miring, dan "terselip" di
+          // tepi bawah kartu: semua nilai terbaca, tidak terpotong di kanan.
           Positioned(
-            right: -24,
-            top: 26,
+            right: 18,
+            top: 60,
             child: Transform.rotate(
-              angle: -0.07,
+              angle: -0.06,
               child: Container(
-                width: 200,
-                height: 210,
+                width: 172,
+                height: 152,
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: AppColors.paper,
                   borderRadius: BorderRadius.circular(10),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x33000000),
+                      blurRadius: 18,
+                      offset: Offset(0, 8),
+                    ),
+                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -163,6 +174,9 @@ class _HeroSlip extends StatelessWidget {
                         Expanded(
                           child: Text(
                             'SLIP RESERVASI',
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.fade,
                             style: AppText.monoLabel.copyWith(fontSize: 8),
                           ),
                         ),
@@ -181,7 +195,6 @@ class _HeroSlip extends StatelessWidget {
                       ('Panitia', 'BEM FT'),
                       ('Jumlah', '25 orang'),
                       ('Waktu', tanggalPendek(tanggalAcara)),
-                      ('Ruang', 'VIP'),
                     ]) ...[
                       const Divider(color: AppColors.paperLine, height: 14),
                       Row(
@@ -523,34 +536,114 @@ class LupaPasswordScreen extends StatefulWidget {
 }
 
 class _LupaPasswordScreenState extends State<LupaPasswordScreen> {
-  bool _terkirim = false;
+  static final _polaEmail = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+  static const _jedaKirimUlang = 60;
+
+  final _email = TextEditingController(text: 'alden@student.its.ac.id');
+  bool _mengirim = false;
+
+  /// Email tujuan tautan yang terakhir dikirim; null bila belum.
+  String? _terkirimKe;
+  bool _sudahCoba = false;
+  int _sisaDetik = 0;
+  Timer? _hitungMundur;
+
+  String get _alamat => _email.text.trim().toLowerCase();
+
+  String? get _galat {
+    if (_alamat.isEmpty) return 'Email wajib diisi';
+    if (!_polaEmail.hasMatch(_alamat)) return 'Format email belum benar';
+    return null;
+  }
+
+  @override
+  void dispose() {
+    _hitungMundur?.cancel();
+    _email.dispose();
+    super.dispose();
+  }
+
+  Future<void> _kirim() async {
+    FocusScope.of(context).unfocus();
+    if (_galat != null) {
+      setState(() => _sudahCoba = true);
+      return;
+    }
+    setState(() => _mengirim = true);
+    // Demo: tiru jeda jaringan. Di Supabase: auth.resetPasswordForEmail.
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    if (!mounted) return;
+    setState(() {
+      _mengirim = false;
+      _terkirimKe = _alamat;
+      _sisaDetik = _jedaKirimUlang;
+    });
+    _hitungMundur?.cancel();
+    _hitungMundur = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted || _sisaDetik <= 1) {
+        t.cancel();
+        if (mounted) setState(() => _sisaDetik = 0);
+        return;
+      }
+      setState(() => _sisaDetik--);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    final terkirim = _terkirimKe;
     return AuthScaffold(
       title: 'Lupa kata sandi',
       subtitle: 'Masukkan email akunmu. Kami kirim tautan untuk membuat kata sandi baru.',
       fields: [
-        const LabeledField(
+        LabeledField(
           label: 'Email',
-          initialValue: 'alden@student.its.ac.id',
+          controller: _email,
           icon: LucideIcons300.mail,
+          keyboardType: TextInputType.emailAddress,
+          errorText: _sudahCoba ? _galat : null,
+          onChanged: (_) => setState(() {}),
         ),
-        if (_terkirim) ...[
+        if (terkirim != null) ...[
           const SizedBox(height: Gap.x16),
-          const InfoBanner(
+          InfoBanner(
             tone: BannerTone.success,
             title: 'Tautan terkirim',
             message:
-                'Cek kotak masuk atau folder spam. Tautan berlaku 30 menit.',
+                'Kami kirim ke $terkirim. Cek kotak masuk atau folder spam; '
+                'tautan berlaku 30 menit.',
+          ),
+          const SizedBox(height: Gap.x8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: _sisaDetik > 0 || _mengirim ? null : _kirim,
+              child: Text(
+                _sisaDetik > 0
+                    ? 'Kirim ulang dalam $_sisaDetik detik'
+                    : 'Belum masuk? Kirim ulang',
+              ),
+            ),
           ),
         ],
       ],
       cta: FilledButton(
-        onPressed: _terkirim
+        onPressed: _mengirim
+            ? null
+            : terkirim != null
             ? () => Navigator.pop(context)
-            : () => setState(() => _terkirim = true),
-        child: Text(_terkirim ? 'Kembali ke Masuk' : 'Kirim tautan reset'),
+            : _kirim,
+        child: _mengirim
+            ? const SizedBox.square(
+                dimension: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.onPrimary,
+                ),
+              )
+            : Text(
+                terkirim != null ? 'Kembali ke Masuk' : 'Kirim tautan reset',
+              ),
       ),
     );
   }

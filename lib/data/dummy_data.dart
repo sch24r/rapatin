@@ -166,6 +166,15 @@ const warungSinar = Venue(
 
 final semuaVenue = [kingKong, kopiRotan, terasKaca, warungSinar];
 
+/// Id tempat yang disimpan Penyewa sebagai favorit (tombol hati).
+final tempatFavorit = ValueNotifier<Set<String>>(const {});
+
+void ubahFavorit(Venue v) {
+  final s = {...tempatFavorit.value};
+  if (!s.remove(v.id)) s.add(v.id);
+  tempatFavorit.value = s;
+}
+
 /// Acara utama (RPT-0427): 3 hari lagi.
 final tanggalAcara = Demo.hari(3);
 

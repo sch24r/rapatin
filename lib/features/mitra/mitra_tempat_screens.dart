@@ -394,6 +394,10 @@ class _KelolaTempatTabState extends State<KelolaTempatTab> {
             action: '+ Tambah',
             onAction: () => _bukaRuang(),
           ),
+          Text(
+            'Matikan saklar untuk menyembunyikan ruang dari panitia sementara.',
+            style: AppText.caption.muted,
+          ),
           const SizedBox(height: Gap.x8),
           for (final r in v.rooms) ...[
             AppCard(
@@ -430,12 +434,25 @@ class _KelolaTempatTabState extends State<KelolaTempatTab> {
                       ],
                     ),
                   ),
-                  Switch(
-                    value: r.aktif,
-                    onChanged: (x) => setState(
-                      () => kingKong.rooms[kingKong.rooms.indexOf(r)] = r
-                          .denganStatus(x),
-                    ),
+                  // Saklar diberi keterangan supaya jelas artinya: ruang
+                  // nonaktif tidak tampil dan tidak bisa dipesan panitia.
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Switch(
+                        value: r.aktif,
+                        onChanged: (x) => setState(
+                          () => kingKong.rooms[kingKong.rooms.indexOf(r)] = r
+                              .denganStatus(x),
+                        ),
+                      ),
+                      Text(
+                        r.aktif ? 'Tampil' : 'Disembunyikan',
+                        style: AppText.label.tint(
+                          r.aktif ? AppColors.success : AppColors.textMuted,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

@@ -7,6 +7,7 @@ import '../../core/bagikan.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
+import '../../data/dummy_data.dart';
 import '../../data/models.dart';
 import '../../widgets/cards.dart';
 import '../../widgets/common.dart';
@@ -21,8 +22,6 @@ class DetailTempatScreen extends StatefulWidget {
 }
 
 class _DetailTempatScreenState extends State<DetailTempatScreen> {
-  bool _favorit = false;
-
   static const _tinggiFoto = 280.0;
 
   /// True setelah foto tergulung habis dan app bar berlatar terang.
@@ -41,13 +40,17 @@ class _DetailTempatScreenState extends State<DetailTempatScreen> {
   Widget build(BuildContext context) {
     final v = widget.venue;
     final ruangAktif = v.rooms.where((r) => r.aktif);
-    // Ada ruang tanpa sewa (cukup min. order) → tampilkan "Gratis sewa".
-    final adaGratis = ruangAktif.any((r) => r.sewaPerJam == 0);
-    final mulai = adaGratis
+    // Biaya utama panitia adalah min. order per orang, jadi itu yang
+    // ditonjolkan; sewa ruang jadi keterangan.
+    final orderTermurah = ruangAktif.isEmpty
         ? null
         : ruangAktif
-              .map((r) => r.sewaPerJam)
-              .fold<int?>(null, (a, b) => a == null || b < a ? b : a);
+              .map((r) => r.minOrderPerOrang)
+              .reduce((a, b) => a < b ? a : b);
+    final adaGratis = ruangAktif.any((r) => r.sewaPerJam == 0);
+    final sewaTermurah = ruangAktif.isEmpty
+        ? null
+        : ruangAktif.map((r) => r.sewaPerJam).reduce((a, b) => a < b ? a : b);
     // Ikon status bar putih selama foto terlihat, gelap setelah tergulung.
     final gayaStatus =
         (_tergulung ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light)
@@ -77,12 +80,34 @@ class _DetailTempatScreenState extends State<DetailTempatScreen> {
                     onPressed: () =>
                         bagikanTeks(context, teksTempat(v), subjek: v.nama),
                   ),
-                  CircleIconButton(
-                    icon: LucideIcons300.heart,
-                    tooltip: _favorit
-                        ? 'Hapus dari favorit'
-                        : 'Simpan ke favorit',
-                    onPressed: () => setState(() => _favorit = !_favorit),
+                  ValueListenableBuilder<Set<String>>(
+                    valueListenable: tempatFavorit,
+                    builder: (context, fav, _) {
+                      final aktif = fav.contains(v.id);
+                      return CircleIconButton(
+                        icon: aktif
+                            ? Icons.favorite_rounded
+                            : LucideIcons300.heart,
+                        iconColor: aktif ? AppColors.danger : AppColors.text,
+                        tooltip: aktif
+                            ? 'Hapus dari favorit'
+                            : 'Simpan ke favorit',
+                        onPressed: () {
+                          ubahFavorit(v);
+                          ScaffoldMessenger.of(context)
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  aktif
+                                      ? 'Dihapus dari favorit'
+                                      : 'Disimpan ke favorit. Lihat di Akun.',
+                                ),
+                              ),
+                            );
+                        },
+                      );
+                    },
                   ),
                   const SizedBox(width: Gap.x8),
                 ],
@@ -242,23 +267,32 @@ class _DetailTempatScreenState extends State<DetailTempatScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      adaGratis ? 'Ada ruang' : 'Mulai dari',
+                      'Min. order mulai',
                       style: AppText.caption.copyWith(fontSize: 13),
                     ),
                     Text.rich(
                       TextSpan(
                         children: [
                           TextSpan(
-                            text: mulai == null
-                                ? 'Gratis sewa'
-                                : rupiahShort(mulai),
+                            text: orderTermurah == null
+                                ? '–'
+                                : rupiahShort(orderTermurah),
                             style: AppText.h2.bold.tint(AppColors.primary),
                           ),
-                          if (mulai != null)
-                            TextSpan(text: ' /jam', style: AppText.caption),
+                          if (orderTermurah != null)
+                            TextSpan(text: ' /org', style: AppText.caption),
                         ],
                       ),
                     ),
+                    if (sewaTermurah != null)
+                      Text(
+                        adaGratis
+                            ? 'Ada ruang gratis sewa'
+                            : '+ sewa mulai ${rupiahShort(sewaTermurah)}/jam',
+                        style: AppText.label.tint(
+                          adaGratis ? AppColors.success : AppColors.textMuted,
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -278,6 +312,56 @@ class _DetailTempatScreenState extends State<DetailTempatScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Daftar tempat favorit Penyewa (dari tombol hati di detail tempat).
+class FavoritScreen extends StatelessWidget {
+  const FavoritScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: const TopBar(title: 'Tempat favorit'),
+      body: ValueListenableBuilder<Set<String>>(
+        valueListenable: tempatFavorit,
+        builder: (context, fav, _) {
+          final daftar = [
+            for (final v in semuaVenue)
+              if (fav.contains(v.id)) v,
+          ];
+          if (daftar.isEmpty) {
+            return EmptyState(
+              icon: LucideIcons300.heart,
+              title: 'Belum ada favorit',
+              message:
+                  'Tekan ikon hati di halaman tempat untuk menyimpannya di '
+                  'sini, supaya gampang dicari lagi untuk rapat berikutnya.',
+              action: 'Cari tempat',
+              onAction: () => Navigator.pushNamedAndRemoveUntil(
+                context,
+                Routes.penyewa,
+                (_) => false,
+                arguments: 1,
+              ),
+            );
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.fromLTRB(Gap.x16, 0, Gap.x16, Gap.x24),
+            itemCount: daftar.length,
+            separatorBuilder: (_, _) => const SizedBox(height: Gap.x12),
+            itemBuilder: (context, i) => VenueCard(
+              venue: daftar[i],
+              onTap: () => Navigator.pushNamed(
+                context,
+                Routes.detailTempat,
+                arguments: daftar[i],
+              ),
+            ),
+          );
+        },
       ),
     );
   }

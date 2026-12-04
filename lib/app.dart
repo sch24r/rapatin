@@ -35,6 +35,7 @@ abstract final class Routes {
 
   static const penyewa = '/penyewa';
   static const detailTempat = '/tempat';
+  static const favorit = '/akun/favorit';
   static const pilihSlot = '/tempat/slot';
   static const checkout = '/checkout';
   static const pembayaran = '/pembayaran';
@@ -134,6 +135,7 @@ class RapatinApp extends StatelessWidget {
       Routes.profilOrganisasi => const ProfilOrganisasiScreen(),
       Routes.penyewa => PenyewaShell(initialTab: arg is int ? arg : 0),
       Routes.detailTempat => DetailTempatScreen(venue: arg as Venue),
+      Routes.favorit => const FavoritScreen(),
       Routes.pilihSlot => PilihSlotScreen(venue: arg as Venue),
       Routes.checkout => CheckoutScreen(booking: arg as Booking),
       // Argumen: Booking, atau (Booking, batas bayar).

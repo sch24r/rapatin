@@ -124,21 +124,11 @@ class _QuickStats extends StatelessWidget {
         label: 'Chat\nbelum dibalas',
         onTap: () => context.go('/chat'),
       ),
-      StatTile(
-        icon: LucideIcons300.calendarCheck,
-        value: '${s.bookingHariIni}',
-        label: 'Rapat\nhari ini',
-        onTap: () => context.go('/booking'),
-      ),
-      StatTile(
-        icon: LucideIcons300.trendingUp,
-        value: rupiahShort(s.pendapatanBulanIni),
-        // Pendapatan Rapatin (biaya layanan + fee − kode unik) bulan ini.
-        label: 'Pendapatan\n${namaBulan[s.sekarang.month - 1]}',
-      ),
     ];
 
-    return Panel(
+    // Jumlah kolom dihitung dari lebar luar (bukan LayoutBuilder di dalam
+    // panel) supaya panel ini bisa dibungkus IntrinsicHeight.
+    Widget panelTugas(double lebarIsi) => Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -147,9 +137,9 @@ class _QuickStats extends StatelessWidget {
             subtitle: 'Titik merah: ada item yang sudah lewat tenggat',
           ),
           const SizedBox(height: 16),
-          LayoutBuilder(
-            builder: (context, c) {
-              final kolom = c.maxWidth >= 980 ? 7 : (c.maxWidth >= 520 ? 4 : 2);
+          Builder(
+            builder: (context) {
+              final kolom = lebarIsi >= 640 ? 5 : (lebarIsi >= 420 ? 3 : 2);
               const gap = 10.0;
               // Per baris memakai IntrinsicHeight supaya semua kotak dalam
               // satu baris sama tinggi walau labelnya terbungkus beda baris.
@@ -178,6 +168,114 @@ class _QuickStats extends StatelessWidget {
             },
           ),
         ],
+      ),
+    );
+
+    // Angka informasi (bukan tugas) dipisah dari antrian supaya "Perlu
+    // ditindak" hanya berisi hal yang harus dikerjakan admin.
+    final ringkasan = Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const PanelHeader(title: 'Ringkasan'),
+          const SizedBox(height: 12),
+          _Metrik(
+            icon: LucideIcons300.calendarCheck,
+            nilai: '${s.bookingHariIni} rapat',
+            label: 'Berlangsung hari ini',
+            onTap: () => context.go('/booking'),
+          ),
+          const Divider(height: 20, color: AdminColors.line),
+          _Metrik(
+            icon: LucideIcons300.trendingUp,
+            nilai: rupiahShort(s.pendapatanBulanIni),
+            // Pendapatan Rapatin (biaya layanan + fee − kode unik).
+            label: 'Pendapatan Rapatin ${namaBulan[s.sekarang.month - 1]}',
+          ),
+        ],
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, c) {
+        // Padding Panel kiri+kanan.
+        const padPanel = 40.0;
+        if (c.maxWidth < 900) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              panelTugas(c.maxWidth - padPanel),
+              const SizedBox(height: 12),
+              ringkasan,
+            ],
+          );
+        }
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: panelTugas(c.maxWidth - 292 - padPanel)),
+              const SizedBox(width: 12),
+              SizedBox(width: 280, child: ringkasan),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Satu angka di panel Ringkasan: ikon, nilai besar, keterangan.
+class _Metrik extends StatelessWidget {
+  const _Metrik({
+    required this.icon,
+    required this.nilai,
+    required this.label,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String nilai;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: AdminRadii.controlAll,
+      mouseCursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: const BoxDecoration(
+                color: AdminColors.subtle,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 18, color: AdminColors.text),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(nilai, style: AdminText.statValue),
+                  Text(label, style: AdminText.caption),
+                ],
+              ),
+            ),
+            if (onTap != null)
+              const Icon(
+                LucideIcons300.chevronRight,
+                size: 16,
+                color: AdminColors.muted,
+              ),
+          ],
+        ),
       ),
     );
   }
