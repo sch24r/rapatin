@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
@@ -192,12 +192,15 @@ class _BookingPageState extends State<BookingPage> {
                         }),
                         decoration: InputDecoration(
                           hintText: 'Cari kode, acara, organisasi, tempat',
-                          prefixIcon: const Icon(LucideIcons.search, size: 16),
+                          prefixIcon: const Icon(
+                            LucideIcons300.search,
+                            size: 16,
+                          ),
                           suffixIcon: _cari.isEmpty
                               ? null
                               : IconButton(
                                   tooltip: 'Hapus pencarian',
-                                  icon: const Icon(LucideIcons.x, size: 16),
+                                  icon: const Icon(LucideIcons300.x, size: 16),
                                   onPressed: () => setState(() {
                                     _cariCtrl.clear();
                                     _cari = '';
@@ -211,7 +214,7 @@ class _BookingPageState extends State<BookingPage> {
                 const SizedBox(height: 16),
                 if (tampil.isEmpty)
                   KosongState(
-                    icon: LucideIcons.searchX,
+                    icon: LucideIcons300.searchX,
                     judul: 'Tidak ada booking yang cocok',
                     pesan: _cari.isEmpty
                         ? 'Belum ada booking di kelompok ini.'
@@ -258,7 +261,7 @@ class _BookingPageState extends State<BookingPage> {
                       onPressed: halaman == 0
                           ? null
                           : () => setState(() => _halaman = halaman - 1),
-                      icon: const Icon(LucideIcons.chevronLeft, size: 18),
+                      icon: const Icon(LucideIcons300.chevronLeft, size: 18),
                     ),
                     Text(
                       '${halaman + 1} / $jumlahHalaman',
@@ -269,7 +272,7 @@ class _BookingPageState extends State<BookingPage> {
                       onPressed: halaman >= jumlahHalaman - 1
                           ? null
                           : () => setState(() => _halaman = halaman + 1),
-                      icon: const Icon(LucideIcons.chevronRight, size: 18),
+                      icon: const Icon(LucideIcons300.chevronRight, size: 18),
                     ),
                   ],
                 ),
@@ -331,12 +334,12 @@ class _DetailBooking extends StatelessWidget {
                   IconButton(
                     tooltip: 'Salin kode',
                     onPressed: () => salin(context, b.kode),
-                    icon: const Icon(LucideIcons.copy, size: 18),
+                    icon: const Icon(LucideIcons300.copy, size: 18),
                   ),
                   IconButton(
                     tooltip: 'Tutup',
                     onPressed: () => Navigator.pop(context),
-                    icon: const Icon(LucideIcons.x, size: 20),
+                    icon: const Icon(LucideIcons300.x, size: 20),
                   ),
                 ],
               ),
@@ -403,7 +406,7 @@ class _DetailBooking extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    const Icon(LucideIcons.piggyBank, size: 18),
+                    const Icon(LucideIcons300.piggyBank, size: 18),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(

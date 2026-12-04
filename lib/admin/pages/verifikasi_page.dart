@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
@@ -95,7 +95,7 @@ class _VerifikasiPageState extends State<VerifikasiPage> {
                     Expanded(
                       child: daftar.isEmpty
                           ? KosongState(
-                              icon: LucideIcons.circleCheck,
+                              icon: LucideIcons300.circleCheck,
                               judul: _filter == _Filter.menunggu
                                   ? 'Semua bukti bayar sudah diverifikasi'
                                   : 'Belum ada yang diproses',
@@ -120,7 +120,7 @@ class _VerifikasiPageState extends State<VerifikasiPage> {
               detail: aktif == null
                   ? const Panel(
                       child: KosongState(
-                        icon: LucideIcons.receiptText,
+                        icon: LucideIcons300.receiptText,
                         judul: 'Pilih bukti bayar',
                         pesan: 'Detail dan tombol verifikasi muncul di sini.',
                       ),
@@ -187,7 +187,7 @@ class _ItemDaftar extends StatelessWidget {
                 'Selisih ${rupiah(v.selisih)}',
                 fg: AdminColors.danger,
                 bg: AdminColors.dangerSoft,
-                icon: LucideIcons.circleAlert,
+                icon: LucideIcons300.circleAlert,
               ),
           ],
         ),
@@ -328,14 +328,14 @@ class _DetailState extends State<_Detail> {
               children: [
                 GhostButton(
                   label: 'Tolak bukti',
-                  icon: LucideIcons.x,
+                  icon: LucideIcons300.x,
                   danger: true,
                   onPressed: widget.onTolak,
                 ),
                 if (_mutasiDicek)
                   InkButton(
                     label: 'Terima pembayaran',
-                    icon: LucideIcons.check,
+                    icon: LucideIcons300.check,
                     onPressed: widget.onTerima,
                   )
                 else
@@ -343,7 +343,7 @@ class _DetailState extends State<_Detail> {
                     message: 'Centang pengecekan mutasi dulu',
                     child: InkButton(
                       label: 'Terima pembayaran',
-                      icon: LucideIcons.check,
+                      icon: LucideIcons300.check,
                       onPressed: null,
                     ),
                   ),
@@ -391,7 +391,7 @@ class _Pencocokan extends StatelessWidget {
                 'Nominal cocok sampai 3 digit terakhir',
                 fg: AdminColors.success,
                 bg: AdminColors.successSoft,
-                icon: LucideIcons.circleCheck,
+                icon: LucideIcons300.circleCheck,
                 maxLines: 2,
               )
             : Pill(
@@ -400,7 +400,7 @@ class _Pencocokan extends StatelessWidget {
                     : 'Transfer lebih ${rupiah(v.selisih)} dari tagihan',
                 fg: AdminColors.danger,
                 bg: AdminColors.dangerSoft,
-                icon: LucideIcons.circleAlert,
+                icon: LucideIcons300.circleAlert,
                 maxLines: 2,
               ),
         const SizedBox(height: 16),
@@ -510,7 +510,7 @@ class _BuktiTransfer extends StatelessWidget {
                   ),
                 ),
               ),
-              icon: const Icon(LucideIcons.maximize2, size: 16),
+              icon: const Icon(LucideIcons300.maximize2, size: 16),
             ),
           ],
         ),
@@ -551,7 +551,7 @@ class _Struk extends StatelessWidget {
               shape: BoxShape.circle,
             ),
             child: Icon(
-              LucideIcons.check,
+              LucideIcons300.check,
               color: AdminColors.success,
               size: 22 * skala,
             ),

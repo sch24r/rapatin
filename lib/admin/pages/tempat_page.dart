@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
@@ -52,7 +52,7 @@ class _TempatPageState extends State<TempatPage> {
           GhostButton(label: 'Batal', onPressed: () => Navigator.pop(ctx)),
           InkButton(
             label: 'Setujui tempat',
-            icon: LucideIcons.check,
+            icon: LucideIcons300.check,
             onPressed: () => Navigator.pop(ctx, true),
           ),
         ],
@@ -120,7 +120,7 @@ class _TempatPageState extends State<TempatPage> {
                     Expanded(
                       child: daftar.isEmpty
                           ? KosongState(
-                              icon: LucideIcons.circleCheck,
+                              icon: LucideIcons300.circleCheck,
                               judul: _filter == _Filter.menunggu
                                   ? 'Semua tempat sudah diverifikasi'
                                   : 'Belum ada yang diproses',
@@ -145,7 +145,7 @@ class _TempatPageState extends State<TempatPage> {
               detail: aktif == null
                   ? const Panel(
                       child: KosongState(
-                        icon: LucideIcons.store,
+                        icon: LucideIcons300.store,
                         judul: 'Pilih pengajuan tempat',
                         pesan: 'Foto, data pengelola, dan daftar ruang muncul di sini.',
                       ),
@@ -400,13 +400,13 @@ class _Detail extends StatelessWidget {
               children: [
                 GhostButton(
                   label: 'Tolak',
-                  icon: LucideIcons.x,
+                  icon: LucideIcons300.x,
                   danger: true,
                   onPressed: onTolak,
                 ),
                 InkButton(
                   label: 'Setujui tempat',
-                  icon: LucideIcons.check,
+                  icon: LucideIcons300.check,
                   onPressed: onSetujui,
                 ),
               ],
@@ -447,7 +447,7 @@ class _Galeri extends StatelessWidget {
                 backgroundColor: AdminColors.ink,
                 foregroundColor: AdminColors.onInk,
               ),
-              icon: const Icon(LucideIcons.x, size: 18),
+              icon: const Icon(LucideIcons300.x, size: 18),
             ),
           ),
         ],
@@ -506,7 +506,7 @@ class _Foto extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(LucideIcons.imageOff, color: AdminColors.muted),
+          const Icon(LucideIcons300.imageOff, color: AdminColors.muted),
           const SizedBox(height: 6),
           Text('Foto gagal dimuat', style: AdminText.caption),
         ],

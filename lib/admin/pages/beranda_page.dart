@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
@@ -90,7 +90,7 @@ class _QuickStats extends StatelessWidget {
     final s = store;
     final tiles = [
       StatTile(
-        icon: LucideIcons.receiptText,
+        icon: LucideIcons300.receiptText,
         value: '${s.verifikasiMenunggu.length}',
         label: 'Bukti bayar\nmenunggu',
         highlight: true,
@@ -98,40 +98,40 @@ class _QuickStats extends StatelessWidget {
         onTap: () => context.go('/verifikasi'),
       ),
       StatTile(
-        icon: LucideIcons.store,
+        icon: LucideIcons300.store,
         value: '${s.tempatMenunggu.length}',
         label: 'Tempat menunggu\nverifikasi',
         alert: _adaTerlambat(s.tempatMenunggu.map((t) => t.tenggat)),
         onTap: () => context.go('/tempat'),
       ),
       StatTile(
-        icon: LucideIcons.undo2,
+        icon: LucideIcons300.undo2,
         value: '${s.refundMenunggu.length}',
         label: 'Refund\nperlu ditransfer',
         alert: _adaTerlambat(s.refundMenunggu.map((r) => r.tenggat)),
         onTap: () => context.go('/refund'),
       ),
       StatTile(
-        icon: LucideIcons.wallet,
+        icon: LucideIcons300.wallet,
         value: '${s.pencairanMenunggu.length}',
         label: 'Pencairan\nke mitra',
         alert: _adaTerlambat(s.pencairanMenunggu.map((p) => p.tenggat)),
         onTap: () => context.go('/pencairan'),
       ),
       StatTile(
-        icon: LucideIcons.messagesSquare,
+        icon: LucideIcons300.messagesSquare,
         value: '${s.chatPerluDibalas}',
         label: 'Chat\nbelum dibalas',
         onTap: () => context.go('/chat'),
       ),
       StatTile(
-        icon: LucideIcons.calendarCheck,
+        icon: LucideIcons300.calendarCheck,
         value: '${s.bookingHariIni}',
         label: 'Rapat\nhari ini',
         onTap: () => context.go('/booking'),
       ),
       StatTile(
-        icon: LucideIcons.trendingUp,
+        icon: LucideIcons300.trendingUp,
         value: rupiahShort(s.pendapatanBulanIni),
         // Pendapatan Rapatin (biaya layanan + fee − kode unik) bulan ini.
         label: 'Pendapatan\n${namaBulan[s.sekarang.month - 1]}',
@@ -353,7 +353,7 @@ class _PanelAntrian extends StatelessWidget {
           const SizedBox(height: 12),
           if (daftar.isEmpty)
             const KosongState(
-              icon: LucideIcons.circleCheck,
+              icon: LucideIcons300.circleCheck,
               judul: 'Tidak ada bukti bayar menunggu',
               pesan: 'Bukti baru akan muncul di sini.',
             )
@@ -393,7 +393,7 @@ class _BarisAntrian extends StatelessWidget {
                       const Tooltip(
                         message: 'Nominal transfer tidak sama',
                         child: Icon(
-                          LucideIcons.circleAlert,
+                          LucideIcons300.circleAlert,
                           size: 14,
                           color: AdminColors.danger,
                         ),
