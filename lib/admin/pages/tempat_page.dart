@@ -100,6 +100,10 @@ class _TempatPageState extends State<TempatPage> {
           ),
           Expanded(
             child: DaftarDetail(
+              terbuka: _pilih != null && daftar.contains(_pilih),
+              onTutup: () => setState(() => _pilih = null),
+              onGeser: (arah) =>
+                  setState(() => _pilih = geserPilihan(daftar, aktif, arah)),
               daftar: Panel(
                 padding: const EdgeInsets.fromLTRB(14, 16, 14, 8),
                 child: Column(
@@ -244,9 +248,8 @@ class _Detail extends StatelessWidget {
   Widget build(BuildContext context) {
     final menunggu = t.status == StatusTempat.menunggu;
     final p = t.pengelola;
-    return Panel(
-      padding: const EdgeInsets.all(24),
-      child: Column(
+    return PanelDetail(
+      kepala: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Wrap(
@@ -263,141 +266,145 @@ class _Detail extends StatelessWidget {
             'Didaftarkan ${tanggalJam(t.dibuat)} oleh ${p.nama} · ${t.area}',
             style: AdminText.caption,
           ),
-          const SizedBox(height: 20),
-          if (t.status == StatusTempat.terverifikasi)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: PitaHasil(
-                ok: true,
-                judul: 'Tempat terverifikasi',
-                pesan:
-                    'Disetujui ${tanggalJam(t.diverifikasiAt!)}. Sudah tampil di aplikasi penyewa.',
-              ),
+        ],
+      ),
+      isi: [
+        const SizedBox(height: 20),
+        if (t.status == StatusTempat.terverifikasi)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: PitaHasil(
+              ok: true,
+              judul: 'Tempat terverifikasi',
+              pesan:
+                  'Disetujui ${tanggalJam(t.diverifikasiAt!)}. Sudah tampil di aplikasi penyewa.',
             ),
-          if (t.status == StatusTempat.ditolak)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: PitaHasil(
-                ok: false,
-                judul: 'Tempat ditolak',
-                pesan: '${t.catatan} · ${tanggalJam(t.diverifikasiAt!)}',
-              ),
+          ),
+        if (t.status == StatusTempat.ditolak)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: PitaHasil(
+              ok: false,
+              judul: 'Tempat ditolak',
+              pesan: '${t.catatan} · ${tanggalJam(t.diverifikasiAt!)}',
             ),
-          _Galeri(foto: t.foto, nama: t.nama),
-          const SizedBox(height: 20),
-          Wrap(
-            spacing: 32,
-            runSpacing: 14,
+          ),
+        _Galeri(foto: t.foto, nama: t.nama),
+        const SizedBox(height: 20),
+        Wrap(
+          spacing: 32,
+          runSpacing: 14,
+          children: [
+            InfoItem('Alamat', t.alamat),
+            InfoItem('Kontak WA', t.kontakWa),
+            InfoItem(
+              'Jam operasional',
+              '${_jam(t.jamBuka)}–${_jam(t.jamTutup)}',
+            ),
+            InfoItem('Fasilitas', t.fasilitas.map((f) => f.label).join(', ')),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AdminColors.subtle,
+            borderRadius: AdminRadii.tileAll,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              InfoItem('Alamat', t.alamat),
-              InfoItem('Kontak WA', t.kontakWa),
-              InfoItem(
-                'Jam operasional',
-                '${_jam(t.jamBuka)}–${_jam(t.jamTutup)}',
-              ),
-              InfoItem('Fasilitas', t.fasilitas.map((f) => f.label).join(', ')),
+              Text('Deskripsi dari mitra', style: AdminText.caption),
+              const SizedBox(height: 2),
+              Text(t.deskripsi, style: AdminText.body),
             ],
           ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AdminColors.subtle,
-              borderRadius: AdminRadii.tileAll,
-            ),
-            child: Column(
+        ),
+        const SizedBox(height: 20),
+        const Divider(),
+        const SizedBox(height: 16),
+        Text('Pengelola', style: AdminText.panelTitle),
+        const SizedBox(height: 12),
+        LayoutBuilder(
+          builder: (context, c) {
+            final data = Wrap(
+              spacing: 32,
+              runSpacing: 14,
+              children: [
+                InfoItem('Nama', p.nama),
+                InfoItem('Email', p.email),
+                InfoItem('No. HP', p.hp),
+              ],
+            );
+            final rek = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Rekening pencairan', style: AdminText.caption),
+                const SizedBox(height: 6),
+                RekeningCard(
+                  bank: p.rekening.bank,
+                  nomor: p.rekening.nomor,
+                  atasNama: p.rekening.atasNama,
+                ),
+              ],
+            );
+            if (c.maxWidth < 640) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [data, const SizedBox(height: 16), rek],
+              );
+            }
+            return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Deskripsi dari mitra', style: AdminText.caption),
-                const SizedBox(height: 2),
-                Text(t.deskripsi, style: AdminText.body),
+                Expanded(child: data),
+                const SizedBox(width: 24),
+                SizedBox(width: 320, child: rek),
               ],
-            ),
+            );
+          },
+        ),
+        const SizedBox(height: 20),
+        const Divider(),
+        const SizedBox(height: 16),
+        Text('Ruang (${t.ruang.length})', style: AdminText.panelTitle),
+        const SizedBox(height: 12),
+        TabelGeser(
+          minimum: 640,
+          child: Column(
+            children: [
+              const TabelHeader(kolom: _kolomRuang),
+              for (final r in t.ruang)
+                TabelBaris(
+                  kolom: _kolomRuang,
+                  sel: [
+                    Text(r.nama, style: AdminText.tableStrong),
+                    Text(
+                      '${r.kapasitasMin}–${r.kapasitasMaks} orang',
+                      style: AdminText.table,
+                    ),
+                    Text(
+                      r.sewaPerJam == 0 ? 'Gratis' : rupiah(r.sewaPerJam),
+                      style: AdminText.table,
+                    ),
+                    Text(rupiah(r.minOrderPerOrang), style: AdminText.table),
+                    Text(
+                      'maks. ${r.batasDurasiJam} jam',
+                      style: AdminText.table,
+                    ),
+                  ],
+                ),
+            ],
           ),
-          const SizedBox(height: 20),
-          const Divider(),
-          const SizedBox(height: 16),
-          Text('Pengelola', style: AdminText.panelTitle),
-          const SizedBox(height: 12),
-          LayoutBuilder(
-            builder: (context, c) {
-              final data = Wrap(
-                spacing: 32,
-                runSpacing: 14,
-                children: [
-                  InfoItem('Nama', p.nama),
-                  InfoItem('Email', p.email),
-                  InfoItem('No. HP', p.hp),
-                ],
-              );
-              final rek = Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('Rekening pencairan', style: AdminText.caption),
-                  const SizedBox(height: 6),
-                  RekeningCard(
-                    bank: p.rekening.bank,
-                    nomor: p.rekening.nomor,
-                    atasNama: p.rekening.atasNama,
-                  ),
-                ],
-              );
-              if (c.maxWidth < 640) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [data, const SizedBox(height: 16), rek],
-                );
-              }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: data),
-                  const SizedBox(width: 24),
-                  SizedBox(width: 320, child: rek),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: 20),
-          const Divider(),
-          const SizedBox(height: 16),
-          Text('Ruang (${t.ruang.length})', style: AdminText.panelTitle),
-          const SizedBox(height: 12),
-          TabelGeser(
-            minimum: 640,
-            child: Column(
-              children: [
-                const TabelHeader(kolom: _kolomRuang),
-                for (final r in t.ruang)
-                  TabelBaris(
-                    kolom: _kolomRuang,
-                    sel: [
-                      Text(r.nama, style: AdminText.tableStrong),
-                      Text(
-                        '${r.kapasitasMin}–${r.kapasitasMaks} orang',
-                        style: AdminText.table,
-                      ),
-                      Text(
-                        r.sewaPerJam == 0 ? 'Gratis' : rupiah(r.sewaPerJam),
-                        style: AdminText.table,
-                      ),
-                      Text(rupiah(r.minOrderPerOrang), style: AdminText.table),
-                      Text(
-                        'maks. ${r.batasDurasiJam} jam',
-                        style: AdminText.table,
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-          ),
-          if (menunggu) ...[
-            const SizedBox(height: 24),
-            Wrap(
-              alignment: WrapAlignment.end,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
+        ),
+      ],
+      aksi: !menunggu
+          ? null
+          : BarAksi(
+              keterangan:
+                  'Setelah disetujui, ${t.ruang.length} ruang langsung tampil '
+                  'di aplikasi penyewa.',
+              tombol: [
                 GhostButton(
                   label: 'Tolak',
                   icon: LucideIcons300.x,
@@ -411,9 +418,6 @@ class _Detail extends StatelessWidget {
                 ),
               ],
             ),
-          ],
-        ],
-      ),
     );
   }
 }

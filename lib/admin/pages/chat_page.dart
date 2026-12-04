@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:provider/provider.dart';
 
@@ -219,7 +220,7 @@ class _RuangChatState extends State<_RuangChat> {
   static const _template = [
     'Bukti bayarmu sedang kami cek, paling lama 1×24 jam ya.',
     'Pembayaran sudah terverifikasi, booking-mu sekarang Lunas.',
-    'Dana akan diteruskan paling lama 2×24 jam setelah booking final.',
+    'Dana akan diteruskan paling lama 2×24 jam setelah masa pembatalan berakhir.',
     'Refund sudah kami transfer, silakan cek mutasi rekeningmu.',
   ];
 
@@ -266,6 +267,10 @@ class _RuangChatState extends State<_RuangChat> {
   @override
   Widget build(BuildContext context) {
     final c = widget.c;
+    final store = context.watch<AdminStore>();
+    final kode = c.kodeBooking;
+    final adaBooking =
+        kode != null && store.bookings.any((b) => b.kode == kode);
     return Panel(
       padding: EdgeInsets.zero,
       child: Column(
@@ -288,6 +293,19 @@ class _RuangChatState extends State<_RuangChat> {
                     ],
                   ),
                 ),
+                if (adaBooking) ...[
+                  GhostButton(
+                    label: 'Buka $kode',
+                    icon: LucideIcons300.receiptText,
+                    onPressed: () => context.go(
+                      Uri(
+                        path: '/booking',
+                        queryParameters: {'kode': kode},
+                      ).toString(),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 if (c.perluDibalas)
                   const Pill(
                     'Perlu dibalas',

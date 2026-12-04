@@ -78,21 +78,19 @@ class _PencairanPageState extends State<PencairanPage> {
             subtitle:
                 'Dana bersih (kotor − fee ${rupiah(Booking.feeMitra)}) diteruskan paling lama 2×24 jam setelah masa pembatalan berakhir.',
           ),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              _Ringkasan(
+          BarisRingkas(
+            kartu: [
+              KartuRingkas(
                 LucideIcons300.wallet,
                 rupiah(total),
                 'Total perlu dicairkan',
               ),
-              _Ringkasan(
+              KartuRingkas(
                 LucideIcons300.store,
                 '${grup.length}',
                 'Mitra menunggu',
               ),
-              _Ringkasan(
+              KartuRingkas(
                 LucideIcons300.triangleAlert,
                 '$terlambat',
                 'Lewat tenggat',
@@ -200,51 +198,6 @@ class _InfoDitahan extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Ringkasan extends StatelessWidget {
-  const _Ringkasan(this.icon, this.nilai, this.label, {this.bahaya = false});
-  final IconData icon;
-  final String nilai;
-  final String label;
-  final bool bahaya;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 240,
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: AdminColors.panel,
-      borderRadius: AdminRadii.panelAll,
-    ),
-    child: Row(
-      children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: bahaya ? AdminColors.dangerSoft : AdminColors.subtle,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            icon,
-            size: 18,
-            color: bahaya ? AdminColors.danger : AdminColors.text,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(nilai, style: AdminText.panelTitle),
-              Text(label, style: AdminText.caption),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
 }
 
 class _GrupMitra extends StatelessWidget {
