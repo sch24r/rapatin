@@ -240,24 +240,129 @@ class BerandaTab extends StatelessWidget {
             ),
           ),
           const SizedBox(height: Gap.x20),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: Gap.x16),
-            child: SectionHeader(title: 'Cocok untuk 25 orang'),
-          ),
-          const SizedBox(height: Gap.x8),
-          for (final v in [kingKong, warungSinar])
-            Padding(
-              padding: const EdgeInsets.fromLTRB(Gap.x16, 0, Gap.x16, Gap.x12),
-              child: VenueCard(
-                venue: v,
-                onTap: () => Navigator.pushNamed(
-                  context,
-                  Routes.detailTempat,
-                  arguments: v,
+          // Daftar ringkas (bukan kartu foto besar) supaya tidak terasa
+          // mengulang carousel promo di atasnya; menyebut ruang yang muat.
+          ValueListenableBuilder<FilterPencarian>(
+            valueListenable: filter,
+            builder: (context, f, _) {
+              final cocok = [
+                for (final v in semuaVenue)
+                  if (ruangPas(v, f.orang) case final r?) (v, r),
+              ]..sort((a, b) => b.$1.rating.compareTo(a.$1.rating));
+              if (cocok.isEmpty) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Gap.x16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SectionHeader(
+                      title: 'Muat untuk ${f.orang} orang',
+                      action: 'Cari',
+                      onAction: onCari,
+                    ),
+                    const SizedBox(height: Gap.x8),
+                    AppCard(
+                      padding: EdgeInsets.zero,
+                      child: Column(
+                        children: [
+                          for (final (i, (v, r)) in cocok.indexed) ...[
+                            if (i > 0)
+                              const Divider(
+                                height: 1,
+                                indent: 88,
+                                color: AppColors.border,
+                              ),
+                            _BarisCocok(venue: v, ruang: r),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ruang aktif terkecil yang muat untuk [orang], atau null.
+Room? ruangPas(Venue v, int orang) {
+  Room? pas;
+  for (final r in v.rooms) {
+    if (!r.aktif || orang < r.kapasitasMin || orang > r.kapasitasMaks) {
+      continue;
+    }
+    if (pas == null || r.kapasitasMaks < pas.kapasitasMaks) pas = r;
+  }
+  return pas;
+}
+
+/// Satu baris di "Muat untuk n orang": foto kecil, ruang yang pas, harga.
+class _BarisCocok extends StatelessWidget {
+  const _BarisCocok({required this.venue, required this.ruang});
+  final Venue venue;
+  final Room ruang;
+
+  @override
+  Widget build(BuildContext context) {
+    final sewa = ruang.sewaPerJam == 0
+        ? 'Gratis sewa'
+        : '${rupiahShort(ruang.sewaPerJam)}/jam';
+    return InkWell(
+      onTap: () =>
+          Navigator.pushNamed(context, Routes.detailTempat, arguments: venue),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Photo(venue.foto, width: 64, height: 64, radius: 12),
+            const SizedBox(width: Gap.x12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          venue.nama,
+                          style: AppText.h3,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const Icon(
+                        Icons.star_rounded,
+                        size: 16,
+                        color: AppColors.accent,
+                      ),
+                      const SizedBox(width: 2),
+                      Text(
+                        venue.rating.toStringAsFixed(1).replaceAll('.', ','),
+                        style: AppText.label,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Ruang ${ruang.nama} · ${venue.area} · ${ruang.kapasitas}',
+                    style: AppText.caption.muted,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '$sewa · min. ${rupiahShort(ruang.minOrderPerOrang)}/org',
+                    style: AppText.label.tint(AppColors.primary),
+                  ),
+                ],
               ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1044,6 +1149,17 @@ class AkunPenyewaTab extends StatelessWidget {
                     title: 'Organisasi',
                     subtitle: org.ringkasan,
                     onTap: () => showPilihOrganisasiSheet(context),
+                  ),
+                ),
+                ValueListenableBuilder<Set<String>>(
+                  valueListenable: tempatFavorit,
+                  builder: (context, fav, _) => MenuTile(
+                    icon: LucideIcons300.heart,
+                    title: 'Tempat favorit',
+                    subtitle: fav.isEmpty
+                        ? 'Simpan tempat dengan ikon hati'
+                        : '${fav.length} tempat disimpan',
+                    onTap: () => Navigator.pushNamed(context, Routes.favorit),
                   ),
                 ),
                 MenuTile(

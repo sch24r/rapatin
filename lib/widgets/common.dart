@@ -16,9 +16,11 @@ class CircleIconButton extends StatelessWidget {
     this.tooltip,
     this.badge = false,
     this.size = 44,
+    this.iconColor = AppColors.text,
   });
 
   final IconData icon;
+  final Color iconColor;
   final VoidCallback? onPressed;
   final String? tooltip;
   final bool badge;
@@ -39,7 +41,7 @@ class CircleIconButton extends StatelessWidget {
           child: Stack(
             alignment: Alignment.center,
             children: [
-              Icon(icon, size: 20, color: AppColors.text),
+              Icon(icon, size: 20, color: iconColor),
               if (badge)
                 const Positioned(
                   top: 10,
@@ -168,7 +170,7 @@ class AppCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
+    final kartu = Material(
       color: color,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(radius),
@@ -178,6 +180,54 @@ class AppCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(padding: padding, child: child),
+      ),
+    );
+    return onTap == null ? kartu : EfekTekan(child: kartu);
+  }
+}
+
+/// Kartu sedikit mengecil saat ditekan, memberi rasa "tertekan" yang halus.
+///
+/// Memakai pointer mentah (bukan gesture) supaya tidak berebut dengan
+/// InkWell atau scroll; tekanan dilepas begitu jari bergeser (mulai scroll).
+/// Mati bila "kurangi animasi" aktif di HP.
+class EfekTekan extends StatefulWidget {
+  const EfekTekan({super.key, required this.child, this.skala = 0.98});
+
+  final Widget child;
+  final double skala;
+
+  @override
+  State<EfekTekan> createState() => _EfekTekanState();
+}
+
+class _EfekTekanState extends State<EfekTekan> {
+  bool _ditekan = false;
+  Offset? _awal;
+
+  void _set(bool v) {
+    if (_ditekan != v) setState(() => _ditekan = v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return widget.child;
+    return Listener(
+      onPointerDown: (e) {
+        _awal = e.position;
+        _set(true);
+      },
+      onPointerMove: (e) {
+        final a = _awal;
+        if (a != null && (e.position - a).distance > 8) _set(false);
+      },
+      onPointerUp: (_) => _set(false),
+      onPointerCancel: (_) => _set(false),
+      child: AnimatedScale(
+        scale: _ditekan ? widget.skala : 1,
+        duration: Duration(milliseconds: _ditekan ? 90 : 160),
+        curve: Curves.easeOut,
+        child: widget.child,
       ),
     );
   }
