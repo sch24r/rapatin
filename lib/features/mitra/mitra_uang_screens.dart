@@ -7,7 +7,9 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/waktu.dart';
 import '../../data/dummy_data.dart';
+import '../../data/models.dart';
 import '../../widgets/common.dart';
+import '../../widgets/foto_profil.dart';
 import '../penyewa/penyewa_shell.dart' show konfirmasiKeluar;
 
 /// M14 · Pendapatan & pencairan.
@@ -331,33 +333,33 @@ class AkunMitraTab extends StatelessWidget {
         children: [
           Text('Akun', style: AppText.h1),
           const SizedBox(height: Gap.x16),
-          AppCard(
-            child: Row(
-              children: [
-                const CircleAvatar(
-                  radius: 28,
-                  backgroundColor: AppColors.accentSoft,
-                  child: Icon(LucideIcons300.store, color: AppColors.warning),
-                ),
-                const SizedBox(width: Gap.x16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Mamed', style: AppText.h3),
-                      Text(
-                        'mamed@kingkongresto.id',
-                        style: AppText.caption.copyWith(fontSize: 13),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Mitra · King Kong Resto',
-                        style: AppText.label.tint(AppColors.primary),
-                      ),
-                    ],
+          ValueListenableBuilder<ProfilMitra>(
+            valueListenable: profilMitra,
+            builder: (context, p, _) => AppCard(
+              onTap: () => Navigator.pushNamed(context, Routes.mitraEditProfil),
+              child: Row(
+                children: [
+                  AvatarProfil(inisial: p.inisial, foto: p.foto),
+                  const SizedBox(width: Gap.x16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(p.nama, style: AppText.h3),
+                        Text(
+                          p.email,
+                          style: AppText.caption.copyWith(fontSize: 13),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${p.peran} · ${kingKong.nama}',
+                          style: AppText.label.tint(AppColors.primary),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           const SizedBox(height: Gap.x16),
@@ -365,6 +367,13 @@ class AkunMitraTab extends StatelessWidget {
             padding: EdgeInsets.zero,
             child: Column(
               children: [
+                MenuTile(
+                  icon: LucideIcons300.pencil,
+                  title: 'Edit profil',
+                  subtitle: 'Foto, nama, email, nomor HP',
+                  onTap: () =>
+                      Navigator.pushNamed(context, Routes.mitraEditProfil),
+                ),
                 MenuTile(
                   icon: LucideIcons300.wallet,
                   title: 'Pendapatan',

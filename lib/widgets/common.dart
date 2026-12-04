@@ -972,6 +972,34 @@ class IconLine extends StatelessWidget {
   }
 }
 
+/// Dialog "Buang perubahan?" saat keluar dari form yang belum disimpan.
+/// Mengembalikan true bila user memilih membuang perubahan.
+Future<bool> konfirmasiBuangPerubahan(BuildContext context) async {
+  final buang = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      backgroundColor: AppColors.card,
+      title: Text('Buang perubahan?', style: AppText.h2),
+      content: Text(
+        'Perubahan profil yang belum disimpan akan hilang.',
+        style: AppText.body.muted,
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(c, false),
+          child: const Text('Lanjut edit'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(c, true),
+          style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+          child: const Text('Buang'),
+        ),
+      ],
+    ),
+  );
+  return buang ?? false;
+}
+
 void showSoon(BuildContext context, String fitur) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
