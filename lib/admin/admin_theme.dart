@@ -5,22 +5,27 @@ import '../core/theme/app_colors.dart';
 
 /// Token visual dashboard admin.
 ///
-/// Arah visual: monokrom minimalis (kanvas abu hangat, panel putih bersudut
-/// besar, aksen tinta espresso) supaya tetap satu keluarga dengan app Android.
+/// Semua warna diambil dari [AppColors] (koleksi "Rapatin" di Figma), jadi
+/// dashboard selalu sewarna dengan aplikasi Android: kanvas krem, panel putih
+/// bersudut besar, aksen cokelat kopi.
 abstract final class AdminColors {
-  static const canvas = Color(0xFFF0ECE7);
-  static const panel = Color(0xFFFFFFFF);
-  static const subtle = Color(0xFFF7F4F0);
-  static const line = Color(0xFFE9E3DC);
+  static const canvas = AppColors.surfaceMuted;
+  static const panel = AppColors.card;
+  static const subtle = AppColors.bg;
+  static const line = AppColors.border;
 
-  /// Tinta utama: tombol utama, menu aktif, batang grafik.
-  static const ink = AppColors.text;
-  static const inkHover = Color(0xFF45332A);
-  static const onInk = Color(0xFFFFFFFF);
+  /// Warna utama: tombol utama, menu aktif, batang grafik, gelembung admin.
+  static const ink = AppColors.primary;
+  static const inkHover = AppColors.primaryPressed;
+  static const onInk = AppColors.onPrimary;
+
+  /// Aksen sekunder (kuning madu), sama dengan app.
+  static const accent = AppColors.accent;
+  static const accentSoft = AppColors.accentSoft;
 
   static const text = AppColors.text;
   static const muted = AppColors.textMuted;
-  static const barSoft = Color(0xFFDCD3C9);
+  static const barSoft = AppColors.primarySoft;
 
   static const success = AppColors.success;
   static const successSoft = AppColors.successSoft;
@@ -87,6 +92,10 @@ abstract final class AdminTheme {
       colorScheme: ColorScheme.fromSeed(seedColor: AppColors.primary).copyWith(
         primary: AdminColors.ink,
         onPrimary: AdminColors.onInk,
+        primaryContainer: AppColors.primarySoft,
+        onPrimaryContainer: AdminColors.text,
+        secondary: AdminColors.accent,
+        onSecondary: AdminColors.text,
         surface: AdminColors.panel,
         onSurface: AdminColors.text,
         onSurfaceVariant: AdminColors.muted,
@@ -126,18 +135,29 @@ abstract final class AdminTheme {
         focusedBorder: border(AdminColors.ink, 1.5),
         errorBorder: border(AdminColors.danger),
       ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: AdminColors.ink,
+        linearTrackColor: AdminColors.barSoft,
+      ),
+      textSelectionTheme: const TextSelectionThemeData(
+        cursorColor: AdminColors.ink,
+        selectionColor: AppColors.primarySoft,
+        selectionHandleColor: AdminColors.ink,
+      ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
-          color: AdminColors.ink,
+          color: AdminColors.text,
           borderRadius: AdminRadii.controlAll,
         ),
-        textStyle: AdminText.label.copyWith(color: AdminColors.onInk),
+        textStyle: AdminText.label.copyWith(color: Colors.white),
         waitDuration: const Duration(milliseconds: 400),
       ),
+      // Sama dengan app: snackbar & tooltip memakai teks gelap, bukan cokelat.
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: AdminColors.ink,
-        contentTextStyle: AdminText.body.copyWith(color: AdminColors.onInk),
+        backgroundColor: AdminColors.text,
+        actionTextColor: AdminColors.accent,
+        contentTextStyle: AdminText.body.copyWith(color: Colors.white),
         shape: RoundedRectangleBorder(borderRadius: AdminRadii.controlAll),
         width: 420,
       ),

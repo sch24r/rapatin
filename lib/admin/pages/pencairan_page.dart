@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../data/models.dart';
 import '../admin_data.dart';
+import '../admin_store.dart';
 import '../admin_theme.dart';
 import '../admin_widgets.dart';
 
@@ -43,8 +44,12 @@ class _PencairanPageState extends State<PencairanPage> {
       tombol: 'Sudah ditransfer',
     );
     if (ref == null || !mounted) return;
-    context.read<AdminStore>().cairkan(ikut, ref);
-    kabari(context, 'Pencairan ${rupiah(total)} ke ${venue.nama} tercatat.');
+    final store = context.read<AdminStore>();
+    await jalankanAksi(
+      context,
+      () => store.cairkan(ikut, ref),
+      sukses: 'Pencairan ${rupiah(total)} ke ${venue.nama} tercatat.',
+    );
   }
 
   @override
