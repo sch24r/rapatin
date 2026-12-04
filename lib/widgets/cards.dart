@@ -400,7 +400,15 @@ class BookingMasukCard extends StatelessWidget {
             children: [
               StatusBadge(b.status),
               const Spacer(),
-              Text(rupiah(b.total), style: AppText.bodyMedium.semi),
+              // Mitra melihat bagian yang ia terima, bukan total yang dibayar
+              // penyewa (yang ikut memuat biaya layanan dan kode unik).
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(rupiah(b.bersih), style: AppText.bodyMedium.semi),
+                  Text('kamu terima', style: AppText.caption),
+                ],
+              ),
             ],
           ),
           const SizedBox(height: 12),

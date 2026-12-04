@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../core/brand.dart';
 import '../core/format.dart';
 import '../data/models.dart';
 import 'admin_data.dart';
@@ -22,8 +23,6 @@ String waktuLalu(DateTime t, [DateTime? now]) {
 /// "Sab, 21 Nov · 19.00–21.00"
 String jadwalBooking(Booking b) =>
     '${tanggalPendek(b.tanggal)} · ${jam(b.jamMulai)}–${jam(b.jamSelesai)}';
-
-String tanggalJam(DateTime t) => '${tanggalPendek(t)} · ${jamMenit(t)}';
 
 // ───────────────────────── Panel ─────────────────────────
 
@@ -406,7 +405,7 @@ class StatTile extends StatelessWidget {
 
 // ───────────────────────── Avatar ─────────────────────────
 
-/// Logo Rapatin: huruf R di kotak cokelat (sama dengan ikon web).
+/// Logo Rapatin: tanda putih di kotak cokelat (sama dengan ikon web).
 class TandaRapatin extends StatelessWidget {
   const TandaRapatin({super.key, this.size = 36});
   final double size;
@@ -420,16 +419,8 @@ class TandaRapatin extends StatelessWidget {
       borderRadius: BorderRadius.circular(size * 11 / 36),
     ),
     alignment: Alignment.center,
-    child: ExcludeSemantics(
-      child: Text(
-        'R',
-        style: AdminText.panelTitle.copyWith(
-          fontSize: size * 16 / 36,
-          color: AdminColors.onInk,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    ),
+    padding: EdgeInsets.all(size * 0.17),
+    child: Image.asset(Brand.logoPutih, semanticLabel: 'Logo Rapatin'),
   );
 }
 
