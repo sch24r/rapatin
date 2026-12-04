@@ -50,7 +50,7 @@ abstract final class AdminRadii {
 /// Skala teks padat untuk layar kerja (body 14, tabel 13, label 12).
 abstract final class AdminText {
   static TextStyle _p(double size, double height, FontWeight w, [Color? c]) =>
-      GoogleFonts.poppins(
+      GoogleFonts.plusJakartaSans(
         fontSize: size,
         height: height / size,
         fontWeight: w,
@@ -88,7 +88,7 @@ abstract final class AdminTheme {
   static ThemeData light() {
     final base = ThemeData(
       useMaterial3: true,
-      fontFamily: GoogleFonts.poppins().fontFamily,
+      fontFamily: GoogleFonts.plusJakartaSans().fontFamily,
       colorScheme: ColorScheme.fromSeed(seedColor: AppColors.primary).copyWith(
         primary: AdminColors.ink,
         onPrimary: AdminColors.onInk,

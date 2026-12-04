@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app.dart';
 import '../../core/format.dart';
@@ -362,17 +362,17 @@ class _KelolaTempatTabState extends State<KelolaTempatTab> {
                               context,
                               Routes.mitraDataTempat,
                             ),
-                            icon: const Icon(LucideIcons.pencil, size: 16),
+                            icon: const Icon(LucideIcons300.pencil, size: 16),
                             label: const Text('Ubah'),
                           ),
                         ],
                       ),
-                      IconLine(LucideIcons.mapPin, v.alamat),
+                      IconLine(LucideIcons300.mapPin, v.alamat),
                       const SizedBox(height: 4),
-                      IconLine(LucideIcons.clock, v.jamBuka),
+                      IconLine(LucideIcons300.clock, v.jamBuka),
                       const SizedBox(height: 4),
                       IconLine(
-                        LucideIcons.star,
+                        Icons.star_rounded,
                         '${v.rating.toStringAsFixed(1).replaceAll('.', ',')} · ${v.ulasan} ulasan',
                         color: AppColors.accent,
                       ),
@@ -442,7 +442,7 @@ class _KelolaTempatTabState extends State<KelolaTempatTab> {
             child: Column(
               children: [
                 MenuTile(
-                  icon: LucideIcons.tag,
+                  icon: LucideIcons300.tag,
                   title: 'Promo jam sepi',
                   subtitle: '1 promo aktif · 14.00–17.00 −10%',
                   onTap: () => Navigator.pushNamed(context, Routes.mitraPromo),
@@ -450,7 +450,7 @@ class _KelolaTempatTabState extends State<KelolaTempatTab> {
                 ValueListenableBuilder<List<MenuPaket>>(
                   valueListenable: _menuMitra,
                   builder: (_, menu, _) => MenuTile(
-                    icon: LucideIcons.utensils,
+                    icon: LucideIcons300.utensils,
                     title: 'Menu & paket',
                     subtitle: '${menu.length} paket',
                     onTap: () =>
@@ -460,7 +460,7 @@ class _KelolaTempatTabState extends State<KelolaTempatTab> {
                 ValueListenableBuilder<List<ImageProvider>>(
                   valueListenable: _fotoTempat,
                   builder: (_, daftar, _) => MenuTile(
-                    icon: LucideIcons.image,
+                    icon: LucideIcons300.image,
                     title: 'Foto tempat',
                     subtitle: '${daftar.length} foto',
                     onTap: () =>
@@ -582,7 +582,7 @@ class _EditRuangScreenState extends State<EditRuangScreen> {
             onChanged: (v) => _nama = v,
             initialValue: r?.nama,
             hint: 'Contoh: VIP Lantai 2',
-            icon: LucideIcons.armchair,
+            icon: LucideIcons300.armchair,
           ),
           const SizedBox(height: Gap.x20),
           Text('Foto ruang', style: AppText.bodyMedium),
@@ -693,7 +693,7 @@ class _EditRuangScreenState extends State<EditRuangScreen> {
                       ? ''
                       : rupiah(r.sewaPerJam, withPrefix: false),
                   hint: '0 = gratis',
-                  icon: LucideIcons.wallet,
+                  icon: LucideIcons300.wallet,
                   keyboardType: TextInputType.number,
                 ),
               ),
@@ -705,7 +705,7 @@ class _EditRuangScreenState extends State<EditRuangScreen> {
                   initialValue: r == null
                       ? ''
                       : rupiah(r.minOrderPerOrang, withPrefix: false),
-                  icon: LucideIcons.utensils,
+                  icon: LucideIcons300.utensils,
                   keyboardType: TextInputType.number,
                 ),
               ),
@@ -802,7 +802,7 @@ class _PromoScreenState extends State<PromoScreen> {
         padding: const EdgeInsets.fromLTRB(Gap.x16, 0, Gap.x16, Gap.x24),
         children: [
           const InfoBanner(
-            icon: LucideIcons.sparkles,
+            icon: LucideIcons300.sparkles,
             message: 'Promo tampil di Beranda panitia dan slotnya ditandai kuning. Cocok untuk mengisi jam siang yang sepi.',
           ),
           const SizedBox(height: Gap.x16),
@@ -842,7 +842,7 @@ class _PromoScreenState extends State<PromoScreen> {
       bottomNavigationBar: BottomActionBar(
         child: FilledButton.icon(
           onPressed: () => Navigator.pushNamed(context, Routes.mitraBuatPromo),
-          icon: const Icon(LucideIcons.plus, size: 18),
+          icon: const Icon(LucideIcons300.plus, size: 18),
           label: const Text('Buat promo'),
         ),
       ),

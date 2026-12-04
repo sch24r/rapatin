@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../app.dart';
 import '../core/theme/app_colors.dart';
@@ -28,7 +28,9 @@ class CircleIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final button = Material(
       color: AppColors.card,
-      shape: const CircleBorder(side: BorderSide(color: AppColors.border)),
+      shape: const CircleBorder(),
+      elevation: 0,
+      shadowColor: Colors.transparent,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onPressed,
@@ -55,7 +57,24 @@ class CircleIconButton extends StatelessWidget {
     return Semantics(
       button: true,
       label: tooltip,
-      child: SizedBox.square(dimension: 48, child: Center(child: button)),
+      child: SizedBox.square(
+        dimension: 48,
+        child: Center(
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.shadow,
+                  blurRadius: 12,
+                  offset: Offset(0, 2),
+                ),
+              ],
+            ),
+            child: button,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -68,7 +87,7 @@ class AppBackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CircleIconButton(
-    icon: LucideIcons.chevronLeft,
+    icon: LucideIcons300.chevronLeft,
     tooltip: 'Kembali',
     onPressed: () async {
       if (onPressed != null) {
@@ -187,8 +206,8 @@ class SectionHeader extends StatelessWidget {
           TextButton(
             onPressed: onAction,
             style: TextButton.styleFrom(
-              foregroundColor: AppColors.text,
-              textStyle: AppText.body,
+              foregroundColor: AppColors.primary,
+              textStyle: AppText.bodyMedium.semi,
               padding: const EdgeInsets.symmetric(horizontal: Gap.x8),
             ),
             child: Text(action!),
@@ -245,7 +264,7 @@ class PromoBadge extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              LucideIcons.tag,
+              LucideIcons300.tag,
               size: compact ? 12 : 14,
               color: AppColors.text,
             ),
@@ -315,12 +334,12 @@ class FacilityChip extends StatelessWidget {
   final Fasilitas fasilitas;
 
   static IconData iconOf(Fasilitas f) => switch (f) {
-    Fasilitas.privat => LucideIcons.lock,
-    Fasilitas.proyektor => LucideIcons.projector,
-    Fasilitas.colokan => LucideIcons.plug,
-    Fasilitas.wifi => LucideIcons.wifi,
-    Fasilitas.whiteboard => LucideIcons.presentation,
-    Fasilitas.ac => LucideIcons.snowflake,
+    Fasilitas.privat => LucideIcons300.lock,
+    Fasilitas.proyektor => LucideIcons300.projector,
+    Fasilitas.colokan => LucideIcons300.plug,
+    Fasilitas.wifi => LucideIcons300.wifi,
+    Fasilitas.whiteboard => LucideIcons300.presentation,
+    Fasilitas.ac => LucideIcons300.snowflake,
   };
 
   @override
@@ -328,13 +347,14 @@ class FacilityChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.primarySoft,
-        borderRadius: Radii.smAll,
+        color: AppColors.card,
+        border: Border.all(color: AppColors.border),
+        borderRadius: Radii.pillAll,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(iconOf(fasilitas), size: 16, color: AppColors.text),
+          Icon(iconOf(fasilitas), size: 16, color: AppColors.primary),
           const SizedBox(width: 8),
           Text(
             fasilitas.label,
@@ -405,7 +425,7 @@ class Photo extends StatelessWidget {
           width: width,
           height: height,
           color: AppColors.primarySoft,
-          child: const Icon(LucideIcons.image, color: AppColors.primary),
+          child: const Icon(LucideIcons300.image, color: AppColors.primary),
         ),
       ),
     );
@@ -437,22 +457,22 @@ class InfoBanner extends StatelessWidget {
       BannerTone.info => (
         AppColors.primary,
         AppColors.primarySoft,
-        LucideIcons.info,
+        LucideIcons300.info,
       ),
       BannerTone.warning => (
         AppColors.warning,
         AppColors.warningSoft,
-        LucideIcons.clock,
+        LucideIcons300.clock,
       ),
       BannerTone.danger => (
         AppColors.danger,
         AppColors.dangerSoft,
-        LucideIcons.circleAlert,
+        LucideIcons300.circleAlert,
       ),
       BannerTone.success => (
         AppColors.success,
         AppColors.successSoft,
-        LucideIcons.circleCheck,
+        LucideIcons300.circleCheck,
       ),
     };
     return Container(
@@ -496,7 +516,13 @@ class BottomActionBar extends StatelessWidget {
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: AppColors.card,
-        border: Border(top: BorderSide(color: AppColors.border)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.shadow,
+            blurRadius: 24,
+            offset: Offset(0, -4),
+          ),
+        ],
       ),
       child: SafeArea(
         top: false,
@@ -628,12 +654,15 @@ class _PasswordFieldState extends State<PasswordField> {
       label: widget.label,
       hint: 'Minimal 8 karakter',
       initialValue: widget.initialValue,
-      icon: LucideIcons.lock,
+      icon: LucideIcons300.lock,
       obscure: _hidden,
       errorText: widget.errorText,
       suffix: IconButton(
         tooltip: _hidden ? 'Tampilkan kata sandi' : 'Sembunyikan kata sandi',
-        icon: Icon(_hidden ? LucideIcons.eye : LucideIcons.eyeOff, size: 20),
+        icon: Icon(
+          _hidden ? LucideIcons300.eye : LucideIcons300.eyeOff,
+          size: 20,
+        ),
         onPressed: () => setState(() => _hidden = !_hidden),
       ),
     );
@@ -727,7 +756,7 @@ class _QtyStepperState extends State<QtyStepper> {
       mainAxisSize: MainAxisSize.min,
       children: [
         btn(
-          LucideIcons.minus,
+          LucideIcons300.minus,
           'Kurangi',
           widget.value > widget.min
               ? () => widget.onChanged(widget.value - 1)
@@ -755,7 +784,7 @@ class _QtyStepperState extends State<QtyStepper> {
           ),
         ),
         btn(
-          LucideIcons.plus,
+          LucideIcons300.plus,
           'Tambah',
           widget.value < widget.max
               ? () => widget.onChanged(widget.value + 1)
@@ -865,7 +894,7 @@ class MenuTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = danger ? AppColors.danger : AppColors.primary;
+    final fg = danger ? AppColors.danger : AppColors.text;
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -879,7 +908,7 @@ class MenuTile extends StatelessWidget {
               icon,
               size: 40,
               fg: fg,
-              bg: danger ? AppColors.dangerSoft : AppColors.primarySoft,
+              bg: danger ? AppColors.dangerSoft : AppColors.surfaceMuted,
             ),
             const SizedBox(width: Gap.x12),
             Expanded(
@@ -900,7 +929,7 @@ class MenuTile extends StatelessWidget {
                 (danger
                     ? const SizedBox()
                     : const Icon(
-                        LucideIcons.chevronRight,
+                        LucideIcons300.chevronRight,
                         size: 20,
                         color: AppColors.textMuted,
                       )),

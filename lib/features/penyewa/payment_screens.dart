@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app.dart';
 import '../../core/format.dart';
@@ -168,14 +168,14 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                 child: Text('Unggah bukti transfer', style: AppText.h2),
               ),
               _SumberTile(
-                icon: LucideIcons.image,
+                icon: LucideIcons300.image,
                 title: 'Pilih dari galeri',
                 subtitle: 'Screenshot bukti dari m-banking atau e-wallet',
                 onTap: () => Navigator.pop(context, ImageSource.gallery),
               ),
               const SizedBox(height: Gap.x8),
               _SumberTile(
-                icon: LucideIcons.camera,
+                icon: LucideIcons300.camera,
                 title: 'Ambil foto',
                 subtitle: 'Foto struk atau layar HP lain',
                 onTap: () => Navigator.pop(context, ImageSource.camera),
@@ -351,7 +351,7 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                   children: [
                     Expanded(
                       child: _SoftButton(
-                        icon: LucideIcons.copy,
+                        icon: LucideIcons300.copy,
                         label: 'Salin nominal',
                         onTap: () {
                           Clipboard.setData(
@@ -367,8 +367,8 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                     Expanded(
                       child: _SoftButton(
                         icon: _rincian
-                            ? LucideIcons.chevronUp
-                            : LucideIcons.chevronDown,
+                            ? LucideIcons300.chevronUp
+                            : LucideIcons300.chevronDown,
                         label: 'Rincian biaya',
                         onTap: () => setState(() => _rincian = !_rincian),
                       ),
@@ -450,7 +450,7 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                   onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text('QRIS disimpan ke galeri')),
                   ),
-                  icon: const Icon(LucideIcons.download, size: 18),
+                  icon: const Icon(LucideIcons300.download, size: 18),
                   label: const Text('Simpan QRIS'),
                 ),
               ],
@@ -476,7 +476,7 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
             label: 'Nominal yang kamu transfer',
             hint: rupiah(b.total, withPrefix: false),
             controller: _nominal,
-            icon: LucideIcons.banknote,
+            icon: LucideIcons300.banknote,
             prefixText: 'Rp',
             keyboardType: TextInputType.number,
             maxLength: 11,
@@ -502,7 +502,7 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
           ),
           const SizedBox(height: Gap.x16),
           const InfoBanner(
-            icon: LucideIcons.shieldCheck,
+            icon: LucideIcons300.shieldCheck,
             message: 'Setelah lunas, kamu bisa membatalkan dalam 2×24 jam (paling lambat 24 jam sebelum acara). Dana kembali penuh kecuali biaya layanan Rp3.000.',
           ),
         ],
@@ -615,7 +615,7 @@ class _SumberTile extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(LucideIcons.chevronRight, color: AppColors.textMuted),
+          const Icon(LucideIcons300.chevronRight, color: AppColors.textMuted),
         ],
       ),
     );
@@ -658,7 +658,7 @@ class _UploadBox extends StatelessWidget {
                     fit: BoxFit.cover,
                     cacheWidth: 168,
                     errorBuilder: (_, _, _) => const IconBox(
-                      LucideIcons.image,
+                      LucideIcons300.image,
                       size: 56,
                       bg: AppColors.successSoft,
                       fg: AppColors.success,
@@ -696,7 +696,7 @@ class _UploadBox extends StatelessWidget {
             IconButton(
               tooltip: 'Hapus bukti',
               onPressed: onRemove,
-              icon: const Icon(LucideIcons.x, size: 20),
+              icon: const Icon(LucideIcons300.x, size: 20),
             ),
           ],
         ),
@@ -726,7 +726,7 @@ class _UploadBox extends StatelessWidget {
                     ),
                   )
                 else
-                  const IconBox(LucideIcons.upload, size: 44),
+                  const IconBox(LucideIcons300.upload, size: 44),
                 const SizedBox(height: Gap.x8),
                 Text(
                   memuat ? 'Membuka…' : 'Unggah bukti transfer',

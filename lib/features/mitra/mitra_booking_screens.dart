@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app.dart';
 import '../../core/format.dart';
@@ -89,7 +89,7 @@ class _TolakSheetState extends State<_TolakSheet> {
             children: [
               Text('Tolak booking?', style: AppText.h2),
               CircleIconButton(
-                icon: LucideIcons.x,
+                icon: LucideIcons300.x,
                 size: 38,
                 tooltip: 'Tutup',
                 onPressed: () => Navigator.pop(context),
@@ -222,7 +222,7 @@ class _BookingMasukTabState extends State<BookingMasukTab> {
               const SizedBox(height: Gap.x12),
               if (list.isEmpty)
                 const EmptyState(
-                  icon: LucideIcons.inbox,
+                  icon: LucideIcons300.inbox,
                   title: 'Tidak ada booking di sini',
                   message: 'Booking baru dari panitia akan muncul dan kamu dapat notifikasi.',
                 ),
@@ -313,22 +313,30 @@ class MitraDetailBookingScreen extends StatelessWidget {
                       const Divider(),
                       const SizedBox(height: Gap.x8),
                       _Baris(
-                        LucideIcons.armchair,
+                        LucideIcons300.armchair,
                         'Ruang',
                         '${b.room.nama} · ${b.room.kapasitas}',
                       ),
-                      _Baris(LucideIcons.users, 'Jumlah', '${b.orang} orang'),
                       _Baris(
-                        LucideIcons.calendar,
+                        LucideIcons300.users,
+                        'Jumlah',
+                        '${b.orang} orang',
+                      ),
+                      _Baris(
+                        LucideIcons300.calendar,
                         'Tanggal',
                         tanggalPendek(b.tanggal),
                       ),
                       _Baris(
-                        LucideIcons.clock,
+                        LucideIcons300.clock,
                         'Jam',
                         '${jam(b.jamMulai)}–${jam(b.jamSelesai)} (${b.durasi} jam)',
                       ),
-                      _Baris(LucideIcons.user, 'PIC', 'Alden · 0812 •••• 4407'),
+                      _Baris(
+                        LucideIcons300.user,
+                        'PIC',
+                        'Alden · 0812 •••• 4407',
+                      ),
                     ],
                   ),
                 ),
@@ -340,7 +348,7 @@ class MitraDetailBookingScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Icon(
-                        LucideIcons.messageCircle,
+                        LucideIcons300.messageCircle,
                         size: 20,
                         color: AppColors.primary,
                       ),
@@ -404,7 +412,7 @@ class MitraDetailBookingScreen extends StatelessWidget {
                     ),
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 6),
-                      child: Divider(color: Color(0xFFE4DCC6)),
+                      child: Divider(color: AppColors.paperLine),
                     ),
                     PriceRow('Kamu terima', rupiah(b.bersih), total: true),
                   ],
@@ -414,7 +422,7 @@ class MitraDetailBookingScreen extends StatelessWidget {
                 const SizedBox(height: Gap.x16),
                 InfoBanner(
                   tone: BannerTone.success,
-                  icon: LucideIcons.wallet,
+                  icon: LucideIcons300.wallet,
                   title: 'Dana cair setelah masa pembatalan',
                   message:
                       'Paling cepat ${tanggalJam(Demo.batasPembatalan(b, Demo.lunasContoh(b)))} '
@@ -566,7 +574,7 @@ class _JadwalTabState extends State<JadwalTab> {
                   onPressed: widget.rooms.isEmpty
                       ? null
                       : () => _blokirSheet(context),
-                  icon: const Icon(LucideIcons.ban, size: 18),
+                  icon: const Icon(LucideIcons300.ban, size: 18),
                   label: const Text('Blokir slot'),
                 ),
               ],
@@ -751,7 +759,7 @@ class _JadwalTabState extends State<JadwalTab> {
                 children: [
                   Text('Blokir slot', style: AppText.h2),
                   CircleIconButton(
-                    icon: LucideIcons.x,
+                    icon: LucideIcons300.x,
                     size: 38,
                     tooltip: 'Tutup',
                     onPressed: () => Navigator.pop(c, false),
