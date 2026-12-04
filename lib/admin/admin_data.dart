@@ -249,6 +249,19 @@ class Percakapan {
 
   /// Butuh balasan bila pesan terakhir bukan dari admin.
   bool get perluDibalas => !terakhir.dariAdmin;
+
+  static final _polaKode = RegExp(r'RPT-\d{4}');
+
+  /// Kode booking pertama yang disebut di subjek atau pesan, bila ada.
+  String? get kodeBooking {
+    final m = _polaKode.firstMatch(subjek);
+    if (m != null) return m.group(0);
+    for (final p in pesan) {
+      final k = _polaKode.firstMatch(p.teks);
+      if (k != null) return k.group(0);
+    }
+    return null;
+  }
 }
 
 const _statusDibayar = {BookingStatus.lunas, BookingStatus.selesai};

@@ -83,17 +83,25 @@ class AdminShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final lebar = MediaQuery.sizeOf(context).width;
     final ringkas = lebar < 1180;
-    return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _Sidebar(location: location, ringkas: ringkas),
-              const SizedBox(width: 12),
-              Expanded(child: _Konten(child: child)),
-            ],
+    final halaman = _menu.firstWhere(
+      (m) => m.path == '/' ? location == '/' : location.startsWith(m.path),
+      orElse: () => _menu.first,
+    );
+    return Title(
+      title: '${halaman.label} · Rapatin Admin',
+      color: AdminColors.ink,
+      child: Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _Sidebar(location: location, ringkas: ringkas),
+                const SizedBox(width: 12),
+                Expanded(child: _Konten(child: child)),
+              ],
+            ),
           ),
         ),
       ),
@@ -193,14 +201,27 @@ class _NavItem extends StatelessWidget {
                 Icon(ikon, size: 20, color: fg),
                 if (jumlah > 0)
                   Positioned(
-                    right: 6,
-                    top: 6,
+                    right: 2,
+                    top: 2,
                     child: Container(
-                      width: 8,
-                      height: 8,
+                      constraints: const BoxConstraints(minWidth: 18),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
                       decoration: BoxDecoration(
-                        color: AdminColors.danger,
-                        shape: BoxShape.circle,
+                        color: AdminColors.ink,
+                        borderRadius: AdminRadii.pillAll,
+                        border: Border.all(
+                          color: AdminColors.panel,
+                          width: 1.5,
+                        ),
+                      ),
+                      child: Text(
+                        jumlah > 99 ? '99+' : '$jumlah',
+                        textAlign: TextAlign.center,
+                        style: AdminText.label.copyWith(
+                          fontSize: 10,
+                          height: 1.5,
+                          color: AdminColors.onInk,
+                        ),
                       ),
                     ),
                   ),
