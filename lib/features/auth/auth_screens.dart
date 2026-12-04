@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app.dart';
+import '../../core/brand.dart';
+import '../../core/format.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../data/dummy_data.dart';
@@ -118,13 +120,19 @@ class _HeroSlip extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'RAPATIN',
-                  style: AppText.h2
-                      .tint(Colors.white)
-                      .copyWith(letterSpacing: 2),
+                Row(
+                  children: [
+                    Image.asset(Brand.logoPutih, height: 30),
+                    const SizedBox(width: 10),
+                    Text(
+                      'RAPATIN',
+                      style: AppText.h2
+                          .tint(Colors.white)
+                          .copyWith(letterSpacing: 2),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Text(
                   'Satu slip,\nsemua beres.',
                   style: AppText.body
@@ -169,10 +177,10 @@ class _HeroSlip extends StatelessWidget {
                       'KING KONG RESTO',
                       style: AppText.bodyMedium.bold.copyWith(fontSize: 13),
                     ),
-                    for (final (k, v) in const [
-                      ('Panitia', 'BEM Fakultas'),
+                    for (final (k, v) in [
+                      ('Panitia', 'BEM FT'),
                       ('Jumlah', '25 orang'),
-                      ('Waktu', 'Sab, 21 Nov'),
+                      ('Waktu', tanggalPendek(tanggalAcara)),
                       ('Ruang', 'VIP'),
                     ]) ...[
                       const Divider(color: Color(0xFFE4DCC6), height: 14),
@@ -374,7 +382,7 @@ class _LoginScreenState extends State<LoginScreen> {
           alignment: Alignment.centerRight,
           child: TextButton(
             onPressed: () => Navigator.pushNamed(context, Routes.lupaPassword),
-            child: const Text('Lupa password?'),
+            child: const Text('Lupa kata sandi?'),
           ),
         ),
       ],
@@ -456,7 +464,7 @@ class RegisterScreen extends StatelessWidget {
   }
 }
 
-/// 05 · Lupa password.
+/// 05 · Lupa kata sandi.
 class LupaPasswordScreen extends StatefulWidget {
   const LupaPasswordScreen({super.key});
 
@@ -470,8 +478,8 @@ class _LupaPasswordScreenState extends State<LupaPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return AuthScaffold(
-      title: 'Lupa password',
-      subtitle: 'Masukkan email akunmu. Kami kirim tautan untuk membuat password baru.',
+      title: 'Lupa kata sandi',
+      subtitle: 'Masukkan email akunmu. Kami kirim tautan untuk membuat kata sandi baru.',
       fields: [
         const LabeledField(
           label: 'Email',
@@ -578,11 +586,7 @@ class _ProfilOrganisasiScreenState extends State<ProfilOrganisasiScreen> {
         );
       Navigator.pop(context);
     } else {
-      Navigator.pushNamedAndRemoveUntil(
-        context,
-        Routes.penyewa,
-        (_) => false,
-      );
+      Navigator.pushNamedAndRemoveUntil(context, Routes.penyewa, (_) => false);
     }
   }
 

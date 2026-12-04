@@ -5,6 +5,7 @@ import '../../app.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
+import '../../core/waktu.dart';
 import '../../data/dummy_data.dart';
 import '../../data/filter_pencarian.dart';
 import '../../data/models.dart';
@@ -37,13 +38,9 @@ class _PenyewaShellState extends State<PenyewaShell> {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: _tab == 0,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _tab != 0) {
-          _go(0);
-        }
-      },
+    return ShellBackHandler(
+      diBeranda: _tab == 0,
+      keBeranda: () => _go(0),
       child: Scaffold(
         body: IndexedStack(
           index: _tab,
@@ -53,9 +50,11 @@ class _PenyewaShellState extends State<PenyewaShell> {
               onCari: () => _go(1),
               onBooking: () => _go(2),
             ),
-            CariTab(filter: _filter, onBack: () => _go(0)),
-            BookingSayaTab(onBack: () => _go(0)),
-            AkunPenyewaTab(onBack: () => _go(0)),
+            // Tab utama tidak memakai tombol back (sama dengan sisi mitra);
+            // tombol back Android tetap kembali ke Beranda.
+            CariTab(filter: _filter),
+            const BookingSayaTab(),
+            const AkunPenyewaTab(),
           ],
         ),
         bottomNavigationBar: AppNavBar(
@@ -325,31 +324,20 @@ class _QuickSearchCard extends StatelessWidget {
 
   /// Pencarian terakhir: (label chip, kriteria).
   static final _terakhir = <(String, FilterPencarian)>[
-    (
-      '25 orang · Sab 19.00',
-      FilterPencarian(
-        orang: 25,
-        tanggal: DateTime(2026, 11, 21),
-        waktu: WaktuRapat.malam,
-      ),
-    ),
-    (
-      '12 orang · Min 15.00',
-      FilterPencarian(
-        orang: 12,
-        tanggal: DateTime(2026, 11, 22),
-        waktu: WaktuRapat.sore,
-      ),
-    ),
-    (
-      '40 orang · Jum 13.00',
-      FilterPencarian(
-        orang: 40,
-        tanggal: DateTime(2026, 11, 27),
-        waktu: WaktuRapat.siang,
-      ),
-    ),
+    _riwayat(25, Demo.hari(3), 19, WaktuRapat.malam),
+    _riwayat(12, Demo.hari(4), 15, WaktuRapat.sore),
+    _riwayat(40, Demo.hari(9), 13, WaktuRapat.siang),
   ];
+
+  static (String, FilterPencarian) _riwayat(
+    int orang,
+    DateTime tanggal,
+    int jamMulai,
+    WaktuRapat waktu,
+  ) => (
+    '$orang orang · ${namaHari[tanggal.weekday - 1]} ${jam(jamMulai)}',
+    FilterPencarian(orang: orang, tanggal: tanggal, waktu: waktu),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -1112,6 +1100,7 @@ class AkunPenyewaTab extends StatelessWidget {
               'Pembayaran penuh lewat QRIS Rapatin, lalu diverifikasi admin.',
               'Masa pembatalan 2×24 jam sejak lunas, paling lambat 24 jam sebelum acara.',
               'Batal dalam masa itu: dana kembali penuh, kecuali biaya layanan Rp3.000.',
+              'Refund ditransfer admin paling lambat 2×24 jam ke rekening yang kamu isi saat membatalkan.',
               'Lewat masa itu, booking menjadi final dan dana diteruskan ke mitra.',
             ])
               Padding(

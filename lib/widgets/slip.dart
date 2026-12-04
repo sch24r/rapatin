@@ -34,7 +34,7 @@ class SlipReservasi extends StatelessWidget {
   Widget build(BuildContext context) {
     final b = booking;
     final rows = <(String, String)>[
-      ('Panitia', b.organisasi.replaceAll(' Teknik', '')),
+      ('Panitia', b.organisasi),
       ('Jumlah', '${b.orang} orang'),
       (
         'Waktu',

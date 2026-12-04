@@ -5,6 +5,7 @@ import '../../app.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
+import '../../core/waktu.dart';
 import '../../data/dummy_data.dart';
 import '../../data/models.dart';
 import '../../widgets/cards.dart';
@@ -38,13 +39,9 @@ class _MitraShellState extends State<MitraShell> {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: _tab == 0,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _tab != 0) {
-          setState(() => _tab = 0);
-        }
-      },
+    return ShellBackHandler(
+      diBeranda: _tab == 0,
+      keBeranda: () => setState(() => _tab = 0),
       child: Scaffold(
         body: IndexedStack(
           index: _tab,
@@ -102,7 +99,7 @@ class MitraBerandaTab extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Selamat sore, Mas Mamed',
+                          '${salamWaktu(DateTime.now())}, Mas Mamed',
                           style: AppText.caption.copyWith(fontSize: 13),
                         ),
                         Row(
@@ -158,7 +155,7 @@ class MitraBerandaTab extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            'Laporan November',
+                            'Laporan ${namaBulanDari(Demo.sekarang)}',
                             style: AppText.body.tint(AppColors.primarySoft),
                           ),
                         ),
@@ -197,7 +194,7 @@ class MitraBerandaTab extends StatelessWidget {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            '+1 rombongan dari Oktober',
+                            '+1 rombongan dari ${namaBulanDari(Demo.sekarang, -1)}',
                             style: AppText.label,
                           ),
                         ],

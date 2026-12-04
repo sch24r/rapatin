@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app.dart';
+import '../../core/brand.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 
@@ -33,17 +33,14 @@ class _SplashScreenState extends State<SplashScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 76,
-                height: 76,
+                width: 88,
+                height: 88,
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: AppColors.paper,
-                  borderRadius: BorderRadius.circular(22),
+                  color: AppColors.bg,
+                  borderRadius: BorderRadius.circular(24),
                 ),
-                child: const Icon(
-                  LucideIcons.ticket,
-                  size: 38,
-                  color: AppColors.primary,
-                ),
+                child: Image.asset(Brand.logo, semanticLabel: 'Logo Rapatin'),
               ),
               const SizedBox(height: Gap.x20),
               Text(

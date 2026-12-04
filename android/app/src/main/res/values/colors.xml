@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sama dengan AppColors.bg dan AppColors.primary. -->
+    <color name="ic_launcher_background">#FAF6F1</color>
+    <color name="rapatin_coklat">#6F4E37</color>
+</resources>
