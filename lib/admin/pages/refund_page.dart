@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../data/models.dart';
 import '../admin_data.dart';
+import '../admin_store.dart';
 import '../admin_theme.dart';
 import '../admin_widgets.dart';
 
@@ -40,9 +41,13 @@ class _RefundPageState extends State<RefundPage> {
       tombol: 'Refund selesai',
     );
     if (ref == null || !mounted) return;
-    context.read<AdminStore>().selesaikanRefund(r, ref);
-    setState(() => _pilih = null);
-    kabari(context, 'Refund ${r.booking.kode} selesai. Penyewa diberi tahu.');
+    final store = context.read<AdminStore>();
+    final ok = await jalankanAksi(
+      context,
+      () => store.selesaikanRefund(r, ref),
+      sukses: 'Refund ${r.booking.kode} selesai. Penyewa diberi tahu.',
+    );
+    if (ok && mounted) setState(() => _pilih = null);
   }
 
   @override

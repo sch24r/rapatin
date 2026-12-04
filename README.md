@@ -47,11 +47,15 @@ flutter build web -t lib/main_admin.dart -o build/admin_web   # build statis
 
 Isi `lib/admin/`:
 
-- `admin_theme.dart`: token visual dashboard (monokrom hangat, aksen espresso dari token app).
-- `admin_data.dart`: data contoh dan `AdminStore` (verifikasi bayar, verifikasi tempat, refund, pencairan, chat). Nama status mengikuti ERD. Nanti diganti query Supabase.
-- State memakai **Provider**: `AdminStore` disediakan di `AdminApp`, dibaca dengan `context.watch<AdminStore>()`.
-- `admin_shell.dart`: sidebar dan kerangka halaman. `admin_app.dart`: routing `go_router` (URL hash, mis. `/#/verifikasi`).
-- `pages/`: Beranda (antrian tugas), Verifikasi bayar, Verifikasi tempat, Refund, Pencairan mitra, Semua booking, Chat bantuan.
+- `admin_theme.dart`: token visual dashboard. Semua warna diambil dari `AppColors`, jadi sewarna dengan app (aksen cokelat kopi `#6F4E37`).
+- `admin_data.dart`: model (verifikasi bayar, verifikasi tempat, refund, pencairan, chat) dan `batasPembatalan`. Nama status mengikuti ERD.
+- `data/admin_repository.dart`: antarmuka `AdminRepository` (muat data + aksi admin). Sekarang dipakai `DummyAdminRepository` (data contoh di memori, termasuk tiruan RPC dan pg_cron). Di tahap 2 cukup menambah implementasi Supabase lalu memasangnya di `AdminApp`.
+- `data/auth_service.dart`: antarmuka `AuthService`. Sekarang `DummyAuthService`; akun demonya tertulis di halaman masuk. Sesi demo hanya di memori, jadi memuat ulang halaman berarti masuk lagi.
+- `admin_store.dart`: `AdminStore` (Provider) menyimpan hasil repository, status memuat/gagal, dan angka turunan (pendapatan, label status). Dibaca dengan `context.watch<AdminStore>()`.
+- `admin_shell.dart`: sidebar, profil + tombol keluar, dan tampilan memuat/gagal. `admin_app.dart`: routing `go_router` (URL hash, mis. `/#/verifikasi`); halaman selain `/login` butuh masuk.
+- `pages/`: Masuk, Beranda (antrian tugas), Verifikasi bayar, Verifikasi tempat, Refund, Pencairan mitra, Semua booking, Chat bantuan.
+
+Logika uang (pendapatan Rapatin, batas pembatalan, refund, pencairan, job pg_cron) diuji di `test/admin_logic_test.dart` (`flutter test`).
 
 Model dan rumus biaya (`Booking.total`, `bersih`, fee) diambil dari `lib/data/models.dart`, jadi angkanya selalu sama dengan app.
 
