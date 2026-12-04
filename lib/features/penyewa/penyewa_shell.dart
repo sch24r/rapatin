@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
+import 'package:lucide_icons_flutter/lucide_icons_500.dart';
 
 import '../../app.dart';
 import '../../core/format.dart';
@@ -61,10 +62,26 @@ class _PenyewaShellState extends State<PenyewaShell> {
           index: _tab,
           onChanged: _go,
           items: const [
-            NavItem(LucideIcons.house, 'Beranda'),
-            NavItem(LucideIcons.search, 'Cari'),
-            NavItem(LucideIcons.ticket, 'Booking'),
-            NavItem(LucideIcons.user, 'Akun'),
+            NavItem(
+              LucideIcons300.house,
+              'Beranda',
+              activeIcon: LucideIcons500.house,
+            ),
+            NavItem(
+              LucideIcons300.search,
+              'Cari',
+              activeIcon: LucideIcons500.search,
+            ),
+            NavItem(
+              LucideIcons300.ticket,
+              'Booking',
+              activeIcon: LucideIcons500.ticket,
+            ),
+            NavItem(
+              LucideIcons300.user,
+              'Akun',
+              activeIcon: LucideIcons500.user,
+            ),
           ],
         ),
       ),
@@ -125,7 +142,7 @@ class BerandaTab extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(width: 4),
-                              const Icon(LucideIcons.chevronDown, size: 20),
+                              const Icon(LucideIcons300.chevronDown, size: 20),
                             ],
                           ),
                         ),
@@ -134,7 +151,7 @@ class BerandaTab extends StatelessWidget {
                   ),
                 ),
                 CircleIconButton(
-                  icon: LucideIcons.bell,
+                  icon: LucideIcons300.bell,
                   tooltip: 'Notifikasi',
                   badge: true,
                   onPressed: () =>
@@ -157,7 +174,7 @@ class BerandaTab extends StatelessWidget {
               child: Row(
                 children: [
                   const IconBox(
-                    LucideIcons.ticket,
+                    LucideIcons300.ticket,
                     bg: AppColors.accent,
                     fg: AppColors.text,
                   ),
@@ -179,7 +196,7 @@ class BerandaTab extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const Icon(LucideIcons.chevronRight, color: Colors.white),
+                  const Icon(LucideIcons300.chevronRight, color: Colors.white),
                 ],
               ),
             ),
@@ -350,7 +367,7 @@ class _QuickSearchCard extends StatelessWidget {
             Text('Cari tempat rapat', style: AppText.h2),
             const SizedBox(height: Gap.x12),
             _FieldTile(
-              icon: LucideIcons.users,
+              icon: LucideIcons300.users,
               label: 'Jumlah orang',
               value: '${f.orang} orang',
               onTap: () => _showFilterSheet(context, filter),
@@ -360,7 +377,7 @@ class _QuickSearchCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: _FieldTile(
-                    icon: LucideIcons.calendar,
+                    icon: LucideIcons300.calendar,
                     label: 'Tanggal',
                     value: tanggalPendek(f.tanggal),
                     onTap: () async {
@@ -374,7 +391,7 @@ class _QuickSearchCard extends StatelessWidget {
                 const SizedBox(width: Gap.x8),
                 Expanded(
                   child: _FieldTile(
-                    icon: LucideIcons.clock,
+                    icon: LucideIcons300.clock,
                     label: 'Jam',
                     value: _labelJam(f.waktu),
                     onTap: () => _showFilterSheet(context, filter),
@@ -404,7 +421,7 @@ class _QuickSearchCard extends StatelessWidget {
                           onCari();
                         },
                         avatar: const Icon(
-                          LucideIcons.repeat,
+                          LucideIcons300.repeat,
                           size: 16,
                           color: AppColors.primary,
                         ),
@@ -492,7 +509,7 @@ class _CariTabState extends State<CariTab> {
               children: [
                 if (widget.onBack != null) ...[
                   CircleIconButton(
-                    icon: LucideIcons.chevronLeft,
+                    icon: LucideIcons300.chevronLeft,
                     tooltip: 'Kembali ke Beranda',
                     onPressed: widget.onBack,
                   ),
@@ -505,7 +522,7 @@ class _CariTabState extends State<CariTab> {
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
                       hintText: 'Cari kafe, resto, atau area',
-                      prefixIcon: const Icon(LucideIcons.search, size: 20),
+                      prefixIcon: const Icon(LucideIcons300.search, size: 20),
                       fillColor: AppColors.surfaceMuted,
                       enabledBorder: OutlineInputBorder(
                         borderRadius: Radii.mdAll,
@@ -515,7 +532,7 @@ class _CariTabState extends State<CariTab> {
                           ? null
                           : IconButton(
                               tooltip: 'Hapus',
-                              icon: const Icon(LucideIcons.x, size: 18),
+                              icon: const Icon(LucideIcons300.x, size: 18),
                               onPressed: () => setState(_q.clear),
                             ),
                     ),
@@ -537,7 +554,10 @@ class _CariTabState extends State<CariTab> {
                       minimumSize: const Size(52, 52),
                       shape: RoundedRectangleBorder(borderRadius: Radii.mdAll),
                     ),
-                    icon: const Icon(LucideIcons.slidersHorizontal, size: 20),
+                    icon: const Icon(
+                      LucideIcons300.slidersHorizontal,
+                      size: 20,
+                    ),
                   ),
                 ),
               ],
@@ -586,7 +606,7 @@ class _CariTabState extends State<CariTab> {
             child: hasil.isEmpty
                 ? SingleChildScrollView(
                     child: EmptyState(
-                      icon: LucideIcons.searchX,
+                      icon: LucideIcons300.searchX,
                       title: 'Belum ada tempat yang cocok',
                       message: 'Coba kurangi jumlah orang, geser jamnya, atau hapus beberapa filter.',
                       action: 'Hapus semua filter',
@@ -662,7 +682,7 @@ class _FilterSheetState extends State<_FilterSheet> {
               children: [
                 Text('Filter', style: AppText.h1),
                 CircleIconButton(
-                  icon: LucideIcons.x,
+                  icon: LucideIcons300.x,
                   size: 38,
                   tooltip: 'Tutup',
                   onPressed: () => Navigator.pop(context),
@@ -696,7 +716,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                   Text('Tanggal', style: AppText.h3),
                   const SizedBox(height: Gap.x8),
                   _FieldTile(
-                    icon: LucideIcons.calendar,
+                    icon: LucideIcons300.calendar,
                     value: tanggalPendek(_f.tanggal),
                     onTap: () async {
                       final d = await _pilihTanggal(context, _f.tanggal);
@@ -857,7 +877,7 @@ class _BookingSayaTabState extends State<BookingSayaTab> {
             children: [
               if (widget.onBack != null) ...[
                 CircleIconButton(
-                  icon: LucideIcons.chevronLeft,
+                  icon: LucideIcons300.chevronLeft,
                   tooltip: 'Kembali ke Beranda',
                   onPressed: widget.onBack,
                 ),
@@ -887,7 +907,7 @@ class _BookingSayaTabState extends State<BookingSayaTab> {
           const SizedBox(height: Gap.x16),
           if (list.isEmpty)
             EmptyState(
-              icon: LucideIcons.ticket,
+              icon: LucideIcons300.ticket,
               title: 'Belum ada booking',
               message: 'Cari tempat rapat untuk panitiamu, slipnya akan muncul di sini.',
               action: 'Cari tempat',
@@ -915,7 +935,7 @@ class _BookingSayaTabState extends State<BookingSayaTab> {
                                 Routes.rating,
                                 arguments: b,
                               ),
-                              icon: const Icon(LucideIcons.star, size: 18),
+                              icon: const Icon(LucideIcons300.star, size: 18),
                               label: const Text('Beri rating'),
                             ),
                           ),
@@ -931,7 +951,7 @@ class _BookingSayaTabState extends State<BookingSayaTab> {
                               Routes.pilihSlot,
                               arguments: b.venue,
                             ),
-                            icon: const Icon(LucideIcons.repeat, size: 18),
+                            icon: const Icon(LucideIcons300.repeat, size: 18),
                             label: const Text('Booking lagi'),
                           ),
                         ),
@@ -964,7 +984,7 @@ class AkunPenyewaTab extends StatelessWidget {
             children: [
               if (onBack != null) ...[
                 CircleIconButton(
-                  icon: LucideIcons.chevronLeft,
+                  icon: LucideIcons300.chevronLeft,
                   tooltip: 'Kembali ke Beranda',
                   onPressed: onBack,
                 ),
@@ -1021,7 +1041,7 @@ class AkunPenyewaTab extends StatelessWidget {
             child: Column(
               children: [
                 MenuTile(
-                  icon: LucideIcons.pencil,
+                  icon: LucideIcons300.pencil,
                   title: 'Edit profil',
                   subtitle: 'Nama, email, nomor HP, kampus',
                   onTap: () => Navigator.pushNamed(context, Routes.editProfil),
@@ -1029,24 +1049,24 @@ class AkunPenyewaTab extends StatelessWidget {
                 ValueListenableBuilder<Organisasi>(
                   valueListenable: organisasiAktif,
                   builder: (context, org, _) => MenuTile(
-                    icon: LucideIcons.building2,
+                    icon: LucideIcons300.building2,
                     title: 'Organisasi',
                     subtitle: org.ringkasan,
                     onTap: () => showPilihOrganisasiSheet(context),
                   ),
                 ),
                 MenuTile(
-                  icon: LucideIcons.bell,
+                  icon: LucideIcons300.bell,
                   title: 'Notifikasi',
                   onTap: () => Navigator.pushNamed(context, Routes.notifikasi),
                 ),
                 MenuTile(
-                  icon: LucideIcons.fileText,
+                  icon: LucideIcons300.fileText,
                   title: 'Kebijakan pembatalan & refund',
                   onTap: () => _kebijakan(context),
                 ),
                 MenuTile(
-                  icon: LucideIcons.messageCircle,
+                  icon: LucideIcons300.messageCircle,
                   title: 'Bantuan',
                   subtitle: 'FAQ dan chat admin Rapatin',
                   onTap: () => Navigator.pushNamed(
@@ -1062,7 +1082,7 @@ class AkunPenyewaTab extends StatelessWidget {
           AppCard(
             padding: EdgeInsets.zero,
             child: MenuTile(
-              icon: LucideIcons.logOut,
+              icon: LucideIcons300.logOut,
               title: 'Keluar',
               danger: true,
               onTap: () => konfirmasiKeluar(context),
@@ -1088,7 +1108,7 @@ class AkunPenyewaTab extends StatelessWidget {
               children: [
                 Text('Pembatalan & refund', style: AppText.h2),
                 CircleIconButton(
-                  icon: LucideIcons.x,
+                  icon: LucideIcons300.x,
                   size: 38,
                   tooltip: 'Tutup',
                   onPressed: () => Navigator.pop(context),
@@ -1111,7 +1131,7 @@ class AkunPenyewaTab extends StatelessWidget {
                     const Padding(
                       padding: EdgeInsets.only(top: 3),
                       child: Icon(
-                        LucideIcons.check,
+                        LucideIcons300.check,
                         size: 16,
                         color: AppColors.success,
                       ),
@@ -1203,7 +1223,7 @@ class _PilihOrganisasiSheet extends StatelessWidget {
                       children: [
                         Text('Pilih organisasi', style: AppText.h2),
                         CircleIconButton(
-                          icon: LucideIcons.x,
+                          icon: LucideIcons300.x,
                           size: 38,
                           tooltip: 'Tutup',
                           onPressed: () => Navigator.pop(context),
@@ -1262,7 +1282,7 @@ class _PilihOrganisasiSheet extends StatelessWidget {
                               child: Row(
                                 children: [
                                   IconBox(
-                                    LucideIcons.building2,
+                                    LucideIcons300.building2,
                                     size: 40,
                                     fg: isSelected
                                         ? AppColors.primary
@@ -1297,8 +1317,8 @@ class _PilihOrganisasiSheet extends StatelessWidget {
                                   const SizedBox(width: Gap.x8),
                                   Icon(
                                     isSelected
-                                        ? LucideIcons.circleCheck
-                                        : LucideIcons.circle,
+                                        ? LucideIcons300.circleCheck
+                                        : LucideIcons300.circle,
                                     size: 22,
                                     color: isSelected
                                         ? AppColors.primary
@@ -1313,7 +1333,7 @@ class _PilihOrganisasiSheet extends StatelessWidget {
                     ),
                     const SizedBox(height: Gap.x16),
                     OutlinedButton.icon(
-                      icon: const Icon(LucideIcons.plus, size: 18),
+                      icon: const Icon(LucideIcons300.plus, size: 18),
                       label: const Text('Tambah organisasi baru'),
                       onPressed: () {
                         Navigator.pop(context);

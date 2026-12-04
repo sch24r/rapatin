@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app.dart';
 import '../../core/theme/app_colors.dart';
@@ -20,26 +20,26 @@ class MitraRegisterScreen extends StatelessWidget {
         LabeledField(
           label: 'Nama pemilik/pengelola',
           hint: 'Nama lengkap',
-          icon: LucideIcons.user,
+          icon: LucideIcons300.user,
         ),
         SizedBox(height: Gap.x16),
         LabeledField(
           label: 'Nama usaha',
           hint: 'Contoh: King Kong Resto',
-          icon: LucideIcons.store,
+          icon: LucideIcons300.store,
         ),
         SizedBox(height: Gap.x16),
         LabeledField(
           label: 'Email',
           hint: 'nama@usaha.id',
-          icon: LucideIcons.mail,
+          icon: LucideIcons300.mail,
           keyboardType: TextInputType.emailAddress,
         ),
         SizedBox(height: Gap.x16),
         LabeledField(
           label: 'Nomor HP (WhatsApp)',
           hint: '08xx xxxx xxxx',
-          icon: LucideIcons.phone,
+          icon: LucideIcons300.phone,
           keyboardType: TextInputType.phone,
         ),
         SizedBox(height: Gap.x16),
@@ -78,13 +78,13 @@ class MitraDataTempatScreen extends StatelessWidget {
           const LabeledField(
             label: 'Nama tempat',
             initialValue: 'King Kong Resto',
-            icon: LucideIcons.store,
+            icon: LucideIcons300.store,
           ),
           const SizedBox(height: Gap.x16),
           const LabeledField(
             label: 'Alamat',
             initialValue: 'Jl. Raya Gubeng No. 12, Surabaya',
-            icon: LucideIcons.mapPin,
+            icon: LucideIcons300.mapPin,
             maxLines: 2,
           ),
           const SizedBox(height: Gap.x16),
@@ -94,7 +94,7 @@ class MitraDataTempatScreen extends StatelessWidget {
                 child: LabeledField(
                   label: 'Jam buka',
                   initialValue: '10.00',
-                  icon: LucideIcons.clock,
+                  icon: LucideIcons300.clock,
                 ),
               ),
               SizedBox(width: Gap.x12),
@@ -102,7 +102,7 @@ class MitraDataTempatScreen extends StatelessWidget {
                 child: LabeledField(
                   label: 'Jam tutup',
                   initialValue: '22.00',
-                  icon: LucideIcons.clock,
+                  icon: LucideIcons300.clock,
                 ),
               ),
             ],
@@ -134,7 +134,7 @@ class MitraDataTempatScreen extends StatelessWidget {
                       width: 84,
                       height: 84,
                       child: Icon(
-                        LucideIcons.camera,
+                        LucideIcons300.camera,
                         color: AppColors.primary,
                         semanticLabel: 'Tambah foto',
                       ),
@@ -155,21 +155,21 @@ class MitraDataTempatScreen extends StatelessWidget {
           const LabeledField(
             label: 'Bank',
             initialValue: 'BCA',
-            icon: LucideIcons.landmark,
-            suffix: Icon(LucideIcons.chevronDown, size: 20),
+            icon: LucideIcons300.landmark,
+            suffix: Icon(LucideIcons300.chevronDown, size: 20),
           ),
           const SizedBox(height: Gap.x16),
           const LabeledField(
             label: 'Nomor rekening',
             initialValue: '0881 2948 21',
-            icon: LucideIcons.wallet,
+            icon: LucideIcons300.wallet,
             keyboardType: TextInputType.number,
           ),
           const SizedBox(height: Gap.x16),
           const LabeledField(
             label: 'Nama pemilik rekening',
             initialValue: 'Mamed',
-            icon: LucideIcons.user,
+            icon: LucideIcons300.user,
           ),
           const SizedBox(height: Gap.x16),
           const InfoBanner(

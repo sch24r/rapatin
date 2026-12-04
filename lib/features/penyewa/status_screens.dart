@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app.dart';
 import '../../core/format.dart';
@@ -132,7 +132,7 @@ class _DetailBookingScreenState extends State<DetailBookingScreen> {
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () => showSoon(context, 'Bagikan ke WhatsApp'),
-                    icon: const Icon(LucideIcons.share2, size: 18),
+                    icon: const Icon(LucideIcons300.share2, size: 18),
                     label: const Text('Bagikan ke WA'),
                   ),
                 ),
@@ -140,7 +140,7 @@ class _DetailBookingScreenState extends State<DetailBookingScreen> {
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () => showSoon(context, 'Unduh kuitansi'),
-                    icon: const Icon(LucideIcons.download, size: 18),
+                    icon: const Icon(LucideIcons300.download, size: 18),
                     label: const Text('Kuitansi'),
                   ),
                 ),
@@ -199,7 +199,7 @@ class _DetailBookingScreenState extends State<DetailBookingScreen> {
         return const [
           InfoBanner(
             tone: BannerTone.success,
-            icon: LucideIcons.shieldCheck,
+            icon: LucideIcons300.shieldCheck,
             title: 'Booking final',
             message: 'Masa pembatalan sudah lewat. Tunjukkan slip ini ke kasir saat datang.',
           ),
@@ -220,7 +220,7 @@ class _DetailBookingScreenState extends State<DetailBookingScreen> {
           OutlinedButton.icon(
             onPressed: _ajukanBatal,
             style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
-            icon: const Icon(LucideIcons.calendarX, size: 18),
+            icon: const Icon(LucideIcons300.calendarX, size: 18),
             label: const Text('Ajukan pembatalan'),
           ),
         ];
@@ -229,7 +229,7 @@ class _DetailBookingScreenState extends State<DetailBookingScreen> {
           FilledButton.icon(
             onPressed: () =>
                 Navigator.pushNamed(context, Routes.rating, arguments: b),
-            icon: const Icon(LucideIcons.star, size: 18),
+            icon: const Icon(LucideIcons300.star, size: 18),
             label: const Text('Beri rating'),
           ),
         ];
@@ -561,9 +561,10 @@ class _RatingScreenState extends State<RatingScreen> {
                   iconSize: 36,
                   onPressed: () => setState(() => _bintang = i),
                   icon: Icon(
-                    LucideIcons.star,
+                    i <= _bintang
+                        ? Icons.star_rounded
+                        : Icons.star_outline_rounded,
                     color: i <= _bintang ? AppColors.accent : AppColors.neutral,
-                    fill: i <= _bintang ? 1 : 0,
                   ),
                 ),
             ],
@@ -778,7 +779,7 @@ class _FormPembatalanState extends State<FormPembatalan> {
               _FieldValidasi(
                 label: _ewallet ? 'Nomor HP e-wallet' : 'Nomor rekening',
                 hint: _ewallet ? '08xxxxxxxxxx' : 'Hanya angka',
-                icon: LucideIcons.creditCard,
+                icon: LucideIcons300.creditCard,
                 controller: _nomor,
                 keyboardType: TextInputType.number,
                 inputFormatters: [
@@ -798,7 +799,7 @@ class _FormPembatalanState extends State<FormPembatalan> {
               _FieldValidasi(
                 label: 'Atas nama',
                 hint: 'Sesuai buku tabungan atau akun e-wallet',
-                icon: LucideIcons.user,
+                icon: LucideIcons300.user,
                 controller: _nama,
                 textCapitalization: TextCapitalization.words,
                 validator: (v) => (v ?? '').trim().length < 3

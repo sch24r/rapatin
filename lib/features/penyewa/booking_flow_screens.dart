@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app.dart';
 import '../../core/format.dart';
@@ -307,7 +307,7 @@ class _KalenderState extends State<_Kalender> {
                         () => _bulan = DateTime(_bulan.year, _bulan.month - 1),
                       )
                     : null,
-                icon: const Icon(LucideIcons.chevronLeft, size: 20),
+                icon: const Icon(LucideIcons300.chevronLeft, size: 20),
               ),
               Expanded(
                 child: Text(
@@ -321,7 +321,7 @@ class _KalenderState extends State<_Kalender> {
                 onPressed: () => setState(
                   () => _bulan = DateTime(_bulan.year, _bulan.month + 1),
                 ),
-                icon: const Icon(LucideIcons.chevronRight, size: 20),
+                icon: const Icon(LucideIcons300.chevronRight, size: 20),
               ),
             ],
           ),
@@ -433,9 +433,9 @@ class CheckoutScreen extends StatelessWidget {
               key: ValueKey(org.nama),
               label: 'Organisasi',
               initialValue: org.nama,
-              icon: LucideIcons.building,
+              icon: LucideIcons300.building,
               readOnly: true,
-              suffix: const Icon(LucideIcons.chevronDown, size: 20),
+              suffix: const Icon(LucideIcons300.chevronDown, size: 20),
               onTap: () => showPilihOrganisasiSheet(context),
             ),
           ),
@@ -443,7 +443,7 @@ class CheckoutScreen extends StatelessWidget {
           LabeledField(
             label: 'Nama acara',
             initialValue: b.acara,
-            icon: LucideIcons.notebookPen,
+            icon: LucideIcons300.notebookPen,
           ),
           const SizedBox(height: Gap.x16),
           LabeledField(
@@ -536,7 +536,7 @@ class RincianBiaya extends StatelessWidget {
           PriceRow('Kode unik', '−${rupiah(b.kodeUnik)}', discount: true),
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
-            child: Divider(color: Color(0xFFE4DCC6)),
+            child: Divider(color: AppColors.paperLine),
           ),
           PriceRow('Total', rupiah(b.total), total: true),
         ],

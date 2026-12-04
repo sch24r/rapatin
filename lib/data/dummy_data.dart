@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show AssetImage;
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../core/format.dart';
 import '../core/theme/app_colors.dart';
@@ -291,7 +291,7 @@ final bookingMitra = <Booking>[
 
 final notifPenyewa = [
   Notif(
-    LucideIcons.circleCheck,
+    LucideIcons300.circleCheck,
     'Pembayaran terverifikasi',
     'RPT-0427 di King Kong Resto sudah lunas. Slip reservasi siap dibagikan.',
     '5 mnt',
@@ -299,7 +299,7 @@ final notifPenyewa = [
     tone: AppColors.success,
   ),
   Notif(
-    LucideIcons.clock,
+    LucideIcons300.clock,
     'Masa pembatalan tinggal 6 jam',
     'Setelah itu booking RPT-0427 menjadi final dan tidak bisa dibatalkan.',
     '1 jam',
@@ -307,19 +307,19 @@ final notifPenyewa = [
     tone: AppColors.warning,
   ),
   Notif(
-    LucideIcons.ticket,
+    LucideIcons300.ticket,
     'Booking dikonfirmasi mitra',
     'King Kong Resto menerima booking kamu. Selesaikan pembayaran dalam 24 jam.',
     'Kemarin',
   ),
   Notif(
-    LucideIcons.tag,
+    LucideIcons300.tag,
     'Promo jam sepi',
     'Kopi Rotan Keputih diskon 15% untuk rapat jam 13.00–16.00.',
     '2 hari',
   ),
   Notif(
-    LucideIcons.star,
+    LucideIcons300.star,
     'Bagaimana rapatnya?',
     'Beri rating untuk Teras Kaca Coffee agar panitia lain terbantu.',
     tanggalSingkat(Demo.hari(-11)),
@@ -328,7 +328,7 @@ final notifPenyewa = [
 
 final notifMitra = [
   Notif(
-    LucideIcons.ticket,
+    LucideIcons300.ticket,
     'Booking baru masuk',
     'HIMA Informatika · 14 orang · ${tanggalPendek(Demo.hari(4))} 15.00–17.00. Balas dalam 15 menit.',
     '2 mnt',
@@ -336,7 +336,7 @@ final notifMitra = [
     tone: AppColors.warning,
   ),
   Notif(
-    LucideIcons.circleCheck,
+    LucideIcons300.circleCheck,
     'Pembayaran diverifikasi',
     'RPT-0415 UKM Fotografi sudah lunas. Siapkan Ruang Privat.',
     '3 jam',
@@ -344,13 +344,13 @@ final notifMitra = [
     tone: AppColors.success,
   ),
   Notif(
-    LucideIcons.wallet,
+    LucideIcons300.wallet,
     'Dana siap dicairkan',
     'Rp1.005.000 dari RPT-0398 akan masuk ke BCA ••4821.',
     'Kemarin',
   ),
   Notif(
-    LucideIcons.star,
+    LucideIcons300.star,
     'Ulasan baru ★5',
     '"Tempatnya nyaman, proyektor siap pakai." — BEM FT',
     '2 hari',
