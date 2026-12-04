@@ -1,32 +1,40 @@
 import 'package:flutter/material.dart';
 
-/// Token warna Rapatin. Nilai sama dengan koleksi variabel "Rapatin" di Figma.
+/// Token warna Rapatin: espresso modern di atas netral hangat.
+///
+/// Cokelat dibuat lebih dalam dan kurang jenuh (bukan cokelat-oranye), aksen
+/// karamel menggantikan kuning mustard, dan latar off-white tidak lagi
+/// kekuningan. Kontras teks utama dan teks redup di atas putih/latar ≥ 4,5:1.
 abstract final class AppColors {
-  static const primary = Color(0xFF6F4E37);
-  static const primaryPressed = Color(0xFF5A3E2B);
+  static const primary = Color(0xFF5B3A29);
+  static const primaryPressed = Color(0xFF472D20);
   static const onPrimary = Color(0xFFFFFFFF);
-  static const primarySoft = Color(0xFFEADBC8);
+  static const primarySoft = Color(0xFFF2E9E3);
 
-  static const bg = Color(0xFFFAF6F1);
+  static const bg = Color(0xFFF9F7F5);
   static const card = Color(0xFFFFFFFF);
-  static const surfaceMuted = Color(0xFFF3ECE4);
-  static const border = Color(0xFFEDE4DA);
-  static const paper = Color(0xFFF3EEDF);
+  static const surfaceMuted = Color(0xFFF3EFEB);
+  static const border = Color(0xFFECE7E2);
+  static const paper = Color(0xFFF6F1EA);
+  static const paperLine = Color(0xFFE6DDD2);
 
-  static const text = Color(0xFF2B1D14);
-  static const textMuted = Color(0xFF7A6A5D);
+  static const text = Color(0xFF1F1611);
+  static const textMuted = Color(0xFF75685F);
 
-  static const accent = Color(0xFFE8A33D);
-  static const accentSoft = Color(0xFFFBEBCF);
+  static const accent = Color(0xFFD4A373);
+  static const accentSoft = Color(0xFFF8EEE3);
 
-  static const success = Color(0xFF2E7D57);
-  static const successSoft = Color(0xFFDDEFE5);
-  static const warning = Color(0xFFB7790F);
-  static const warningSoft = Color(0xFFFBEBCF);
-  static const danger = Color(0xFFC0392B);
-  static const dangerSoft = Color(0xFFF7DEDA);
-  static const neutral = Color(0xFFB9B0A8);
-  static const neutralSoft = Color(0xFFEFEAE5);
+  static const success = Color(0xFF2B7350);
+  static const successSoft = Color(0xFFE4F2EA);
+  static const warning = Color(0xFF94570A);
+  static const warningSoft = Color(0xFFFBF0DF);
+  static const danger = Color(0xFFB03A27);
+  static const dangerSoft = Color(0xFFFCE8E4);
+  static const neutral = Color(0xFFB5ABA3);
+  static const neutralSoft = Color(0xFFEFEBE7);
+
+  /// Bayangan lembut untuk permukaan yang mengambang (nav, bar aksi, tombol).
+  static const shadow = Color(0x141F1611);
 }
 
 /// Spasi dan radius (space/4–32, radius sm/md/lg/pill).

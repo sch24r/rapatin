@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app.dart';
 import '../../core/format.dart';
@@ -115,7 +115,7 @@ class BantuanScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const IconBox(
-                  LucideIcons.messageCircle,
+                  LucideIcons300.messageCircle,
                   bg: AppColors.accent,
                   fg: AppColors.text,
                 ),
@@ -142,7 +142,7 @@ class BantuanScreen extends StatelessWidget {
                     backgroundColor: AppColors.card,
                     foregroundColor: AppColors.primary,
                   ),
-                  icon: const Icon(LucideIcons.send, size: 18),
+                  icon: const Icon(LucideIcons300.send, size: 18),
                   label: const Text('Mulai chat'),
                 ),
               ],
@@ -368,7 +368,7 @@ class _ChatAdminScreenState extends State<ChatAdminScreen> {
                         backgroundColor: AppColors.primary,
                         minimumSize: const Size(48, 48),
                       ),
-                      icon: const Icon(LucideIcons.send, size: 20),
+                      icon: const Icon(LucideIcons300.send, size: 20),
                     ),
                   ],
                 ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
+import 'package:lucide_icons_flutter/lucide_icons_500.dart';
 
 import '../../app.dart';
 import '../../core/format.dart';
@@ -57,11 +58,31 @@ class _MitraShellState extends State<MitraShell> {
           index: _tab,
           onChanged: (i) => setState(() => _tab = i),
           items: const [
-            NavItem(LucideIcons.house, 'Beranda'),
-            NavItem(LucideIcons.ticket, 'Booking'),
-            NavItem(LucideIcons.calendar, 'Jadwal'),
-            NavItem(LucideIcons.store, 'Tempat'),
-            NavItem(LucideIcons.user, 'Akun'),
+            NavItem(
+              LucideIcons300.house,
+              'Beranda',
+              activeIcon: LucideIcons500.house,
+            ),
+            NavItem(
+              LucideIcons300.ticket,
+              'Booking',
+              activeIcon: LucideIcons500.ticket,
+            ),
+            NavItem(
+              LucideIcons300.calendar,
+              'Jadwal',
+              activeIcon: LucideIcons500.calendar,
+            ),
+            NavItem(
+              LucideIcons300.store,
+              'Tempat',
+              activeIcon: LucideIcons500.store,
+            ),
+            NavItem(
+              LucideIcons300.user,
+              'Akun',
+              activeIcon: LucideIcons500.user,
+            ),
           ],
         ),
       ),
@@ -134,7 +155,7 @@ class MitraBerandaTab extends StatelessWidget {
                     ),
                   ),
                   CircleIconButton(
-                    icon: LucideIcons.bell,
+                    icon: LucideIcons300.bell,
                     tooltip: 'Notifikasi',
                     badge: true,
                     onPressed: () =>
@@ -160,7 +181,7 @@ class MitraBerandaTab extends StatelessWidget {
                           ),
                         ),
                         const Icon(
-                          LucideIcons.chevronRight,
+                          LucideIcons300.chevronRight,
                           color: Colors.white,
                         ),
                       ],
@@ -188,7 +209,7 @@ class MitraBerandaTab extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const Icon(
-                            LucideIcons.trendingUp,
+                            LucideIcons300.trendingUp,
                             size: 14,
                             color: AppColors.text,
                           ),
@@ -210,7 +231,7 @@ class MitraBerandaTab extends StatelessWidget {
                   children: [
                     Expanded(
                       child: _Ringkas(
-                        icon: LucideIcons.ticket,
+                        icon: LucideIcons300.ticket,
                         tone: AppColors.warning,
                         bg: AppColors.warningSoft,
                         label: 'Perlu konfirmasi',
@@ -222,7 +243,7 @@ class MitraBerandaTab extends StatelessWidget {
                     const SizedBox(width: Gap.x12),
                     Expanded(
                       child: _Ringkas(
-                        icon: LucideIcons.wallet,
+                        icon: LucideIcons300.wallet,
                         tone: AppColors.success,
                         bg: AppColors.successSoft,
                         label: 'Siap dicairkan',
@@ -247,7 +268,7 @@ class MitraBerandaTab extends StatelessWidget {
               if (perlu.isEmpty)
                 const AppCard(
                   child: EmptyState(
-                    icon: LucideIcons.circleCheck,
+                    icon: LucideIcons300.circleCheck,
                     title: 'Semua sudah dibalas',
                     message: 'Booking baru akan muncul di sini dan kamu dapat notifikasi.',
                   ),

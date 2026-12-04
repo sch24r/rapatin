@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
+import 'package:lucide_icons_flutter/lucide_icons_500.dart';
 
 import '../core/format.dart';
 import '../core/theme/app_colors.dart';
@@ -64,9 +65,10 @@ class VenueCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      // Bintang rating solid (Lucide hanya punya versi garis).
                       const Icon(
-                        LucideIcons.star,
-                        size: 14,
+                        Icons.star_rounded,
+                        size: 17,
                         color: AppColors.accent,
                       ),
                       const SizedBox(width: 3),
@@ -81,8 +83,8 @@ class VenueCard extends StatelessWidget {
                     spacing: 12,
                     runSpacing: 2,
                     children: [
-                      IconLine(LucideIcons.mapPin, v.area),
-                      IconLine(LucideIcons.users, 'Maks ${v.kapasitasMaks}'),
+                      IconLine(LucideIcons300.mapPin, v.area),
+                      IconLine(LucideIcons300.users, 'Maks ${v.kapasitasMaks}'),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -160,7 +162,7 @@ class RoomRow extends StatelessWidget {
             ),
           ),
           const Icon(
-            LucideIcons.chevronRight,
+            LucideIcons300.chevronRight,
             size: 20,
             color: AppColors.textMuted,
           ),
@@ -420,19 +422,19 @@ class BookingMasukCard extends StatelessWidget {
             runSpacing: 4,
             children: [
               IconLine(
-                LucideIcons.users,
+                LucideIcons300.users,
                 '${b.orang} orang',
                 color: AppColors.text,
                 style: AppText.label,
               ),
               IconLine(
-                LucideIcons.calendar,
+                LucideIcons300.calendar,
                 tanggalPendek(b.tanggal),
                 color: AppColors.text,
                 style: AppText.label,
               ),
               IconLine(
-                LucideIcons.clock,
+                LucideIcons300.clock,
                 '${jam(b.jamMulai)}–${jam(b.jamSelesai)}',
                 color: AppColors.text,
                 style: AppText.label,
@@ -457,7 +459,7 @@ class BookingMasukCard extends StatelessWidget {
                       foregroundColor: AppColors.danger,
                       minimumSize: const Size.fromHeight(46),
                     ),
-                    icon: const Icon(LucideIcons.x, size: 18),
+                    icon: const Icon(LucideIcons300.x, size: 18),
                     label: const Text('Tolak'),
                   ),
                 ),
@@ -468,7 +470,7 @@ class BookingMasukCard extends StatelessWidget {
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(46),
                     ),
-                    icon: const Icon(LucideIcons.check, size: 18),
+                    icon: const Icon(LucideIcons300.check, size: 18),
                     label: const Text('Terima'),
                   ),
                 ),
@@ -521,13 +523,13 @@ class TimelineStep extends StatelessWidget {
                   ),
                   child: done
                       ? const Icon(
-                          LucideIcons.check,
+                          LucideIcons500.check,
                           size: 14,
                           color: Colors.white,
                         )
                       : current
                       ? const Icon(
-                          LucideIcons.clock,
+                          LucideIcons500.clock,
                           size: 13,
                           color: AppColors.text,
                         )

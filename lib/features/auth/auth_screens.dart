@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app.dart';
 import '../../core/brand.dart';
@@ -42,7 +42,7 @@ class _PilihPeranScreenState extends State<PilihPeranScreen> {
               ),
               const SizedBox(height: Gap.x20),
               _RoleCard(
-                icon: LucideIcons.users,
+                icon: LucideIcons300.users,
                 title: 'Penyewa',
                 desc: 'Mahasiswa atau panitia yang mencari tempat rapat',
                 selected: penyewa,
@@ -50,7 +50,7 @@ class _PilihPeranScreenState extends State<PilihPeranScreen> {
               ),
               const SizedBox(height: Gap.x12),
               _RoleCard(
-                icon: LucideIcons.store,
+                icon: LucideIcons300.store,
                 title: 'Mitra',
                 desc: 'Pengelola kafe atau resto yang punya ruang rombongan',
                 selected: !penyewa,
@@ -183,7 +183,7 @@ class _HeroSlip extends StatelessWidget {
                       ('Waktu', tanggalPendek(tanggalAcara)),
                       ('Ruang', 'VIP'),
                     ]) ...[
-                      const Divider(color: Color(0xFFE4DCC6), height: 14),
+                      const Divider(color: AppColors.paperLine, height: 14),
                       Row(
                         children: [
                           Text(
@@ -261,7 +261,11 @@ class _RoleCard extends StatelessWidget {
                 ),
               ),
               child: selected
-                  ? const Icon(LucideIcons.check, size: 14, color: Colors.white)
+                  ? const Icon(
+                      LucideIcons300.check,
+                      size: 14,
+                      color: Colors.white,
+                    )
                   : null,
             ),
           ],
@@ -360,7 +364,7 @@ class _LoginScreenState extends State<LoginScreen> {
         if (_salahPeran) ...[
           InfoBanner(
             tone: BannerTone.danger,
-            icon: LucideIcons.userX,
+            icon: LucideIcons300.userX,
             title: 'Akun ini terdaftar sebagai $peranLain',
             message:
                 'Kembali ke pilih peran lalu masuk sebagai $peranLain, atau gunakan email lain.',
@@ -370,7 +374,7 @@ class _LoginScreenState extends State<LoginScreen> {
         LabeledField(
           label: 'Email',
           controller: _email,
-          icon: LucideIcons.mail,
+          icon: LucideIcons300.mail,
           keyboardType: TextInputType.emailAddress,
           errorText: _salahPeran ? 'Peran akun tidak cocok' : null,
           onChanged: (_) =>
@@ -417,27 +421,27 @@ class RegisterScreen extends StatelessWidget {
         LabeledField(
           label: 'Nama lengkap',
           hint: 'Nama sesuai KTM',
-          icon: LucideIcons.user,
+          icon: LucideIcons300.user,
         ),
         SizedBox(height: Gap.x16),
         LabeledField(
           label: 'Email',
           hint: 'nama@student.its.ac.id',
-          icon: LucideIcons.mail,
+          icon: LucideIcons300.mail,
           keyboardType: TextInputType.emailAddress,
         ),
         SizedBox(height: Gap.x16),
         LabeledField(
           label: 'Nomor HP (WhatsApp)',
           hint: '08xx xxxx xxxx',
-          icon: LucideIcons.phone,
+          icon: LucideIcons300.phone,
           keyboardType: TextInputType.phone,
         ),
         SizedBox(height: Gap.x16),
         LabeledField(
           label: 'Kampus',
           hint: 'Institut Teknologi Sepuluh Nopember',
-          icon: LucideIcons.school,
+          icon: LucideIcons300.school,
         ),
         SizedBox(height: Gap.x16),
         PasswordField(),
@@ -484,7 +488,7 @@ class _LupaPasswordScreenState extends State<LupaPasswordScreen> {
         const LabeledField(
           label: 'Email',
           initialValue: 'alden@student.its.ac.id',
-          icon: LucideIcons.mail,
+          icon: LucideIcons300.mail,
         ),
         if (_terkirim) ...[
           const SizedBox(height: Gap.x16),
@@ -603,7 +607,7 @@ class _ProfilOrganisasiScreenState extends State<ProfilOrganisasiScreen> {
           label: 'Nama organisasi',
           hint: 'Misal: HMD Sistem Informasi, Panitia Wisuda',
           controller: _namaController,
-          icon: LucideIcons.building2,
+          icon: LucideIcons300.building2,
         ),
         const SizedBox(height: Gap.x16),
         Text('Jenis organisasi', style: AppText.bodyMedium),
@@ -631,14 +635,14 @@ class _ProfilOrganisasiScreenState extends State<ProfilOrganisasiScreen> {
           label: 'Jabatanmu',
           hint: 'Misal: Ketua, Koordinator, Sekretaris',
           controller: _jabatanController,
-          icon: LucideIcons.user,
+          icon: LucideIcons300.user,
         ),
         const SizedBox(height: Gap.x16),
         LabeledField(
           label: 'Kampus',
           hint: 'Nama kampus / perguruan tinggi',
           controller: _kampusController,
-          icon: LucideIcons.school,
+          icon: LucideIcons300.school,
         ),
       ],
       cta: FilledButton(
