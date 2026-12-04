@@ -56,151 +56,160 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     final petunjuk = context.read<AuthService>().petunjuk;
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(28, 32, 28, 28),
-                    decoration: BoxDecoration(
-                      color: AdminColors.panel,
-                      borderRadius: AdminRadii.panelAll,
-                    ),
-                    child: AutofillGroup(
-                      child: Form(
-                        key: _form,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const MerekRapatin(size: 40),
-                            const SizedBox(height: 28),
-                            Text('Masuk', style: AdminText.pageTitle),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Khusus tim operasional Rapatin.',
-                              style: AdminText.caption,
-                            ),
-                            const SizedBox(height: 24),
-                            Text('Email', style: AdminText.label),
-                            const SizedBox(height: 6),
-                            TextFormField(
-                              controller: _email,
-                              enabled: !_memproses,
-                              autofocus: true,
-                              keyboardType: TextInputType.emailAddress,
-                              textInputAction: TextInputAction.next,
-                              autofillHints: const [
-                                AutofillHints.email,
-                                AutofillHints.username,
-                              ],
-                              style: AdminText.body,
-                              decoration: const InputDecoration(
-                                hintText: 'nama@rapatin.id',
-                                prefixIcon: Icon(LucideIcons300.mail, size: 18),
+    return Title(
+      title: 'Masuk · Rapatin Admin',
+      color: AdminColors.ink,
+      child: Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 400),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(28, 32, 28, 28),
+                      decoration: BoxDecoration(
+                        color: AdminColors.panel,
+                        borderRadius: AdminRadii.panelAll,
+                      ),
+                      child: AutofillGroup(
+                        child: Form(
+                          key: _form,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const MerekRapatin(size: 40),
+                              const SizedBox(height: 28),
+                              Text('Masuk', style: AdminText.pageTitle),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Khusus tim operasional Rapatin.',
+                                style: AdminText.caption,
                               ),
-                              validator: (v) {
-                                final t = v?.trim() ?? '';
-                                if (t.isEmpty) return 'Email wajib diisi.';
-                                if (!t.contains('@') || !t.contains('.')) {
-                                  return 'Format email belum benar.';
-                                }
-                                return null;
-                              },
-                            ),
-                            const SizedBox(height: 16),
-                            Text('Kata sandi', style: AdminText.label),
-                            const SizedBox(height: 6),
-                            TextFormField(
-                              controller: _sandi,
-                              enabled: !_memproses,
-                              obscureText: _sembunyikan,
-                              textInputAction: TextInputAction.done,
-                              autofillHints: const [AutofillHints.password],
-                              onFieldSubmitted: (_) => _masuk(),
-                              style: AdminText.body,
-                              decoration: InputDecoration(
-                                hintText: 'Kata sandi',
-                                prefixIcon: const Icon(
-                                  LucideIcons300.lockKeyhole,
-                                  size: 18,
-                                ),
-                                suffixIcon: IconButton(
-                                  tooltip: _sembunyikan
-                                      ? 'Tampilkan kata sandi'
-                                      : 'Sembunyikan kata sandi',
-                                  icon: Icon(
-                                    _sembunyikan
-                                        ? LucideIcons300.eye
-                                        : LucideIcons300.eyeOff,
+                              const SizedBox(height: 24),
+                              Text('Email', style: AdminText.label),
+                              const SizedBox(height: 6),
+                              TextFormField(
+                                controller: _email,
+                                enabled: !_memproses,
+                                autofocus: true,
+                                keyboardType: TextInputType.emailAddress,
+                                textInputAction: TextInputAction.next,
+                                autofillHints: const [
+                                  AutofillHints.email,
+                                  AutofillHints.username,
+                                ],
+                                style: AdminText.body,
+                                decoration: const InputDecoration(
+                                  hintText: 'nama@rapatin.id',
+                                  prefixIcon: Icon(
+                                    LucideIcons300.mail,
                                     size: 18,
                                   ),
-                                  onPressed: () => setState(
-                                    () => _sembunyikan = !_sembunyikan,
+                                ),
+                                validator: (v) {
+                                  final t = v?.trim() ?? '';
+                                  if (t.isEmpty) return 'Email wajib diisi.';
+                                  if (!t.contains('@') || !t.contains('.')) {
+                                    return 'Format email belum benar.';
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: 16),
+                              Text('Kata sandi', style: AdminText.label),
+                              const SizedBox(height: 6),
+                              TextFormField(
+                                controller: _sandi,
+                                enabled: !_memproses,
+                                obscureText: _sembunyikan,
+                                textInputAction: TextInputAction.done,
+                                autofillHints: const [AutofillHints.password],
+                                onFieldSubmitted: (_) => _masuk(),
+                                style: AdminText.body,
+                                decoration: InputDecoration(
+                                  hintText: 'Kata sandi',
+                                  prefixIcon: const Icon(
+                                    LucideIcons300.lockKeyhole,
+                                    size: 18,
+                                  ),
+                                  suffixIcon: IconButton(
+                                    tooltip: _sembunyikan
+                                        ? 'Tampilkan kata sandi'
+                                        : 'Sembunyikan kata sandi',
+                                    icon: Icon(
+                                      _sembunyikan
+                                          ? LucideIcons300.eye
+                                          : LucideIcons300.eyeOff,
+                                      size: 18,
+                                    ),
+                                    onPressed: () => setState(
+                                      () => _sembunyikan = !_sembunyikan,
+                                    ),
                                   ),
                                 ),
+                                validator: (v) => (v ?? '').isEmpty
+                                    ? 'Kata sandi wajib diisi.'
+                                    : null,
                               ),
-                              validator: (v) => (v ?? '').isEmpty
-                                  ? 'Kata sandi wajib diisi.'
-                                  : null,
-                            ),
-                            if (_galat != null) ...[
-                              const SizedBox(height: 16),
-                              _KotakGalat(_galat!),
+                              if (_galat != null) ...[
+                                const SizedBox(height: 16),
+                                _KotakGalat(_galat!),
+                              ],
+                              const SizedBox(height: 24),
+                              SizedBox(
+                                height: 46,
+                                child: InkButton(
+                                  label: _memproses ? 'Memeriksa…' : 'Masuk',
+                                  icon: _memproses
+                                      ? null
+                                      : LucideIcons300.logIn,
+                                  // Tetap aktif saat memproses (warna tidak
+                                  // pudar); _masuk sendiri menolak klik ganda.
+                                  onPressed: _masuk,
+                                ),
+                              ),
                             ],
-                            const SizedBox(height: 24),
-                            SizedBox(
-                              height: 46,
-                              child: InkButton(
-                                label: _memproses ? 'Memeriksa…' : 'Masuk',
-                                icon: _memproses ? null : LucideIcons300.logIn,
-                                // Tetap aktif saat memproses (warna tidak
-                                // pudar); _masuk sendiri menolak klik ganda.
-                                onPressed: _masuk,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (petunjuk != null) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AdminColors.accentSoft,
+                          borderRadius: AdminRadii.controlAll,
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              LucideIcons300.info,
+                              size: 16,
+                              color: AdminColors.warning,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: SelectableText(
+                                petunjuk,
+                                style: AdminText.caption.copyWith(
+                                  color: AdminColors.text,
+                                ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                    ),
-                  ),
-                  if (petunjuk != null) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AdminColors.accentSoft,
-                        borderRadius: AdminRadii.controlAll,
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            LucideIcons300.info,
-                            size: 16,
-                            color: AdminColors.warning,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: SelectableText(
-                              petunjuk,
-                              style: AdminText.caption.copyWith(
-                                color: AdminColors.text,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
