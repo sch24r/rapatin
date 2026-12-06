@@ -2,12 +2,14 @@
 
 Proyek Mobile Technology 2026.
 
-5051241027	Alden Bintang Rafazha
-5051241016	Ahmad Ikhsan Maulana
-5051241025	Marchelo Putra Ramadhan
-5051241012	Muhammad Aprilivaldy Mardiansyah
-5051241034	Muh Nugraha Yubi Agfarizky
-5051241017	Dimas Fanza Saputra
+| No | NIM        | Nama                              |
+|----|------------|-----------------------------------|
+| 1  | 5051241027 | Alden Bintang Rafazha             |
+| 2  | 5051241016 | Ahmad Ikhsan Maulana              |
+| 3  | 5051241025 | Marchelo Putra Ramadhan           |
+| 4  | 5051241012 | Muhammad Aprilivaldy Mardiansyah  |
+| 5  | 5051241034 | Muh Nugraha Yubi Agfarizky        |
+| 6  | 5051241017 | Dimas Fanza Saputra               |
 
 # Dokumentasi QA
 
