@@ -2,6 +2,13 @@
 
 Proyek Mobile Technology 2026.
 
+5051241027	Alden Bintang Rafazha
+5051241016	Ahmad Ikhsan Maulana
+5051241025	Marchelo Putra Ramadhan
+5051241012	Muhammad Aprilivaldy Mardiansyah
+5051241034	Muh Nugraha Yubi Agfarizky
+5051241017	Dimas Fanza Saputra
+
 # Dokumentasi QA
 
 Dokumentasi pengujian aplikasi Rapatin Role Penyewa dan Role Mitra dapat diakses melalui link di bawah:
