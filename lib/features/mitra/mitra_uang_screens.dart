@@ -1,14 +1,20 @@
 import 'package:flutter/material.dart';
+
+import '../../widgets/toast.dart';
+
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app.dart';
+import '../../core/photo_store.dart';
 import '../../core/bagikan.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
-import '../../core/waktu.dart';
-import '../../data/dummy_data.dart';
-import '../../data/models.dart';
+import '../../core/di/service_locator.dart';
+import '../../core/policy/booking_policy.dart';
+import '../../domain/enums.dart';
+import 'partner_data.dart';
+import 'report_builder.dart';
 import '../../widgets/common.dart';
 import '../../widgets/foto_profil.dart';
 import '../penyewa/penyewa_shell.dart' show konfirmasiKeluar;
@@ -19,41 +25,18 @@ class PendapatanScreen extends StatelessWidget {
   const PendapatanScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final cair = Demo.batasPembatalan(
-      bookingUtama,
-      Demo.lunasContoh(bookingUtama),
-    );
-    final riwayat = [
-      (
-        'RPT-0427',
-        'BEM Fakultas Teknik',
-        'Cair ${tanggalPendek(cair)}',
-        1005000,
-        false,
-      ),
-      (
-        'RPT-0398',
-        'HIMA Sipil',
-        'Masuk ${tanggalSingkat(Demo.hari(-6))}',
-        785000,
-        true,
-      ),
-      (
-        'RPT-0390',
-        'BEM Fakultas Teknik',
-        'Masuk ${tanggalSingkat(Demo.hari(-8))}',
-        900000,
-        true,
-      ),
-      (
-        'RPT-0371',
-        'UKM Paduan Suara',
-        'Masuk ${tanggalSingkat(Demo.hari(-13))}',
-        800000,
-        true,
-      ),
-    ];
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: partnerData,
+    builder: (context, _) => _content(context),
+  );
+
+  Widget _content(BuildContext context) {
+    final d = partnerData;
+    final now = appNow();
+    final laporan = buildMonthlyReport(d, now);
+    final payouts = [...d.payouts]
+      ..sort((a, b) => b.readyAt.compareTo(a.readyAt));
+    final rekening = d.user?.payoutAccount;
     return Scaffold(
       appBar: const TopBar(title: 'Pendapatan'),
       body: ListView(
@@ -67,11 +50,11 @@ class PendapatanScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Bersih ${namaBulanDari(Demo.sekarang)}',
+                  'Bersih ${namaBulanDari(now)}',
                   style: AppText.body.tint(AppColors.primarySoft),
                 ),
                 Text(
-                  rupiah(3490000),
+                  rupiah(laporan.bersih),
                   style: AppText.display.tint(Colors.white),
                 ),
                 const SizedBox(height: Gap.x12),
@@ -83,15 +66,31 @@ class PendapatanScreen extends StatelessWidget {
                       color: AppColors.primarySoft,
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      'Ditransfer ke BCA ••4821 · a.n. Mamed',
-                      style: AppText.caption.tint(AppColors.primarySoft),
+                    Expanded(
+                      child: Text(
+                        rekening == null
+                            ? 'Rekening pencairan belum diisi'
+                            : 'Ditransfer ke ${rekening.masked}',
+                        style: AppText.caption.tint(AppColors.primarySoft),
+                      ),
                     ),
                   ],
                 ),
               ],
             ),
           ),
+          if (rekening == null) ...[
+            const SizedBox(height: Gap.x12),
+            InfoBanner(
+              tone: BannerTone.warning,
+              message: 'Isi rekening pencairan (bank, nomor, nama pemilik) agar dana bisa ditransfer.',
+              trailing: TextButton(
+                onPressed: () =>
+                    Navigator.pushNamed(context, Routes.mitraDataTempat),
+                child: const Text('Isi'),
+              ),
+            ),
+          ],
           const SizedBox(height: Gap.x16),
           Container(
             padding: const EdgeInsets.all(Gap.x16),
@@ -104,63 +103,101 @@ class PendapatanScreen extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: Text('RINCIAN NOVEMBER', style: AppText.monoLabel),
+                      child: Text(
+                        'RINCIAN ${laporan.bulan.toUpperCase()}',
+                        style: AppText.monoLabel,
+                      ),
                     ),
                   ],
                 ),
                 const SizedBox(height: Gap.x8),
-                PriceRow('Pendapatan kotor · 4 booking', rupiah(3570000)),
                 PriceRow(
-                  'Fee Rapatin · 4 × ${rupiah(20000)}',
-                  '−${rupiah(80000)}',
+                  'Pendapatan kotor · ${laporan.rombongan} booking',
+                  rupiah(laporan.kotor),
+                ),
+                PriceRow(
+                  'Fee Rapatin · ${laporan.rombongan} × ${rupiah(BookingPolicy.partnerFee)}',
+                  '−${rupiah(laporan.fee)}',
                   discount: true,
                 ),
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 6),
                   child: Divider(color: AppColors.paperLine),
                 ),
-                PriceRow('Bersih', rupiah(3490000), total: true),
+                PriceRow('Bersih', rupiah(laporan.bersih), total: true),
               ],
             ),
           ),
           const SizedBox(height: Gap.x16),
-          const InfoBanner(
+          InfoBanner(
             icon: LucideIcons300.info,
-            message: 'Dana tiap booking cair otomatis setelah masa pembatalan 2×24 jam berakhir (paling lambat 24 jam sebelum acara).',
+            message: BookingPolicy.copy.payoutPolicy,
           ),
           const SizedBox(height: Gap.x24),
           Text('Riwayat pencairan', style: AppText.h2),
           const SizedBox(height: Gap.x8),
-          AppCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                for (final (kode, org, ket, nominal, masuk) in riwayat)
-                  ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: Gap.x16,
-                      vertical: 4,
-                    ),
-                    leading: IconBox(
-                      masuk
-                          ? LucideIcons300.circleCheck
-                          : LucideIcons300.hourglass,
-                      size: 40,
-                      bg: masuk ? AppColors.successSoft : AppColors.warningSoft,
-                      fg: masuk ? AppColors.success : AppColors.warning,
-                    ),
-                    title: Text(org, style: AppText.bodyMedium),
-                    subtitle: Text('$kode · $ket', style: AppText.caption),
-                    trailing: Text(
-                      rupiah(nominal),
-                      style: AppText.bodyMedium.semi.tint(
-                        masuk ? AppColors.text : AppColors.warning,
-                      ),
-                    ),
-                  ),
-              ],
+          if (payouts.isEmpty)
+            const AppCard(
+              child: EmptyState(
+                icon: LucideIcons300.wallet,
+                title: 'Belum ada pencairan',
+                message: 'Dana muncul di sini setelah booking lunas.',
+              ),
+            )
+          else
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  for (final p in payouts)
+                    () {
+                      final b = d.byId(p.bookingId);
+                      final paid = p.status == PayoutStatus.paid;
+                      final cancelled = p.status == PayoutStatus.cancelled;
+                      return ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: Gap.x16,
+                          vertical: 4,
+                        ),
+                        leading: IconBox(
+                          paid
+                              ? LucideIcons300.circleCheck
+                              : (cancelled
+                                    ? LucideIcons300.circleX
+                                    : LucideIcons300.hourglass),
+                          size: 40,
+                          bg: paid
+                              ? AppColors.successSoft
+                              : (cancelled
+                                    ? AppColors.dangerSoft
+                                    : AppColors.warningSoft),
+                          fg: paid
+                              ? AppColors.success
+                              : (cancelled
+                                    ? AppColors.danger
+                                    : AppColors.warning),
+                        ),
+                        title: Text(
+                          b?.organizationName ?? '-',
+                          style: AppText.bodyMedium,
+                        ),
+                        subtitle: Text(
+                          '${b?.code ?? ''} · ${p.status.label}'
+                          '${paid && p.paidAt != null ? ' ${tanggalSingkat(p.paidAt!)}' : (p.status == PayoutStatus.held ? ' · siap ${tanggalSingkat(p.readyAt)}' : '')}'
+                          '${p.heldByDispute ? ' · ditahan sengketa' : ''}',
+                          style: AppText.caption,
+                        ),
+                        trailing: Text(
+                          rupiah(p.net),
+                          style: AppText.bodyMedium.semi.tint(
+                            paid ? AppColors.text : AppColors.warning,
+                          ),
+                        ),
+                      );
+                    }(),
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -172,12 +209,19 @@ class LaporanScreen extends StatelessWidget {
   const LaporanScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final l = _laporanDemo();
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: partnerData,
+    builder: (context, _) => _content(context),
+  );
+
+  Widget _content(BuildContext context) {
+    final now = appNow();
+    final l = buildMonthlyReport(partnerData, now);
     final minggu = l.perMinggu;
     final maks = minggu.fold(0, (m, w) => w.$3 > m ? w.$3 : m);
+    final rata = l.rombongan == 0 ? 0 : (l.orangDatang / l.rombongan).round();
     return Scaffold(
-      appBar: TopBar(title: 'Laporan ${namaBulanDari(Demo.sekarang)}'),
+      appBar: TopBar(title: 'Laporan ${namaBulanDari(now)}'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(Gap.x16, 0, Gap.x16, Gap.x24),
         children: [
@@ -186,12 +230,18 @@ class LaporanScreen extends StatelessWidget {
               Expanded(
                 child: _Stat(
                   'Rombongan',
-                  '4',
-                  '+1 dari ${namaBulanDari(Demo.sekarang, -1).substring(0, 3)}',
+                  '${l.rombongan}',
+                  'selesai bulan ini',
                 ),
               ),
               const SizedBox(width: Gap.x12),
-              Expanded(child: _Stat('Orang datang', '81', 'rata-rata 20')),
+              Expanded(
+                child: _Stat(
+                  'Orang datang',
+                  '${l.orangDatang}',
+                  'rata-rata $rata',
+                ),
+              ),
             ],
           ),
           const SizedBox(height: Gap.x12),
@@ -200,12 +250,18 @@ class LaporanScreen extends StatelessWidget {
               Expanded(
                 child: _Stat(
                   'Omzet kotor',
-                  rupiahShort(3570000),
+                  rupiahShort(l.kotor),
                   'dari Rapatin',
                 ),
               ),
               const SizedBox(width: Gap.x12),
-              Expanded(child: _Stat('Rating', '4,8', '32 ulasan')),
+              Expanded(
+                child: _Stat(
+                  'Rating',
+                  ratingText(l.rating),
+                  '${l.ulasan} ulasan',
+                ),
+              ),
             ],
           ),
           const SizedBox(height: Gap.x24),
@@ -232,7 +288,7 @@ class LaporanScreen extends StatelessWidget {
                               alignment: Alignment.centerLeft,
                               child: Container(
                                 height: 22,
-                                width: nominal == 0
+                                width: nominal == 0 || maks == 0
                                     ? 4
                                     : c.maxWidth * nominal / maks,
                                 decoration: BoxDecoration(
@@ -267,19 +323,29 @@ class LaporanScreen extends StatelessWidget {
           const SizedBox(height: Gap.x8),
           AppCard(
             padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                for (final (org, kali) in l.organisasi)
-                  ListTile(
-                    leading: const IconBox(LucideIcons300.building2, size: 40),
-                    title: Text(org, style: AppText.bodyMedium),
-                    trailing: Text(
-                      '$kali×',
-                      style: AppText.bodyMedium.semi.tint(AppColors.primary),
-                    ),
+            child: l.organisasi.isEmpty
+                ? const Padding(
+                    padding: EdgeInsets.all(Gap.x16),
+                    child: Text('Belum ada booking selesai bulan ini.'),
+                  )
+                : Column(
+                    children: [
+                      for (final (org, kali) in l.organisasi)
+                        ListTile(
+                          leading: const IconBox(
+                            LucideIcons300.building2,
+                            size: 40,
+                          ),
+                          title: Text(org, style: AppText.bodyMedium),
+                          trailing: Text(
+                            '$kali×',
+                            style: AppText.bodyMedium.semi.tint(
+                              AppColors.primary,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-              ],
-            ),
           ),
           const SizedBox(height: Gap.x16),
           _TombolPdf(laporan: l),
@@ -288,29 +354,6 @@ class LaporanScreen extends StatelessWidget {
     );
   }
 }
-
-LaporanBulanan _laporanDemo() => LaporanBulanan(
-  namaTempat: kingKong.nama,
-  bulan: namaBulanDari(Demo.sekarang),
-  tahun: Demo.sekarang.year,
-  rombongan: 4,
-  orangDatang: 81,
-  kotor: 3570000,
-  feePerBooking: Booking.feeMitra,
-  rating: kingKong.rating,
-  ulasan: kingKong.ulasan,
-  perMinggu: const [
-    ('1–7', 1, 900000),
-    ('8–14', 2, 1585000),
-    ('15–21', 1, 1005000),
-    ('22–30', 0, 0),
-  ],
-  organisasi: const [
-    ('BEM Fakultas Teknik', 2),
-    ('HIMA Sipil', 1),
-    ('UKM Paduan Suara', 1),
-  ],
-);
 
 /// Susun laporan jadi PDF lalu buka lembar bagikan (simpan ke Files/Drive,
 /// kirim ke WhatsApp, dsb.).
@@ -329,7 +372,7 @@ class _TombolPdfState extends State<_TombolPdf> {
     setState(() => _menyusun = true);
     final l = widget.laporan;
     try {
-      final data = await buatLaporanPdf(l);
+      final data = await buatLaporanPdf(l, dibuat: appNow());
       if (!mounted) return;
       await bagikanBerkas(
         context,
@@ -340,11 +383,7 @@ class _TombolPdfState extends State<_TombolPdf> {
       );
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Laporan gagal disusun. Coba lagi.')),
-        );
+      showToast(context, 'Laporan gagal disusun. Coba lagi.');
     } finally {
       if (mounted) setState(() => _menyusun = false);
     }
@@ -391,7 +430,16 @@ class AkunMitraTab extends StatelessWidget {
   const AkunMitraTab({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: partnerData,
+    builder: (context, _) => _content(context),
+  );
+
+  Widget _content(BuildContext context) {
+    final d = partnerData;
+    final p = d.user;
+    final now = appNow();
+    final rekening = p?.payoutAccount;
     return SafeArea(
       bottom: false,
       child: ListView(
@@ -399,27 +447,33 @@ class AkunMitraTab extends StatelessWidget {
         children: [
           Text('Akun', style: AppText.h1),
           const SizedBox(height: Gap.x16),
-          ValueListenableBuilder<ProfilMitra>(
-            valueListenable: profilMitra,
-            builder: (context, p, _) => AppCard(
+          if (p != null)
+            AppCard(
               onTap: () => Navigator.pushNamed(context, Routes.mitraEditProfil),
               child: Row(
                 children: [
-                  AvatarProfil(inisial: p.inisial, foto: p.foto),
+                  AvatarProfil(
+                    inisial: p.initials,
+                    foto: p.avatarPath == null
+                        ? null
+                        : photoStore.get(p.avatarPath!),
+                  ),
                   const SizedBox(width: Gap.x16),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(p.nama, style: AppText.h3),
+                        Text(p.name, style: AppText.h3),
                         Text(
                           p.email,
                           style: AppText.caption.copyWith(fontSize: 13),
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${p.peran} · ${kingKong.nama}',
+                          '${p.partnerPosition ?? 'Pengelola'} · ${d.venue?.name ?? '-'}',
                           style: AppText.label.tint(AppColors.primary),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
@@ -427,7 +481,6 @@ class AkunMitraTab extends StatelessWidget {
                 ],
               ),
             ),
-          ),
           const SizedBox(height: Gap.x16),
           AppCard(
             padding: EdgeInsets.zero,
@@ -444,7 +497,7 @@ class AkunMitraTab extends StatelessWidget {
                   icon: LucideIcons300.wallet,
                   title: 'Pendapatan',
                   subtitle:
-                      'Bersih ${namaBulanDari(Demo.sekarang).substring(0, 3)} ${rupiah(3490000)}',
+                      'Bersih ${namaBulanDari(now).substring(0, 3)} ${rupiah(buildMonthlyReport(d, now).bersih)}',
                   onTap: () =>
                       Navigator.pushNamed(context, Routes.mitraPendapatan),
                 ),
@@ -457,7 +510,7 @@ class AkunMitraTab extends StatelessWidget {
                 MenuTile(
                   icon: LucideIcons300.landmark,
                   title: 'Rekening pencairan',
-                  subtitle: 'BCA ••4821',
+                  subtitle: rekening?.masked ?? 'Belum diisi',
                   onTap: () =>
                       Navigator.pushNamed(context, Routes.mitraDataTempat),
                 ),

@@ -1,15 +1,21 @@
 import 'dart:async';
 
+import '../../widgets/toast.dart';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app.dart';
+import '../../widgets/live.dart';
+import '../penyewa/renter_data.dart';
+import '../../core/di/service_locator.dart';
+import '../../core/errors.dart';
+import '../../domain/account.dart';
+import '../../domain/enums.dart';
 import '../../core/brand.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
-import '../../data/dummy_data.dart';
-import '../../data/models.dart';
 import '../../widgets/common.dart';
 
 /// 02 · Pilih peran.
@@ -194,7 +200,10 @@ class _HeroSlip extends StatelessWidget {
                     for (final (k, v) in [
                       ('Panitia', 'BEM FT'),
                       ('Jumlah', '25 orang'),
-                      ('Waktu', tanggalPendek(tanggalAcara)),
+                      (
+                        'Waktu',
+                        tanggalPendek(appNow().add(const Duration(days: 3))),
+                      ),
                     ]) ...[
                       const Divider(color: AppColors.paperLine, height: 14),
                       Row(
@@ -383,31 +392,49 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   late final _email = TextEditingController(
     text: widget.peran == Peran.penyewa
-        ? 'alden@student.its.ac.id'
-        : 'mamed@kingkongresto.id',
+        ? 'penyewa1@rapatin.id'
+        : 'mitra1@rapatin.id',
   );
+  final _password = TextEditingController(text: 'rapatin-demo');
   bool _salahPeran = false;
+  bool _loading = false;
+  String? _error;
 
   @override
   void dispose() {
     _email.dispose();
+    _password.dispose();
     super.dispose();
   }
 
-  void _masuk() {
-    final email = _email.text.toLowerCase();
-    // Demo: email mitra dipakai di login penyewa (atau sebaliknya) memunculkan galat.
-    final akunMitra = email.contains('resto') || email.contains('kafe');
-    final cocok = widget.peran == Peran.mitra ? akunMitra : !akunMitra;
-    if (!cocok) {
-      setState(() => _salahPeran = true);
-      return;
+  Future<void> _masuk() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+      _salahPeran = false;
+    });
+    final auth = deps.auth;
+    try {
+      final p = await auth.signIn(email: _email.text, password: _password.text);
+      final want = widget.peran == Peran.penyewa
+          ? UserRole.renter
+          : UserRole.partner;
+      if (p.role != want) {
+        await auth.signOut();
+        if (mounted) setState(() => _salahPeran = true);
+        return;
+      }
+      if (!mounted) return;
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        widget.peran == Peran.penyewa ? Routes.penyewa : Routes.mitra,
+        (_) => false,
+      );
+    } catch (e) {
+      if (mounted) setState(() => _error = errorMessage(e));
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
-    Navigator.pushNamedAndRemoveUntil(
-      context,
-      widget.peran == Peran.penyewa ? Routes.penyewa : Routes.mitra,
-      (_) => false,
-    );
   }
 
   @override
@@ -430,6 +457,10 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: Gap.x16),
         ],
+        if (_error != null) ...[
+          InfoBanner(tone: BannerTone.danger, message: _error!),
+          const SizedBox(height: Gap.x16),
+        ],
         LabeledField(
           label: 'Email',
           controller: _email,
@@ -440,7 +471,7 @@ class _LoginScreenState extends State<LoginScreen> {
               _salahPeran ? setState(() => _salahPeran = false) : null,
         ),
         const SizedBox(height: Gap.x16),
-        const PasswordField(initialValue: 'rapatin123'),
+        PasswordField(controller: _password),
         Align(
           alignment: Alignment.centerRight,
           child: TextButton(
@@ -449,7 +480,10 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ],
-      cta: FilledButton(onPressed: _masuk, child: const Text('Masuk')),
+      cta: FilledButton(
+        onPressed: _loading ? null : _masuk,
+        child: Text(_loading ? 'Memproses…' : 'Masuk'),
+      ),
       footer: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -468,46 +502,102 @@ class _LoginScreenState extends State<LoginScreen> {
 }
 
 /// 03 · Register Penyewa.
-class RegisterScreen extends StatelessWidget {
+class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
+
+  @override
+  State<RegisterScreen> createState() => _RegisterScreenState();
+}
+
+class _RegisterScreenState extends State<RegisterScreen> {
+  final _nama = TextEditingController();
+  final _email = TextEditingController();
+  final _hp = TextEditingController();
+  final _kampus = TextEditingController();
+  final _sandi = TextEditingController();
+  String? _galat;
+  bool _kirim = false;
+
+  @override
+  void dispose() {
+    for (final c in [_nama, _email, _hp, _kampus, _sandi]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _daftar() async {
+    if ([_nama, _email, _kampus, _sandi].any((c) => c.text.trim().isEmpty)) {
+      setState(() => _galat = 'Lengkapi nama, email, kampus, dan kata sandi.');
+      return;
+    }
+    setState(() {
+      _galat = null;
+      _kirim = true;
+    });
+    try {
+      await deps.auth.signUp(
+        role: UserRole.renter,
+        name: _nama.text,
+        email: _email.text,
+        password: _sandi.text,
+        phone: _hp.text.trim().isEmpty ? null : _hp.text.trim(),
+        campus: _kampus.text.trim(),
+      );
+      if (!mounted) return;
+      Navigator.pushNamed(
+        context,
+        Routes.profilOrganisasi,
+        arguments: _kampus.text.trim(),
+      );
+    } catch (e) {
+      if (mounted) setState(() => _galat = errorMessage(e));
+    } finally {
+      if (mounted) setState(() => _kirim = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return AuthScaffold(
       title: 'Daftar sebagai Penyewa',
       subtitle: 'Untuk mahasiswa dan panitia kegiatan kampus.',
-      fields: const [
+      fields: [
         LabeledField(
           label: 'Nama lengkap',
           hint: 'Nama sesuai KTM',
           icon: LucideIcons300.user,
+          controller: _nama,
         ),
-        SizedBox(height: Gap.x16),
+        const SizedBox(height: Gap.x16),
         LabeledField(
           label: 'Email',
           hint: 'nama@student.its.ac.id',
           icon: LucideIcons300.mail,
           keyboardType: TextInputType.emailAddress,
+          controller: _email,
         ),
-        SizedBox(height: Gap.x16),
+        const SizedBox(height: Gap.x16),
         LabeledField(
           label: 'Nomor HP (WhatsApp)',
           hint: '08xx xxxx xxxx',
           icon: LucideIcons300.phone,
           keyboardType: TextInputType.phone,
+          controller: _hp,
         ),
-        SizedBox(height: Gap.x16),
+        const SizedBox(height: Gap.x16),
         LabeledField(
           label: 'Kampus',
           hint: 'Institut Teknologi Sepuluh Nopember',
           icon: LucideIcons300.school,
+          controller: _kampus,
         ),
-        SizedBox(height: Gap.x16),
-        PasswordField(),
+        const SizedBox(height: Gap.x16),
+        PasswordField(controller: _sandi, errorText: _galat),
       ],
       cta: FilledButton(
-        onPressed: () => Navigator.pushNamed(context, Routes.profilOrganisasi),
-        child: const Text('Daftar'),
+        onPressed: _kirim ? null : _daftar,
+        child: Text(_kirim ? 'Mendaftarkan…' : 'Daftar'),
       ),
       footer: Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -669,9 +759,7 @@ class _ProfilOrganisasiScreenState extends State<ProfilOrganisasiScreen> {
     super.initState();
     _namaController = TextEditingController();
     _jabatanController = TextEditingController();
-    _kampusController = TextEditingController(
-      text: 'Institut Teknologi Sepuluh Nopember',
-    );
+    _kampusController = TextEditingController();
   }
 
   @override
@@ -679,10 +767,10 @@ class _ProfilOrganisasiScreenState extends State<ProfilOrganisasiScreen> {
     super.didChangeDependencies();
     if (!_initialized) {
       _initialized = true;
-      final isTambah = ModalRoute.of(context)?.settings.arguments == true;
-      if (!isTambah) {
-        _namaController.text = 'BEM Fakultas Teknik';
-        _jabatanController.text = 'Sekretaris';
+      final arg = ModalRoute.of(context)?.settings.arguments;
+      final kampus = arg is String ? arg : deps.auth.currentUser?.campus;
+      if (kampus != null && kampus.isNotEmpty) {
+        _kampusController.text = kampus;
       }
     }
   }
@@ -695,38 +783,32 @@ class _ProfilOrganisasiScreenState extends State<ProfilOrganisasiScreen> {
     super.dispose();
   }
 
-  void _simpan(bool isTambah) {
+  Future<void> _simpan(bool isTambah) async {
     final nama = _namaController.text.trim();
     final jabatan = _jabatanController.text.trim();
     final kampus = _kampusController.text.trim();
 
     if (nama.isEmpty) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Nama organisasi wajib diisi')),
-        );
+      showToast(context, 'Nama organisasi wajib diisi');
       return;
     }
-
-    final newOrg = Organisasi(
-      nama: nama,
-      jenis: _jenis,
-      jabatan: jabatan.isEmpty ? 'Anggota' : jabatan,
-      kampus: kampus.isEmpty ? 'Institut Teknologi Sepuluh Nopember' : kampus,
-    );
-
-    tambahOrganisasi(newOrg);
-
+    final user = deps.auth.currentUser;
+    if (user == null) return;
+    final ok = await runAction(context, () async {
+      final saved = await deps.organizations.save(
+        Organization(
+          id: '',
+          ownerId: user.id,
+          name: nama,
+          type: _jenis,
+          position: jabatan.isEmpty ? 'Anggota' : jabatan,
+          campus: kampus.isEmpty ? user.campus : kampus,
+        ),
+      );
+      renterData.selectOrganization(saved);
+    }, done: isTambah ? 'Organisasi "$nama" berhasil ditambahkan.' : null);
+    if (!ok || !mounted) return;
     if (isTambah) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text('Organisasi "${newOrg.nama}" berhasil ditambahkan.'),
-            duration: const Duration(seconds: 2),
-          ),
-        );
       Navigator.pop(context);
     } else {
       Navigator.pushNamedAndRemoveUntil(context, Routes.penyewa, (_) => false);

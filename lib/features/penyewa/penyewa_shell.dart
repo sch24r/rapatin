@@ -1,17 +1,26 @@
 import 'package:flutter/material.dart';
+
+import '../../widgets/pickers.dart';
+
+import '../../widgets/toast.dart';
+
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:lucide_icons_flutter/lucide_icons_500.dart';
 
 import '../../app.dart';
+import '../shared/notifications.dart';
+import '../../core/photo_store.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
-import '../../core/waktu.dart';
-import '../../data/dummy_data.dart';
 import '../../data/filter_pencarian.dart';
-import '../../data/models.dart';
+import '../../domain/enums.dart';
+import '../../domain/venue.dart';
+import '../../core/di/service_locator.dart';
+import 'renter_data.dart';
 import '../../widgets/cards.dart';
 import '../../widgets/common.dart';
+import '../../widgets/dialogs.dart';
 import '../../widgets/foto_profil.dart';
 import '../../widgets/nav_bar.dart';
 
@@ -28,7 +37,9 @@ class _PenyewaShellState extends State<PenyewaShell> {
   late int _tab = widget.initialTab;
 
   /// Kriteria pencarian yang dipakai bersama oleh Beranda dan Cari.
-  final _filter = ValueNotifier<FilterPencarian>(FilterPencarian.awal);
+  final _filter = ValueNotifier<FilterPencarian>(
+    FilterPencarian.awal(appNow()),
+  );
 
   void _go(int i) => setState(() => _tab = i);
 
@@ -104,8 +115,15 @@ class BerandaTab extends StatelessWidget {
   final VoidCallback onBooking;
 
   @override
-  Widget build(BuildContext context) {
-    final b = bookingUtama;
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: renterData,
+    builder: (context, _) => _content(context),
+  );
+
+  Widget _content(BuildContext context) {
+    final data = renterData;
+    final b = data.next;
+    final semuaVenue = data.venues;
     return SafeArea(
       bottom: false,
       child: ListView(
@@ -119,16 +137,12 @@ class BerandaTab extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ValueListenableBuilder<ProfilPengguna>(
-                        valueListenable: profilPenyewa,
-                        builder: (context, p, _) => Text(
-                          'Halo, ${p.namaDepan}',
-                          style: AppText.caption.copyWith(fontSize: 13),
-                        ),
+                      Text(
+                        'Halo, ${data.user?.firstName ?? ''}',
+                        style: AppText.caption.copyWith(fontSize: 13),
                       ),
-                      ValueListenableBuilder<Organisasi>(
-                        valueListenable: organisasiAktif,
-                        builder: (context, org, _) => InkWell(
+                      Builder(
+                        builder: (context) => InkWell(
                           borderRadius: Radii.smAll,
                           onTap: () => showPilihOrganisasiSheet(context),
                           child: Row(
@@ -136,7 +150,8 @@ class BerandaTab extends StatelessWidget {
                             children: [
                               Flexible(
                                 child: Text(
-                                  org.nama,
+                                  data.activeOrganization?.name ??
+                                      'Pilih organisasi',
                                   style: AppText.h2,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -151,57 +166,55 @@ class BerandaTab extends StatelessWidget {
                     ],
                   ),
                 ),
-                CircleIconButton(
-                  icon: LucideIcons300.bell,
-                  tooltip: 'Notifikasi',
-                  badge: true,
-                  onPressed: () =>
-                      Navigator.pushNamed(context, Routes.notifikasi),
-                ),
+                const BellButton(route: Routes.notifikasi),
               ],
             ),
           ),
           const SizedBox(height: Gap.x16),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Gap.x16),
-            child: AppCard(
-              color: AppColors.primary,
-              borderColor: AppColors.primary,
-              onTap: () => Navigator.pushNamed(
-                context,
-                Routes.detailBooking,
-                arguments: b,
-              ),
-              child: Row(
-                children: [
-                  const IconBox(
-                    LucideIcons300.ticket,
-                    bg: AppColors.accent,
-                    fg: AppColors.text,
-                  ),
-                  const SizedBox(width: Gap.x12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${b.venue.nama} · ${b.room.nama}',
-                          style: AppText.h3.tint(Colors.white),
-                        ),
-                        Text(
-                          'Berikutnya · ${tanggalPendek(b.tanggal)} · ${jam(b.jamMulai)}',
-                          style: AppText.caption
-                              .tint(AppColors.primarySoft)
-                              .copyWith(fontSize: 13),
-                        ),
-                      ],
+          if (b != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Gap.x16),
+              child: AppCard(
+                color: AppColors.primary,
+                borderColor: AppColors.primary,
+                onTap: () => Navigator.pushNamed(
+                  context,
+                  Routes.detailBooking,
+                  arguments: b.booking.id,
+                ),
+                child: Row(
+                  children: [
+                    const IconBox(
+                      LucideIcons300.ticket,
+                      bg: AppColors.accent,
+                      fg: AppColors.text,
                     ),
-                  ),
-                  const Icon(LucideIcons300.chevronRight, color: Colors.white),
-                ],
+                    const SizedBox(width: Gap.x12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${b.venue.name} · ${b.room.name}',
+                            style: AppText.h3.tint(Colors.white),
+                          ),
+                          Text(
+                            'Berikutnya · ${tanggalPendek(b.booking.startsAt)} · ${jamMenit(b.booking.startsAt)}',
+                            style: AppText.caption
+                                .tint(AppColors.primarySoft)
+                                .copyWith(fontSize: 13),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(
+                      LucideIcons300.chevronRight,
+                      color: Colors.white,
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
           const SizedBox(height: Gap.x16),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: Gap.x16),
@@ -222,10 +235,12 @@ class BerandaTab extends StatelessWidget {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.fromLTRB(Gap.x16, 0, Gap.x16, Gap.x8),
-              itemCount: semuaVenue.where((v) => v.promo != null).length,
+              itemCount: semuaVenue.where((v) => v.promoLabel != null).length,
               separatorBuilder: (_, _) => const SizedBox(width: Gap.x12),
               itemBuilder: (context, i) {
-                final v = semuaVenue.where((v) => v.promo != null).elementAt(i);
+                final v = semuaVenue
+                    .where((v) => v.promoLabel != null)
+                    .elementAt(i);
                 return VenueCard(
                   venue: v,
                   width: 260,
@@ -292,10 +307,10 @@ class BerandaTab extends StatelessWidget {
 Room? ruangPas(Venue v, int orang) {
   Room? pas;
   for (final r in v.rooms) {
-    if (!r.aktif || orang < r.kapasitasMin || orang > r.kapasitasMaks) {
+    if (!r.isActive || orang < r.capacityMin || orang > r.capacityMax) {
       continue;
     }
-    if (pas == null || r.kapasitasMaks < pas.kapasitasMaks) pas = r;
+    if (pas == null || r.capacityMax < pas.capacityMax) pas = r;
   }
   return pas;
 }
@@ -308,9 +323,9 @@ class _BarisCocok extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sewa = ruang.sewaPerJam == 0
+    final sewa = ruang.hourlyRate == 0
         ? 'Gratis sewa'
-        : '${rupiahShort(ruang.sewaPerJam)}/jam';
+        : '${rupiahShort(ruang.hourlyRate)}/jam';
     return InkWell(
       onTap: () =>
           Navigator.pushNamed(context, Routes.detailTempat, arguments: venue),
@@ -318,7 +333,7 @@ class _BarisCocok extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         child: Row(
           children: [
-            Photo(venue.foto, width: 64, height: 64, radius: 12),
+            Photo(venue.coverPhoto, width: 64, height: 64, radius: 12),
             const SizedBox(width: Gap.x12),
             Expanded(
               child: Column(
@@ -328,7 +343,7 @@ class _BarisCocok extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          venue.nama,
+                          venue.name,
                           style: AppText.h3,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -340,22 +355,19 @@ class _BarisCocok extends StatelessWidget {
                         color: AppColors.accent,
                       ),
                       const SizedBox(width: 2),
-                      Text(
-                        venue.rating.toStringAsFixed(1).replaceAll('.', ','),
-                        style: AppText.label,
-                      ),
+                      Text(ratingText(venue.rating), style: AppText.label),
                     ],
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Ruang ${ruang.nama} · ${venue.area} · ${ruang.kapasitas}',
+                    'Ruang ${ruang.name} · ${venue.area} · ${ruang.capacityLabel}',
                     style: AppText.caption.muted,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '$sewa · min. ${rupiahShort(ruang.minOrderPerOrang)}/org',
+                    '$sewa · min. ${rupiahShort(ruang.minOrderPerPerson)}/org',
                     style: AppText.label.tint(AppColors.primary),
                   ),
                 ],
@@ -425,16 +437,12 @@ class _FieldTile extends StatelessWidget {
 }
 
 Future<DateTime?> _pilihTanggal(BuildContext context, DateTime awal) {
-  final hariIni = DateUtils.dateOnly(DateTime.now());
-  final mulai = awal.isBefore(hariIni) ? awal : hariIni;
-  return showDatePicker(
-    context: context,
-    initialDate: awal,
-    firstDate: mulai,
-    lastDate: DateTime(mulai.year + 1, 12, 31),
-    helpText: 'Tanggal rapat',
-    cancelText: 'Batal',
-    confirmText: 'Pilih',
+  final hariIni = DateUtils.dateOnly(appNow());
+  return pickDate(
+    context,
+    initial: awal,
+    first: awal.isBefore(hariIni) ? awal : hariIni,
+    help: 'Tanggal rapat',
   );
 }
 
@@ -446,11 +454,15 @@ class _QuickSearchCard extends StatelessWidget {
   final VoidCallback onCari;
 
   /// Pencarian terakhir: (label chip, kriteria).
-  static final _terakhir = <(String, FilterPencarian)>[
-    _riwayat(25, Demo.hari(3), 19, WaktuRapat.malam),
-    _riwayat(12, Demo.hari(4), 15, WaktuRapat.sore),
-    _riwayat(40, Demo.hari(9), 13, WaktuRapat.siang),
-  ];
+  static List<(String, FilterPencarian)> _terakhir() {
+    final n = appNow();
+    DateTime hari(int d) => DateTime(n.year, n.month, n.day + d);
+    return [
+      _riwayat(25, hari(3), 19, WaktuRapat.malam),
+      _riwayat(12, hari(4), 15, WaktuRapat.sore),
+      _riwayat(40, hari(9), 13, WaktuRapat.siang),
+    ];
+  }
 
   static (String, FilterPencarian) _riwayat(
     int orang,
@@ -518,7 +530,7 @@ class _QuickSearchCard extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: Gap.x8),
               child: Row(
                 children: [
-                  for (final (label, kriteria) in _terakhir)
+                  for (final (label, kriteria) in _terakhir())
                     Padding(
                       padding: const EdgeInsets.only(right: Gap.x8),
                       child: ActionChip(
@@ -570,15 +582,15 @@ class _CariTabState extends State<CariTab> {
 
   List<Venue> _hasil(FilterPencarian f) {
     final q = _q.text.trim().toLowerCase();
-    return f.saring(semuaVenue).where((v) {
+    return f.saring(renterData.venues).where((v) {
       final cocokTeks =
           q.isEmpty ||
-          v.nama.toLowerCase().contains(q) ||
+          v.name.toLowerCase().contains(q) ||
           v.area.toLowerCase().contains(q);
       final cocokChip = switch (_chip) {
-        'Promo' => v.promo != null,
-        'Proyektor' => v.fasilitas.contains(Fasilitas.proyektor),
-        'Ruang privat' => v.fasilitas.contains(Fasilitas.privat),
+        'Promo' => v.promoLabel != null,
+        'Proyektor' => v.facilities.contains(Facility.projector),
+        'Ruang privat' => v.facilities.contains(Facility.privateRoom),
         _ => true,
       };
       return cocokTeks && cocokChip;
@@ -590,7 +602,7 @@ class _CariTabState extends State<CariTab> {
       _q.clear();
       _chip = 'Semua';
     });
-    widget.filter.value = FilterPencarian.awal;
+    widget.filter.value = FilterPencarian.awal(appNow());
   }
 
   @override
@@ -775,7 +787,7 @@ class _FilterSheetState extends State<_FilterSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final jumlah = _f.saring(semuaVenue).length;
+    final jumlah = _f.saring(renterData.venues).length;
     final w = _f.waktu;
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * 0.85,
@@ -892,7 +904,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                     spacing: Gap.x8,
                     runSpacing: Gap.x8,
                     children: [
-                      for (final fas in Fasilitas.values)
+                      for (final fas in Facility.values)
                         PillChip(
                           label: fas.label,
                           icon: FacilityChip.iconOf(fas),
@@ -929,7 +941,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                   children: [
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: () => _ubah(FilterPencarian.awal),
+                        onPressed: () => _ubah(FilterPencarian.awal(appNow())),
                         child: const Text('Reset'),
                       ),
                     ),
@@ -972,8 +984,13 @@ class _BookingSayaTabState extends State<BookingSayaTab> {
   int _seg = 0;
 
   @override
-  Widget build(BuildContext context) {
-    final list = _seg == 0 ? bookingPenyewa : riwayatPenyewa;
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: renterData,
+    builder: (context, _) => _content(context),
+  );
+
+  Widget _content(BuildContext context) {
+    final list = _seg == 0 ? renterData.current : renterData.history;
     return SafeArea(
       bottom: false,
       child: ListView(
@@ -1025,12 +1042,12 @@ class _BookingSayaTabState extends State<BookingSayaTab> {
               onTap: () => Navigator.pushNamed(
                 context,
                 Routes.detailBooking,
-                arguments: b,
+                arguments: b.booking.id,
               ),
               action: _seg == 1
                   ? Row(
                       children: [
-                        if (b.status == BookingStatus.selesai) ...[
+                        if (b.status == BookingStatus.completed) ...[
                           Expanded(
                             child: OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
@@ -1039,7 +1056,7 @@ class _BookingSayaTabState extends State<BookingSayaTab> {
                               onPressed: () => Navigator.pushNamed(
                                 context,
                                 Routes.rating,
-                                arguments: b,
+                                arguments: b.booking.id,
                               ),
                               icon: const Icon(LucideIcons300.star, size: 18),
                               label: const Text('Beri rating'),
@@ -1100,36 +1117,45 @@ class AkunPenyewaTab extends StatelessWidget {
             ],
           ),
           const SizedBox(height: Gap.x16),
-          ValueListenableBuilder<ProfilPengguna>(
-            valueListenable: profilPenyewa,
-            builder: (context, p, _) => AppCard(
-              onTap: () => Navigator.pushNamed(context, Routes.editProfil),
-              child: Row(
-                children: [
-                  AvatarProfil(inisial: p.inisial, foto: p.foto),
-                  const SizedBox(width: Gap.x16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(p.nama, style: AppText.h3),
-                        Text(
-                          p.email,
-                          style: AppText.caption.copyWith(fontSize: 13),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Penyewa · ${p.kampus}',
-                          style: AppText.label.tint(AppColors.primary),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
+          ListenableBuilder(
+            listenable: renterData,
+            builder: (context, _) {
+              final p = renterData.user;
+              if (p == null) return const SizedBox.shrink();
+              return AppCard(
+                onTap: () => Navigator.pushNamed(context, Routes.editProfil),
+                child: Row(
+                  children: [
+                    AvatarProfil(
+                      inisial: p.initials,
+                      foto: p.avatarPath == null
+                          ? null
+                          : photoStore.get(p.avatarPath!),
                     ),
-                  ),
-                ],
-              ),
-            ),
+                    const SizedBox(width: Gap.x16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(p.name, style: AppText.h3),
+                          Text(
+                            p.email,
+                            style: AppText.caption.copyWith(fontSize: 13),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Penyewa · ${p.campus ?? '-'}',
+                            style: AppText.label.tint(AppColors.primary),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
           const SizedBox(height: Gap.x16),
           AppCard(
@@ -1142,17 +1168,19 @@ class AkunPenyewaTab extends StatelessWidget {
                   subtitle: 'Foto, nama, email, nomor HP, kampus',
                   onTap: () => Navigator.pushNamed(context, Routes.editProfil),
                 ),
-                ValueListenableBuilder<Organisasi>(
-                  valueListenable: organisasiAktif,
-                  builder: (context, org, _) => MenuTile(
+                ListenableBuilder(
+                  listenable: renterData,
+                  builder: (context, _) => MenuTile(
                     icon: LucideIcons300.building2,
                     title: 'Organisasi',
-                    subtitle: org.ringkasan,
+                    subtitle:
+                        renterData.activeOrganization?.summary ??
+                        'Belum ada organisasi',
                     onTap: () => showPilihOrganisasiSheet(context),
                   ),
                 ),
                 ValueListenableBuilder<Set<String>>(
-                  valueListenable: tempatFavorit,
+                  valueListenable: renterData.favorites,
                   builder: (context, fav, _) => MenuTile(
                     icon: LucideIcons300.heart,
                     title: 'Tempat favorit',
@@ -1264,29 +1292,14 @@ class AkunPenyewaTab extends StatelessWidget {
 }
 
 Future<void> konfirmasiKeluar(BuildContext context) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (c) => AlertDialog(
-      backgroundColor: AppColors.card,
-      title: Text('Keluar dari Rapatin?', style: AppText.h2),
-      content: Text(
-        'Kamu perlu masuk lagi untuk melihat booking.',
-        style: AppText.body.muted,
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(c, false),
-          child: const Text('Batal'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(c, true),
-          style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-          child: const Text('Keluar'),
-        ),
-      ],
-    ),
+  final ok = await confirmDialog(
+    context,
+    title: 'Keluar dari Rapatin?',
+    message: 'Kamu perlu masuk lagi untuk melihat booking.',
+    confirmLabel: 'Keluar',
+    destructive: true,
   );
-  if (ok == true && context.mounted) {
+  if (ok && context.mounted) {
     Navigator.pushNamedAndRemoveUntil(context, Routes.peran, (_) => false);
   }
 }
@@ -1307,12 +1320,13 @@ class _PilihOrganisasiSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<List<Organisasi>>(
-      valueListenable: daftarOrganisasiPenyewa,
-      builder: (context, list, _) {
-        return ValueListenableBuilder<Organisasi>(
-          valueListenable: organisasiAktif,
-          builder: (context, aktif, _) {
+    return ListenableBuilder(
+      listenable: renterData,
+      builder: (context, _) {
+        final list = renterData.organizations;
+        return Builder(
+          builder: (context) {
+            final aktif = renterData.activeOrganization;
             return SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -1354,22 +1368,17 @@ class _PilihOrganisasiSheet extends StatelessWidget {
                             const SizedBox(height: Gap.x8),
                         itemBuilder: (context, index) {
                           final org = list[index];
-                          final isSelected = org == aktif;
+                          final isSelected = org.id == aktif?.id;
                           return InkWell(
                             borderRadius: Radii.mdAll,
                             onTap: () {
-                              pilihOrganisasi(org);
+                              renterData.selectOrganization(org);
                               Navigator.pop(context);
-                              ScaffoldMessenger.of(context)
-                                ..hideCurrentSnackBar()
-                                ..showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Organisasi aktif diubah ke ${org.nama}',
-                                    ),
-                                    duration: const Duration(seconds: 2),
-                                  ),
-                                );
+                              showToast(
+                                context,
+                                'Organisasi aktif diubah ke ${org.name}',
+                                duration: const Duration(seconds: 2),
+                              );
                             },
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 180),
@@ -1405,7 +1414,7 @@ class _PilihOrganisasiSheet extends StatelessWidget {
                                           CrossAxisAlignment.start,
                                       children: [
                                         Text(
-                                          org.nama,
+                                          org.name,
                                           style: AppText.bodyMedium.semi
                                               .copyWith(
                                                 color: isSelected
@@ -1415,7 +1424,7 @@ class _PilihOrganisasiSheet extends StatelessWidget {
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
-                                          '${org.jenis} · ${org.jabatan}',
+                                          '${org.type} · ${org.position}',
                                           style: AppText.caption,
                                         ),
                                       ],

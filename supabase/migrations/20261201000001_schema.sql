@@ -59,7 +59,7 @@ create table public.platform_settings (
   max_reuploads integer not null default 2,
   admin_open_minute integer not null default 480,
   admin_close_minute integer not null default 1200,
-  cancel_deadline_hours integer not null default 48,
+  cancel_deadline_hours integer not null default 24,
   check_in_opens_before_minutes integer not null default 30,
   no_show_tolerance_minutes integer not null default 30,
   renter_reminder_hours integer not null default 24,

@@ -52,14 +52,27 @@ flutter analyze && flutter test
 - `lib/core/policy/`: aturan bisnis murni (`BookingPolicy`, `BookingRules`, `BusinessClock`); `lib/core/qris/`: kodek QRIS dan pembaca gambar QR.
 - `lib/data/repositories/`: interface repository; `lib/data/dummy/`: backend in-memory + data contoh (sumber `supabase/seed.sql`).
 - `lib/core/config`, `lib/core/di`: konfigurasi build dan `get_it`.
-- `lib/features/`, `lib/widgets/`, `lib/admin/`: UI penyewa, mitra, dan admin. Sedang dimigrasikan ke repository baru (lihat bagian status).
+- `lib/features/`, `lib/widgets/`, `lib/admin/`: UI penyewa, mitra, dan admin. Semua membaca repository bersama (`deps`), tanpa data global.
 - `supabase/`: skema, RPC, RLS, cron, storage, seed, dan tes pgTAP. Belum tersambung ke app; lihat `supabase/README.md`.
 - `docs/`: `booking-rules.md`, `tech-stack.md`, `notifications.md`, `system-arch.md`, `erd_rapatin_v3.dbml`, `demo-accounts.md`.
 
-## Status migrasi
+## Status
 
-Selesai dan teruji: aturan bisnis, kodek QRIS, backend in-memory, paket SQL (184 assertion pgTAP), halaman **Pengaturan pembayaran** admin, QR dinamis di layar pembayaran, dan penguncian checkout bila QRIS belum ada. Menyusul: layar penyewa/mitra/admin yang lama dipindah ke repository dan penamaan Inggris; integrasi Supabase; fitur khusus native (`docs/tech-stack.md`).
+Selesai dan teruji (`flutter analyze` bersih, 104 test, 184 assertion pgTAP, build web kedua target):
+- aturan booking 5 langkah + reschedule, check-in, no-show, sengketa, payout, penalti (`docs/booking-rules.md`);
+- backend in-memory bersama untuk tiga peran (booking penyewa langsung terlihat mitra dan admin);
+- layar penyewa, mitra, dan admin di atas repository dan model Inggris;
+- QRIS dinamis per booking dan halaman Pengaturan pembayaran admin;
+- notifikasi in-app (tabel + stream) untuk penyewa dan mitra;
+- paket Supabase (skema, RPC, RLS, cron, storage, seed, pgTAP), belum tersambung ke app.
+
+Belum dikerjakan:
+- integrasi Supabase (ganti `AppDependencies.dummy` dengan implementasi Supabase);
+- navigasi `go_router` untuk penyewa/mitra: sementara masih `Navigator` bernama. URL dan refresh di web baru berguna setelah data tersimpan di server, jadi ditunda ke tahap integrasi;
+- fitur khusus native (`docs/tech-stack.md`).
+
+Frame HP ±430 px dipakai di web untuk aplikasi penyewa/mitra. Panel dev (`DEMO_MODE`) hanya memajukan jam dan menjalankan cron.
 
 ## Dashboard admin (web)
 
-Entrypoint terpisah `lib/main_admin.dart` (tidak ikut APK). URL memakai hash (`/#/verifikasi`) sehingga bisa dihosting statis. Halaman: Beranda, Verifikasi bayar, Verifikasi tempat, Refund, Pencairan mitra, Semua booking, Pengaturan pembayaran (QRIS + rekening transfer keluar), Chat bantuan.
+Entrypoint terpisah `lib/main_admin.dart` (tidak ikut APK). URL memakai hash (`/#/verifikasi`) sehingga bisa dihosting statis. Halaman: Beranda, Verifikasi bayar, Verifikasi tempat, Refund, Pencairan mitra, Semua booking, Sengketa, Force majeure (massal per tempat dan tanggal), Log aktivitas, Pengaturan pembayaran (QRIS + rekening transfer keluar), Chat bantuan.

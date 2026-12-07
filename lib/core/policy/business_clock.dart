@@ -37,7 +37,9 @@ class BusinessHours {
         final start = cursor.isBefore(open) ? open : cursor;
         if (start.isBefore(close)) {
           final avail = close.difference(start).inMinutes;
-          if (remaining <= avail) return start.add(Duration(minutes: remaining));
+          if (remaining <= avail) {
+            return start.add(Duration(minutes: remaining));
+          }
           remaining -= avail;
         }
       }

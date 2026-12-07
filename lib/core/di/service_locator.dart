@@ -35,6 +35,9 @@ class AppDependencies {
   /// Hanya ada pada mode dummy; dipakai panel dev untuk memajukan jam.
   final InMemoryBackend? backend;
 
+  /// Jam aplikasi. Mode dummy memakai jam backend (bisa dimajukan panel dev).
+  DateTime now() => backend?.clockNow ?? DateTime.now();
+
   /// Backend in-memory berisi [SeedData]. [clock] bisa diganti di test.
   factory AppDependencies.dummy({
     AppConfig config = const AppConfig(),
@@ -65,10 +68,17 @@ final getIt = GetIt.instance;
 
 /// Daftarkan dependensi. Dipanggil sekali di `main`. [deps] opsional (test).
 void setupLocator({AppConfig? config, AppDependencies? deps}) {
-  if (getIt.isRegistered<AppDependencies>()) getIt.unregister<AppDependencies>();
+  if (getIt.isRegistered<AppDependencies>()) {
+    getIt.unregister<AppDependencies>();
+  }
   final cfg = config ?? AppConfig.fromEnvironment();
   // Integrasi Supabase menyusul: saat ini selalu backend dummy.
-  getIt.registerSingleton<AppDependencies>(deps ?? AppDependencies.dummy(config: cfg));
+  getIt.registerSingleton<AppDependencies>(
+    deps ?? AppDependencies.dummy(config: cfg),
+  );
 }
 
 AppDependencies get deps => getIt<AppDependencies>();
+
+/// Jam aplikasi saat ini (lihat [AppDependencies.now]).
+DateTime appNow() => deps.now();

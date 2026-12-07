@@ -1,17 +1,32 @@
 import 'dart:async';
+import 'dart:ui' as ui;
+
+import '../../widgets/toast.dart';
+
+import '../../core/validators.dart';
 
 import 'package:flutter/foundation.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app.dart';
+import '../../widgets/bank_dropdown.dart';
+import '../../core/image_saver.dart';
+import '../../core/errors.dart';
 import '../../core/format.dart';
+import '../../core/policy/booking_policy.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
-import '../../data/models.dart';
+import '../../core/di/service_locator.dart';
+import '../../data/repositories/repositories.dart';
+import '../../domain/booking.dart';
+import '../../domain/enums.dart';
+import '../../widgets/live.dart';
+import '../../widgets/status_style.dart';
 import '../../widgets/common.dart';
 import '../../widgets/payment_qr.dart';
 import 'booking_flow_screens.dart';
@@ -40,6 +55,12 @@ class _CountdownState extends State<Countdown> {
   }
 
   @override
+  void didUpdateWidget(covariant Countdown old) {
+    super.didUpdateWidget(old);
+    if ((widget.start - _left).inSeconds.abs() > 2) _left = widget.start;
+  }
+
+  @override
   void dispose() {
     _t?.cancel();
     super.dispose();
@@ -61,7 +82,7 @@ class _CountdownState extends State<Countdown> {
 class KodeHeader extends StatelessWidget {
   const KodeHeader({super.key, required this.kode, required this.status});
   final String kode;
-  final BookingStatus status;
+  final StatusStyle status;
 
   @override
   Widget build(BuildContext context) {
@@ -76,17 +97,8 @@ class KodeHeader extends StatelessWidget {
 
 /// 13 · Pembayaran QRIS + unggah bukti.
 class PembayaranScreen extends StatefulWidget {
-  const PembayaranScreen({
-    super.key,
-    required this.booking,
-    this.ditolak = false,
-    this.batasBayar,
-  });
-  final Booking booking;
-  final bool ditolak;
-
-  /// 24 jam setelah mitra menerima. Bila kosong: 23 jam 41 menit lagi.
-  final DateTime? batasBayar;
+  const PembayaranScreen({super.key, required this.bookingId});
+  final String bookingId;
 
   @override
   State<PembayaranScreen> createState() => _PembayaranScreenState();
@@ -101,6 +113,34 @@ class _Bukti {
 }
 
 class _PembayaranScreenState extends State<PembayaranScreen> {
+  final _qrKey = GlobalKey();
+
+  /// Ambil gambar QR dari layar, lalu simpan ke galeri/unduh atau bagikan.
+  Future<void> _aksiQr(String kode, {required bool bagikan}) async {
+    try {
+      final boundary =
+          _qrKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final gambar = await boundary.toImage(pixelRatio: 3);
+      final png = await gambar.toByteData(format: ui.ImageByteFormat.png);
+      gambar.dispose();
+      if (png == null || !mounted) return;
+      final data = png.buffer.asUint8List();
+      final nama = 'QRIS-$kode.png';
+      if (bagikan) {
+        await bagikanGambar(
+          context,
+          data: data,
+          nama: nama,
+          teks: 'QRIS pembayaran Rapatin $kode',
+        );
+      } else {
+        await simpanBerkas(context, data: data, nama: nama);
+      }
+    } catch (_) {
+      if (mounted) showToast(context, 'QRIS gagal disiapkan. Coba lagi.');
+    }
+  }
+
   static const _maksUkuran = 5 * 1024 * 1024;
   static const _ekstensi = {'jpg', 'jpeg', 'png'};
 
@@ -114,17 +154,32 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
   final _nominal = TextEditingController();
   String? _bank;
 
-  late final DateTime _batas =
-      widget.batasBayar ??
-      DateTime.now().add(const Duration(hours: 23, minutes: 41));
+  BookingView? _view;
+  Object? _galat;
+  final _namaPengirim = TextEditingController();
+  bool _kirim = false;
+
+  Future<void> _muat() async {
+    try {
+      final v = await deps.bookings.byId(widget.bookingId);
+      if (mounted) setState(() => _view = v);
+    } catch (e) {
+      if (mounted) setState(() => _galat = e);
+    }
+  }
 
   int? get _nominalAngka => angkaDariTeks(_nominal.text);
   bool get _lengkap =>
-      _bukti != null && (_nominalAngka ?? 0) > 0 && _bank != null;
+      _bukti != null &&
+      (_nominalAngka ?? 0) > 0 &&
+      _bank != null &&
+      Validators.accountNameOk(_namaPengirim.text) &&
+      !_kirim;
 
   @override
   void dispose() {
     _nominal.dispose();
+    _namaPengirim.dispose();
     super.dispose();
   }
 
@@ -132,6 +187,7 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
   void initState() {
     super.initState();
     _pulihkanPilihan();
+    _muat();
   }
 
   /// Android bisa menutup aplikasi saat kamera terbuka. Ambil lagi fotonya.
@@ -147,9 +203,7 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
   }
 
   void _pesan(String teks) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(teks)));
+    showToast(context, teks);
   }
 
   Future<void> _pilihSumber() async {
@@ -227,7 +281,8 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
     }
     // image_picker menamai ulang file hasil kompres (mis. scaled_36.jpg),
     // jadi tampilkan nama yang mudah dikenali.
-    final nama = 'bukti_${widget.booking.kode}.${ext == 'jpeg' ? 'jpg' : ext}';
+    final nama =
+        'bukti_${_view?.code ?? 'booking'}.${ext == 'jpeg' ? 'jpg' : ext}';
     setState(() => _bukti = _Bukti(bytes, nama, ukuran));
   }
 
@@ -278,6 +333,32 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
     );
   }
 
+  Future<void> _kirimBukti(Booking b) async {
+    setState(() => _kirim = true);
+    final ok = await runAction(
+      context,
+      () => deps.bookings.submitProof(
+        b.id,
+        PaymentProofInput(
+          bytes: _bukti!.bytes,
+          transferredAmount: _nominalAngka!,
+          senderBank: _bank!,
+          senderAccountName: _namaPengirim.text.trim(),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    setState(() => _kirim = false);
+    if (ok) {
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        Routes.detailBooking,
+        ModalRoute.withName(Routes.penyewa),
+        arguments: b.id,
+      );
+    }
+  }
+
   /// Peringatan bila nominal berbeda dari tagihan. Tidak memblokir kirim:
   /// admin yang memutuskan, tapi penyewa diberi tahu lebih dulu.
   String? _selisihTeks(int tagihan) {
@@ -291,34 +372,60 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final b = widget.booking;
-    final total = rupiah(b.total);
+    final v = _view;
+    if (v == null) {
+      return Scaffold(
+        appBar: const TopBar(title: 'Pembayaran'),
+        body: _galat != null
+            ? Center(child: Text(errorMessage(_galat!)))
+            : const Center(child: CircularProgressIndicator()),
+      );
+    }
+    final b = v.booking;
+    if (v.status != BookingStatus.awaitingPayment) {
+      return Scaffold(
+        appBar: const TopBar(title: 'Pembayaran'),
+        body: Padding(
+          padding: const EdgeInsets.all(Gap.x16),
+          child: InfoBanner(
+            tone: BannerTone.warning,
+            title: 'Pembayaran tidak tersedia',
+            message:
+                'Booking ${v.code} sekarang berstatus ${StatusStyle.ofView(v).label}. Lihat detail booking.',
+          ),
+        ),
+      );
+    }
+    final ditolak = v.latestPayment?.status == PaymentStatus.rejected;
+    final batas =
+        (ditolak ? b.reuploadDeadline : null) ?? b.paymentDeadline ?? appNow();
+    final total = rupiah(b.totalAmount);
     final depan = total.substring(0, total.length - 3);
     final belakang = total.substring(total.length - 3);
 
     return Scaffold(
-      appBar: TopBar(
-        title: widget.ditolak ? 'Unggah ulang bukti' : 'Pembayaran',
-      ),
+      appBar: TopBar(title: ditolak ? 'Unggah ulang bukti' : 'Pembayaran'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(Gap.x16, 0, Gap.x16, Gap.x24),
         children: [
-          KodeHeader(kode: b.kode, status: BookingStatus.menungguPembayaran),
+          KodeHeader(kode: b.code, status: StatusStyle.ofView(v)),
           const SizedBox(height: Gap.x12),
-          if (widget.ditolak) ...[
-            const InfoBanner(
+          if (ditolak) ...[
+            InfoBanner(
               tone: BannerTone.danger,
               title: 'Bukti pembayaran ditolak',
-              message: 'Nominal di bukti Rp1.027.000, kurang Rp573. Transfer kekurangannya atau ulangi dengan nominal sampai 3 digit terakhir, lalu unggah bukti baru.',
+              message:
+                  '${v.latestPayment?.rejectReason ?? 'Bukti tidak sesuai.'} '
+                  'Unggah bukti baru (sisa ${BookingPolicy.maxReuploads - b.reuploadCount} kali).',
             ),
             const SizedBox(height: Gap.x12),
           ],
           InfoBanner(
             tone: BannerTone.warning,
             title: 'Sisa waktu bayar',
-            message: 'Batas: ${tanggalJam(_batas)}',
+            message: 'Batas: ${tanggalJam(batas)}',
             trailing: Countdown(
-              start: _sisa(_batas),
+              start: _sisa(batas),
               style: AppText.monoCode.copyWith(fontSize: 17),
             ),
           ),
@@ -358,11 +465,9 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                         label: 'Salin nominal',
                         onTap: () {
                           Clipboard.setData(
-                            ClipboardData(text: b.total.toString()),
+                            ClipboardData(text: b.totalAmount.toString()),
                           );
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Nominal $total disalin')),
-                          );
+                          showToast(context, 'Nominal $total disalin');
                         },
                       ),
                     ),
@@ -384,7 +489,7 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                   child: _rincian
                       ? Padding(
                           padding: const EdgeInsets.only(top: Gap.x16),
-                          child: RincianBiaya(booking: b, label: b.kode),
+                          child: RincianBiaya.forBooking(b, label: b.code),
                         )
                       : const SizedBox(width: double.infinity),
                 ),
@@ -405,7 +510,7 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                         children: [
                           Text('QRIS Rapatin', style: AppText.h2),
                           Text(
-                            'Nominal ${rupiah(b.total)}',
+                            'Nominal ${rupiah(b.totalAmount)}',
                             style: AppText.monoLabel,
                           ),
                         ],
@@ -431,14 +536,17 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                 ),
                 const SizedBox(height: Gap.x16),
                 Center(
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: Radii.mdAll,
-                      border: Border.all(color: AppColors.border),
+                  child: RepaintBoundary(
+                    key: _qrKey,
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: Radii.mdAll,
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: PaymentQr(amount: b.totalAmount),
                     ),
-                    child: PaymentQr(amount: b.total),
                   ),
                 ),
                 const SizedBox(height: Gap.x12),
@@ -449,12 +557,26 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                   ),
                 ),
                 const SizedBox(height: Gap.x12),
-                OutlinedButton.icon(
-                  onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('QRIS disimpan ke galeri')),
-                  ),
-                  icon: const Icon(LucideIcons300.download, size: 18),
-                  label: const Text('Simpan QRIS'),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _aksiQr(b.code, bagikan: false),
+                        icon: const Icon(LucideIcons300.download, size: 18),
+                        label: const Text('Simpan'),
+                      ),
+                    ),
+                    if (!kIsWeb) ...[
+                      const SizedBox(width: Gap.x8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _aksiQr(b.code, bagikan: true),
+                          icon: const Icon(LucideIcons300.share2, size: 18),
+                          label: const Text('Bagikan'),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ],
             ),
@@ -477,7 +599,7 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
           const SizedBox(height: Gap.x16),
           LabeledField(
             label: 'Nominal yang kamu transfer',
-            hint: rupiah(b.total, withPrefix: false),
+            hint: rupiah(b.totalAmount, withPrefix: false),
             controller: _nominal,
             icon: LucideIcons300.banknote,
             prefixText: 'Rp',
@@ -485,28 +607,28 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
             maxLength: 11,
             inputFormatters: const [RupiahInputFormatter()],
             onChanged: (_) => setState(() {}),
-            errorText: _selisihTeks(b.total),
+            errorText: _selisihTeks(b.totalAmount),
             helperText: 'Tulis sesuai bukti, sampai 3 digit terakhir.',
           ),
           const SizedBox(height: Gap.x16),
-          Text('Dibayar dari', style: AppText.bodyMedium),
-          const SizedBox(height: Gap.x8),
-          Wrap(
-            spacing: Gap.x8,
-            runSpacing: Gap.x8,
-            children: [
-              for (final bank in daftarBank)
-                PillChip(
-                  label: bank,
-                  selected: _bank == bank,
-                  onTap: () => setState(() => _bank = bank),
-                ),
-            ],
+          BankDropdown(
+            label: 'Dibayar dari',
+            value: _bank,
+            onChanged: (b) => setState(() => _bank = b),
           ),
           const SizedBox(height: Gap.x16),
-          const InfoBanner(
+          LabeledField(
+            label: 'Nama pemilik rekening',
+            hint: 'Sesuai nama di m-banking / e-wallet',
+            controller: _namaPengirim,
+            icon: LucideIcons300.user,
+            onChanged: (_) => setState(() {}),
+            helperText: 'Admin mencocokkan nama ini dengan mutasi.',
+          ),
+          const SizedBox(height: Gap.x16),
+          InfoBanner(
             icon: LucideIcons300.shieldCheck,
-            message: 'Setelah lunas, kamu bisa membatalkan dalam 2×24 jam (paling lambat 24 jam sebelum acara). Dana kembali penuh kecuali biaya layanan Rp3.000.',
+            message: BookingPolicy.copy.cancelPolicy,
           ),
         ],
       ),
@@ -515,39 +637,17 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
             ? 'Status jadi Menunggu verifikasi setelah dikirim'
             : 'Lengkapi bukti, nominal, dan bank pengirim',
         child: FilledButton(
-          onPressed: _lengkap
-              ? () => Navigator.pushNamedAndRemoveUntil(
-                  context,
-                  Routes.detailBooking,
-                  ModalRoute.withName(Routes.penyewa),
-                  arguments: b.copyWith(
-                    status: BookingStatus.menungguVerifikasi,
-                  ),
-                )
-              : null,
-          child: Text(
-            widget.ditolak ? 'Kirim ulang bukti' : 'Kirim bukti bayar',
-          ),
+          onPressed: _lengkap ? () => _kirimBukti(b) : null,
+          child: Text(ditolak ? 'Kirim ulang bukti' : 'Kirim bukti bayar'),
         ),
       ),
     );
   }
 }
 
-/// 14 · Bukti ditolak: layar pembayaran dengan banner galat.
-class BuktiDitolakScreen extends StatelessWidget {
-  const BuktiDitolakScreen({super.key, required this.booking, this.batasBayar});
-  final Booking booking;
-  final DateTime? batasBayar;
-
-  @override
-  Widget build(BuildContext context) =>
-      PembayaranScreen(booking: booking, ditolak: true, batasBayar: batasBayar);
-}
-
 /// Sisa waktu sampai [batas], minimal nol.
 Duration _sisa(DateTime batas) {
-  final d = batas.difference(DateTime.now());
+  final d = batas.difference(appNow());
   return d.isNegative ? Duration.zero : d;
 }
 

@@ -4,10 +4,8 @@ library;
 
 import 'package:json_annotation/json_annotation.dart';
 
-String _snake(String s) => s.replaceAllMapped(
-  RegExp(r'[A-Z]'),
-  (m) => '_${m[0]!.toLowerCase()}',
-);
+String _snake(String s) =>
+    s.replaceAllMapped(RegExp(r'[A-Z]'), (m) => '_${m[0]!.toLowerCase()}');
 
 /// Nilai yang dipakai di database untuk enum Dart ini.
 extension EnumWire on Enum {

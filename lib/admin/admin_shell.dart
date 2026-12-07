@@ -57,11 +57,30 @@ final _menu = <_Menu>[
     LucideIcons500.wallet,
     (s) => s.pencairanMenunggu.length,
   ),
+  _Menu(
+    '/sengketa',
+    'Sengketa',
+    LucideIcons300.shieldAlert,
+    LucideIcons500.shieldAlert,
+    (s) => s.sengketaTerbuka.length,
+  ),
   const _Menu(
     '/booking',
     'Semua booking',
     LucideIcons300.calendarDays,
     LucideIcons500.calendarDays,
+  ),
+  const _Menu(
+    '/force-majeure',
+    'Force majeure',
+    LucideIcons300.cloudLightning,
+    LucideIcons500.cloudLightning,
+  ),
+  const _Menu(
+    '/log',
+    'Log aktivitas',
+    LucideIcons300.scrollText,
+    LucideIcons500.scrollText,
   ),
   const _Menu(
     '/pengaturan/pembayaran',

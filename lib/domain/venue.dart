@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../core/clock_text.dart';
 import '../core/policy/business_clock.dart';
 import 'enums.dart';
 
@@ -144,18 +145,29 @@ abstract class Venue with _$Venue {
     closedWeekdays: closedWeekdays.toSet(),
   );
 
+  /// "Buka 10.00–22.00"
+  String get openLabel => 'Buka ${_hm(openMinute)}–${_hm(closeMinute)}';
+
+  /// Label promo terbaik yang aktif, mis. "Diskon 15% jam sepi".
+  String? get promoLabel {
+    final active = promos.where((p) => p.isActive);
+    if (active.isEmpty) return null;
+    final best = active.reduce((a, b) => a.percent >= b.percent ? a : b);
+    return 'Diskon ${best.percent}% ${best.name}';
+  }
+
   String get coverPhoto => photos.isEmpty ? '' : photos.first;
 
-  int get maxCapacity =>
-      rooms.isEmpty ? 0 : rooms.map((r) => r.capacityMax).reduce((a, b) => a > b ? a : b);
+  int get maxCapacity => rooms.isEmpty
+      ? 0
+      : rooms.map((r) => r.capacityMax).reduce((a, b) => a > b ? a : b);
 
   int get cheapestMinOrder => rooms.isEmpty
       ? 0
       : rooms.map((r) => r.minOrderPerPerson).reduce((a, b) => a < b ? a : b);
 
-  String get hoursLabel {
-    String f(int m) =>
-        '${(m ~/ 60).toString().padLeft(2, '0')}.${(m % 60).toString().padLeft(2, '0')}';
-    return '${f(openMinute)}–${f(closeMinute)}';
-  }
+  String get hoursLabel =>
+      '${jamDariMenit(openMinute)}–${jamDariMenit(closeMinute)}';
 }
+
+String _hm(int minute) => jamDariMenit(minute);

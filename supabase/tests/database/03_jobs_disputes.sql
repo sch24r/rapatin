@@ -110,7 +110,7 @@ select throws_ok(format($q$select tests.call(%L, $x$select public.request_resche
 select throws_ok(format($q$select tests.call(%L, $x$select public.respond_reschedule(%L, true)$x$)$q$, tests.partner(2), (select id from public.reschedule_requests where booking_id = pg_temp.b('rs'))), 'forbidden', 'mitra lain tidak boleh menyetujui');
 select lives_ok(format($q$select tests.call(%L, $x$select public.respond_reschedule(%L, true)$x$)$q$, tests.partner(1), (select id from public.reschedule_requests where booking_id = pg_temp.b('rs'))), 'mitra menyetujui');
 select is((select starts_at from public.bookings where id = pg_temp.b('rs')), tests.at(25, 14), 'jadwal pindah');
-select is((select cancel_deadline from public.bookings where id = pg_temp.b('rs')), tests.at(25, 14) - interval '48 hours', 'batas batal ikut jadwal baru');
+select is((select cancel_deadline from public.bookings where id = pg_temp.b('rs')), tests.at(25, 14) - interval '24 hours', 'batas batal ikut jadwal baru');
 select throws_ok(format($q$select tests.call(%L, $x$select public.request_reschedule(%L, tests.at(25, 17))$x$)$q$, tests.renter(1), (select v from ctx where k='rs')), 'reschedule_limit', 'maks 1× reschedule');
 
 -- Reschedule: mitra diam → lapsed, kuota tidak terpakai

@@ -29,7 +29,7 @@ abstract final class BookingPolicy {
   static const adminHoursLabel = '08.00–20.00 WIB';
 
   // Pembatalan
-  static const cancelDeadlineHours = 48;
+  static const cancelDeadlineHours = 24;
   static const refundSlaHours = 48;
 
   // Reschedule
@@ -62,7 +62,7 @@ class _Copy {
 
   String get cancelPolicy =>
       'Batal gratis sebelum lunas. Setelah lunas, bisa dibatalkan paling lambat '
-      '${BookingPolicy.cancelDeadlineHours ~/ 24} hari (H-2) sebelum acara. '
+      'H-1 (${BookingPolicy.cancelDeadlineHours} jam) sebelum acara; sebelum itu bisa kapan saja. '
       'Dana kembali penuh kecuali biaya layanan Rp3.000.';
 
   String get refundPolicy =>
@@ -70,13 +70,13 @@ class _Copy {
       '${BookingPolicy.refundSlaHours ~/ 24} hari ke rekening atas nama yang kamu isi.';
 
   String get lateCancelPolicy =>
-      'Lewat batas pembatalan (H-2), dana tidak dikembalikan dan menjadi hak mitra.';
+      'Lewat batas pembatalan (H-1), dana tidak dikembalikan dan menjadi hak mitra.';
 
   String get partnerCancelPolicy =>
       'Jika mitra membatalkan sepihak atau terjadi force majeure, kamu menerima refund 100%.';
 
   String get noRefundWarning =>
-      'Acara kurang dari 2 hari lagi: setelah lunas booking ini tidak bisa direfund.';
+      'Acara kurang dari 1 hari lagi: setelah lunas booking ini tidak bisa direfund.';
 
   String get reschedulePolicy =>
       'Ubah jadwal maksimal 1 kali sebelum batas pembatalan, ruang & durasi sama, '

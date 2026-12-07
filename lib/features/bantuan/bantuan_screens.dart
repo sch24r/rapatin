@@ -1,3 +1,5 @@
+import '../../core/di/service_locator.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -7,16 +9,17 @@ import '../../app.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
+import '../../core/policy/booking_policy.dart';
 import '../../widgets/common.dart';
 
 // ───────────────────────── Data bantuan ─────────────────────────
 
 typedef _Faq = (String tanya, String jawab);
 
-const _faqPenyewa = <_Faq>[
+final _faqPenyewa = <_Faq>[
   (
     'Bagaimana cara membayar booking?',
-    'Setelah mitra menerima booking, bayar penuh lewat QRIS Rapatin dalam 24 jam. Transfer nominal sampai 3 digit terakhir, lalu unggah bukti transfer di layar Pembayaran.',
+    '${BookingPolicy.copy.paymentWindowPolicy} Bayar lewat QRIS Rapatin dengan nominal tepat sampai 3 digit terakhir, lalu unggah bukti transfer beserta nama pemilik rekening pengirim di layar Pembayaran.',
   ),
   (
     'Kenapa nominalnya ada 3 digit unik?',
@@ -24,15 +27,24 @@ const _faqPenyewa = <_Faq>[
   ),
   (
     'Berapa lama verifikasi bukti bayar?',
-    'Admin mencocokkan nominal dan kode unik paling lama 1×24 jam. Status berubah jadi Lunas setelah terverifikasi.',
+    'Target ${BookingPolicy.adminVerifyTargetMinutes} menit pada jam kerja admin (${BookingPolicy.adminHoursLabel}). Status berubah jadi Lunas setelah terverifikasi dan kontak kafe terbuka.',
   ),
   (
     'Bukti bayar saya ditolak, harus apa?',
-    'Biasanya karena nominal tidak sesuai. Transfer kekurangannya atau ulangi dengan nominal sampai 3 digit terakhir, lalu unggah bukti baru.',
+    'Unggah ulang bukti yang benar dalam ${BookingPolicy.reuploadWindowMinutes} menit (maksimal ${BookingPolicy.maxReuploads} kali). Bila tidak, booking kedaluwarsa dan slot dibuka kembali.',
   ),
   (
     'Bisakah saya membatalkan booking?',
-    'Bisa, dalam 2×24 jam sejak lunas dan paling lambat 24 jam sebelum acara. Dana kembali penuh kecuali biaya layanan Rp3.000. Lewat masa itu, booking menjadi final.',
+    '${BookingPolicy.copy.cancelPolicy} ${BookingPolicy.copy.lateCancelPolicy} ${BookingPolicy.copy.refundPolicy}',
+  ),
+  (
+    'Bagaimana jika mitra membatalkan atau terjadi force majeure?',
+    BookingPolicy.copy.partnerCancelPolicy,
+  ),
+  ('Bisakah mengubah jadwal?', BookingPolicy.copy.reschedulePolicy),
+  (
+    'Ada masalah saat acara berlangsung, apa yang harus saya lakukan?',
+    BookingPolicy.copy.disputePolicy,
   ),
   (
     'Bagaimana mengganti organisasi?',
@@ -40,18 +52,15 @@ const _faqPenyewa = <_Faq>[
   ),
 ];
 
-const _faqMitra = <_Faq>[
+final _faqMitra = <_Faq>[
   (
     'Berapa lama saya harus membalas booking masuk?',
-    'Usahakan membalas dalam 15 menit. Penyewa baru bisa membayar setelah kamu menerima booking.',
+    'Balas dalam ${BookingPolicy.partnerResponseBusinessMinutes} menit jam buka kafe (pengingat di menit ke-${BookingPolicy.partnerResponseReminderMinutes}). Bila diam, booking kedaluwarsa. Penyewa baru bisa membayar setelah kamu menerima booking.',
   ),
-  (
-    'Kapan dana booking dicairkan?',
-    'Setelah masa pembatalan penyewa berakhir dan booking menjadi final, dana diteruskan ke rekening pencairanmu dalam 2×24 jam.',
-  ),
+  ('Kapan dana booking dicairkan?', BookingPolicy.copy.payoutPolicy),
   (
     'Berapa potongan dari Rapatin?',
-    'Fee flat Rp20.000 per booking, dipotong dari pendapatan kotor (sewa ruang + minimum order).',
+    'Fee flat Rp${BookingPolicy.partnerFee ~/ 1000}.000 per booking, dipotong dari pendapatan kotor (sewa ruang + minimum order).',
   ),
   (
     'Bagaimana menutup jam yang tidak tersedia?',
@@ -76,7 +85,7 @@ const _saranMitra = [
 ];
 
 class _Pesan {
-  _Pesan(this.teks, {required this.dariSaya}) : waktu = DateTime.now();
+  _Pesan(this.teks, {required this.dariSaya}) : waktu = appNow();
   final String teks;
   final bool dariSaya;
   final DateTime waktu;

@@ -62,11 +62,6 @@ abstract class Booking with _$Booking {
     discount: discount,
     uniqueCode: uniqueCode,
   );
-
-  bool get canCancelWithRefund =>
-      status == BookingStatus.paid &&
-      cancelDeadline != null &&
-      DateTime.now().isBefore(cancelDeadline!);
 }
 
 @freezed
