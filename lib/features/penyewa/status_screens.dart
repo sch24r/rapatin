@@ -7,18 +7,19 @@ import '../../widgets/toast.dart';
 import '../../core/validators.dart';
 
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app.dart';
 import '../../widgets/bank_dropdown.dart';
 import '../../core/di/service_locator.dart';
+import '../../core/evidence_picker.dart';
 import '../../core/format.dart';
 import '../../core/policy/booking_policy.dart';
 import '../../core/policy/booking_rules.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
+import '../../data/repositories/repositories.dart';
 import '../../domain/bank_account.dart';
 import '../../domain/booking.dart';
 import '../../domain/enums.dart';
@@ -131,7 +132,7 @@ class _DetailBody extends StatelessWidget {
             tone: BannerTone.warning,
             title: 'Menunggu konfirmasi mitra',
             message:
-                'Mitra membalas sebelum ${tanggalJam(b.responseDeadline)} (60 menit jam buka). '
+                'Mitra membalas sebelum ${tanggalJam(b.responseDeadline)} (${BookingPolicy.partnerResponseBusinessMinutes} menit jam buka). '
                 'Kamu dapat notifikasi saat diterima.',
           ),
           const SizedBox(height: Gap.x12),
@@ -242,12 +243,20 @@ class _DetailBody extends StatelessWidget {
           b.endsAt,
         );
         return [
-          FilledButton.icon(
-            onPressed: () =>
-                Navigator.pushNamed(context, Routes.rating, arguments: b.id),
-            icon: const Icon(LucideIcons300.star, size: 18),
-            label: const Text('Beri rating'),
-          ),
+          if (view.rating case final r?)
+            InfoBanner(
+              tone: BannerTone.success,
+              icon: LucideIcons300.star,
+              title: 'Kamu memberi ${r.value} bintang',
+              message: r.comment ?? 'Terima kasih atas ulasanmu.',
+            )
+          else
+            FilledButton.icon(
+              onPressed: () =>
+                  Navigator.pushNamed(context, Routes.rating, arguments: b.id),
+              icon: const Icon(LucideIcons300.star, size: 18),
+              label: const Text('Beri rating'),
+            ),
           if (disputeOpen && _myDispute == null) ...[
             const SizedBox(height: Gap.x8),
             _disputeButton(context),
@@ -444,7 +453,7 @@ class _DetailBody extends StatelessWidget {
 
   Future<void> _dispute(BuildContext context) async {
     final result =
-        await showModalBottomSheet<({String text, List<String> paths})>(
+        await showModalBottomSheet<({String text, List<EvidenceFile> files})>(
           context: context,
           isScrollControlled: true,
           useSafeArea: true,
@@ -453,7 +462,7 @@ class _DetailBody extends StatelessWidget {
     if (result == null || !context.mounted) return;
     await runAction(
       context,
-      () => deps.bookings.openDispute(b.id, result.text, result.paths),
+      () => deps.bookings.openDispute(b.id, result.text, result.files),
       done:
           'Laporan terkirim. Mitra menanggapi dalam ${BookingPolicy.disputePartnerRespondHours} jam.',
     );
@@ -682,7 +691,7 @@ class _DisputeSheet extends StatefulWidget {
 
 class _DisputeSheetState extends State<_DisputeSheet> {
   final _text = TextEditingController();
-  final _files = <XFile>[];
+  final _files = <EvidenceFile>[];
 
   @override
   void dispose() {
@@ -692,11 +701,7 @@ class _DisputeSheetState extends State<_DisputeSheet> {
 
   Future<void> _tambah() async {
     if (_files.length >= BookingPolicy.disputeMaxPhotos) return;
-    final f = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 2000,
-      imageQuality: 85,
-    );
+    final f = await pickEvidence(context);
     if (f != null && mounted) setState(() => _files.add(f));
   }
 
@@ -755,10 +760,7 @@ class _DisputeSheetState extends State<_DisputeSheet> {
               onPressed: _siap
                   ? () => Navigator.pop(context, (
                       text: _text.text.trim(),
-                      paths: [
-                        for (final f in _files)
-                          'dispute-evidence/${widget.bookingCode}/${f.name}',
-                      ],
+                      files: List.of(_files),
                     ))
                   : null,
               child: const Text('Kirim laporan'),

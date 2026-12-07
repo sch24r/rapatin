@@ -183,7 +183,7 @@ class _DetailTempatScreenState extends State<DetailTempatScreen> {
                         onTap: () => Navigator.pushNamed(
                           context,
                           Routes.pilihSlot,
-                          arguments: v,
+                          arguments: (venue: v, roomId: r.id),
                         ),
                       ),
                       const SizedBox(height: Gap.x8),
@@ -215,7 +215,7 @@ class _DetailTempatScreenState extends State<DetailTempatScreen> {
                             ),
                             (
                               LucideIcons300.clock,
-                              'Datang paling cepat 15 menit sebelum slot dimulai.',
+                              'Datang paling cepat ${BookingPolicy.checkInOpensBeforeMinutes} menit sebelum slot dimulai.',
                             ),
                             (
                               LucideIcons300.calendarX,

@@ -11,18 +11,22 @@ import '../../app.dart';
 import '../shared/notifications.dart';
 import '../../core/photo_store.dart';
 import '../../core/format.dart';
+import '../../core/policy/booking_policy.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../data/filter_pencarian.dart';
+import '../../domain/account.dart';
 import '../../domain/enums.dart';
 import '../../domain/venue.dart';
 import '../../core/di/service_locator.dart';
 import 'renter_data.dart';
 import '../../widgets/cards.dart';
 import '../../widgets/common.dart';
+import '../../widgets/live.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/foto_profil.dart';
 import '../../widgets/nav_bar.dart';
+import '../../widgets/ubah_sandi_dialog.dart';
 
 /// Kerangka peran Penyewa: Beranda, Cari, Booking, Akun.
 class PenyewaShell extends StatefulWidget {
@@ -41,11 +45,15 @@ class _PenyewaShellState extends State<PenyewaShell> {
     FilterPencarian.awal(appNow()),
   );
 
+  /// Chip cepat di tab Cari (Semua / Promo / …), dibagi dengan Beranda.
+  final _chip = ValueNotifier<String>('Semua');
+
   void _go(int i) => setState(() => _tab = i);
 
   @override
   void dispose() {
     _filter.dispose();
+    _chip.dispose();
     super.dispose();
   }
 
@@ -61,12 +69,16 @@ class _PenyewaShellState extends State<PenyewaShell> {
             BerandaTab(
               filter: _filter,
               onCari: () => _go(1),
+              onLihatPromo: () {
+                _chip.value = 'Promo';
+                _go(1);
+              },
               onBooking: () => _go(2),
             ),
             // Tab utama tidak memakai tombol back (sama dengan sisi mitra);
             // tombol back Android tetap kembali ke Beranda.
-            CariTab(filter: _filter),
-            const BookingSayaTab(),
+            CariTab(filter: _filter, chip: _chip),
+            BookingSayaTab(onCari: () => _go(1)),
             const AkunPenyewaTab(),
           ],
         ),
@@ -108,22 +120,34 @@ class BerandaTab extends StatelessWidget {
     super.key,
     required this.filter,
     required this.onCari,
+    required this.onLihatPromo,
     required this.onBooking,
   });
   final ValueNotifier<FilterPencarian> filter;
   final VoidCallback onCari;
+  final VoidCallback onLihatPromo;
   final VoidCallback onBooking;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: renterData,
-    builder: (context, _) => _content(context),
+    builder: (context, _) => DataGate(
+      loading: renterData.loading,
+      error: renterData.error,
+      hasData: renterData.hasData,
+      onRetry: renterData.refresh,
+      builder: _content,
+    ),
   );
 
   Widget _content(BuildContext context) {
     final data = renterData;
     final b = data.next;
     final semuaVenue = data.venues;
+    final promoVenues = [
+      for (final v in semuaVenue)
+        if (v.promoLabel != null) v,
+    ];
     return SafeArea(
       bottom: false,
       child: ListView(
@@ -220,40 +244,40 @@ class BerandaTab extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: Gap.x16),
             child: _QuickSearchCard(filter: filter, onCari: onCari),
           ),
-          const SizedBox(height: Gap.x24),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Gap.x16),
-            child: SectionHeader(
-              title: 'Promo jam sepi',
-              action: 'Lihat semua',
-              onAction: onCari,
+          if (promoVenues.isNotEmpty) ...[
+            const SizedBox(height: Gap.x24),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Gap.x16),
+              child: SectionHeader(
+                title: 'Promo jam sepi',
+                action: 'Lihat semua',
+                onAction: onLihatPromo,
+              ),
             ),
-          ),
-          const SizedBox(height: Gap.x8),
-          SizedBox(
-            height: 272,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(Gap.x16, 0, Gap.x16, Gap.x8),
-              itemCount: semuaVenue.where((v) => v.promoLabel != null).length,
-              separatorBuilder: (_, _) => const SizedBox(width: Gap.x12),
-              itemBuilder: (context, i) {
-                final v = semuaVenue
-                    .where((v) => v.promoLabel != null)
-                    .elementAt(i);
-                return VenueCard(
-                  venue: v,
-                  width: 260,
-                  photoHeight: 136,
-                  onTap: () => Navigator.pushNamed(
-                    context,
-                    Routes.detailTempat,
-                    arguments: v,
-                  ),
-                );
-              },
+            const SizedBox(height: Gap.x8),
+            SizedBox(
+              height: 272,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(Gap.x16, 0, Gap.x16, Gap.x8),
+                itemCount: promoVenues.length,
+                separatorBuilder: (_, _) => const SizedBox(width: Gap.x12),
+                itemBuilder: (context, i) {
+                  final v = promoVenues[i];
+                  return VenueCard(
+                    venue: v,
+                    width: 260,
+                    photoHeight: 136,
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      Routes.detailTempat,
+                      arguments: v,
+                    ),
+                  );
+                },
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: Gap.x20),
           // Daftar ringkas (bukan kartu foto besar) supaya tidak terasa
           // mengulang carousel promo di atasnya; menyebut ruang yang muat.
@@ -453,26 +477,12 @@ class _QuickSearchCard extends StatelessWidget {
   final ValueNotifier<FilterPencarian> filter;
   final VoidCallback onCari;
 
-  /// Pencarian terakhir: (label chip, kriteria).
-  static List<(String, FilterPencarian)> _terakhir() {
-    final n = appNow();
-    DateTime hari(int d) => DateTime(n.year, n.month, n.day + d);
-    return [
-      _riwayat(25, hari(3), 19, WaktuRapat.malam),
-      _riwayat(12, hari(4), 15, WaktuRapat.sore),
-      _riwayat(40, hari(9), 13, WaktuRapat.siang),
-    ];
+  /// Label chip pencarian terakhir, mis. "25 orang · Sen 19.00".
+  static String _label(FilterPencarian f) {
+    final w = f.waktu;
+    final jamTeks = w == null ? 'Semua jam' : jam(w.mulai);
+    return '${f.orang} orang · ${namaHari[f.tanggal.weekday - 1]} $jamTeks';
   }
-
-  static (String, FilterPencarian) _riwayat(
-    int orang,
-    DateTime tanggal,
-    int jamMulai,
-    WaktuRapat waktu,
-  ) => (
-    '$orang orang · ${namaHari[tanggal.weekday - 1]} ${jam(jamMulai)}',
-    FilterPencarian(orang: orang, tanggal: tanggal, waktu: waktu),
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -518,52 +528,75 @@ class _QuickSearchCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: Gap.x12),
-            FilledButton(onPressed: onCari, child: const Text('Cari tempat')),
-            const SizedBox(height: Gap.x12),
-            Text(
-              'Pencarian terakhir',
-              style: AppText.caption.copyWith(fontSize: 13),
+            FilledButton(
+              onPressed: () {
+                renterData.addRecentSearch(filter.value);
+                onCari();
+              },
+              child: const Text('Cari tempat'),
             ),
-            const SizedBox(height: Gap.x8),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.only(bottom: Gap.x8),
-              child: Row(
-                children: [
-                  for (final (label, kriteria) in _terakhir())
-                    Padding(
-                      padding: const EdgeInsets.only(right: Gap.x8),
-                      child: ActionChip(
-                        onPressed: () {
-                          filter.value = kriteria;
-                          onCari();
-                        },
-                        avatar: const Icon(
-                          LucideIcons300.repeat,
-                          size: 16,
-                          color: AppColors.primary,
-                        ),
-                        label: Text(label, style: AppText.label),
-                        backgroundColor: AppColors.surfaceMuted,
-                        side: BorderSide.none,
-                        shape: const StadiumBorder(),
-                      ),
-                    ),
-                ],
-              ),
+            ValueListenableBuilder<List<FilterPencarian>>(
+              valueListenable: renterData.recentSearches,
+              builder: (context, recent, _) => recent.isEmpty
+                  ? const SizedBox.shrink()
+                  : _terakhirBagian(recent),
             ),
           ],
         ),
       ),
     );
   }
+
+  Widget _terakhirBagian(List<FilterPencarian> recent) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const SizedBox(height: Gap.x12),
+      Text('Pencarian terakhir', style: AppText.caption.copyWith(fontSize: 13)),
+      const SizedBox(height: Gap.x8),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.only(bottom: Gap.x8),
+        child: Row(
+          children: [
+            for (final kriteria in recent)
+              Padding(
+                padding: const EdgeInsets.only(right: Gap.x8),
+                child: ActionChip(
+                  onPressed: () {
+                    filter.value = kriteria;
+                    onCari();
+                  },
+                  avatar: const Icon(
+                    LucideIcons300.repeat,
+                    size: 16,
+                    color: AppColors.primary,
+                  ),
+                  label: Text(_label(kriteria), style: AppText.label),
+                  backgroundColor: AppColors.surfaceMuted,
+                  side: BorderSide.none,
+                  shape: const StadiumBorder(),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ],
+  );
 }
 
 // ───────────────────────── 08 · Cari & hasil ─────────────────────────
 
 class CariTab extends StatefulWidget {
-  const CariTab({super.key, required this.filter, this.onBack});
+  const CariTab({
+    super.key,
+    required this.filter,
+    required this.chip,
+    this.onBack,
+  });
   final ValueNotifier<FilterPencarian> filter;
+
+  /// Chip cepat aktif; dibagi dengan Beranda ("Lihat semua" promo).
+  final ValueNotifier<String> chip;
   final VoidCallback? onBack;
 
   @override
@@ -572,10 +605,22 @@ class CariTab extends StatefulWidget {
 
 class _CariTabState extends State<CariTab> {
   final _q = TextEditingController();
-  String _chip = 'Semua';
+  String get _chip => widget.chip.value;
+  set _chip(String v) => widget.chip.value = v;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.chip.addListener(_onChip);
+  }
+
+  void _onChip() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void dispose() {
+    widget.chip.removeListener(_onChip);
     _q.dispose();
     super.dispose();
   }
@@ -973,8 +1018,11 @@ class _FilterSheetState extends State<_FilterSheet> {
 // ───────────────────────── 19 · Booking saya ─────────────────────────
 
 class BookingSayaTab extends StatefulWidget {
-  const BookingSayaTab({super.key, this.onBack});
+  const BookingSayaTab({super.key, this.onBack, this.onCari});
   final VoidCallback? onBack;
+
+  /// Pindah ke tab Cari (tombol di keadaan kosong).
+  final VoidCallback? onCari;
 
   @override
   State<BookingSayaTab> createState() => _BookingSayaTabState();
@@ -986,7 +1034,13 @@ class _BookingSayaTabState extends State<BookingSayaTab> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: renterData,
-    builder: (context, _) => _content(context),
+    builder: (context, _) => DataGate(
+      loading: renterData.loading,
+      error: renterData.error,
+      hasData: renterData.hasData,
+      onRetry: renterData.refresh,
+      builder: _content,
+    ),
   );
 
   Widget _content(BuildContext context) {
@@ -1034,7 +1088,7 @@ class _BookingSayaTabState extends State<BookingSayaTab> {
               title: 'Belum ada booking',
               message: 'Cari tempat rapat untuk panitiamu, slipnya akan muncul di sini.',
               action: 'Cari tempat',
-              onAction: () {},
+              onAction: widget.onCari,
             ),
           for (final b in list) ...[
             BookingCard(
@@ -1047,7 +1101,8 @@ class _BookingSayaTabState extends State<BookingSayaTab> {
               action: _seg == 1
                   ? Row(
                       children: [
-                        if (b.status == BookingStatus.completed) ...[
+                        if (b.status == BookingStatus.completed &&
+                            b.rating == null) ...[
                           Expanded(
                             child: OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
@@ -1128,9 +1183,9 @@ class AkunPenyewaTab extends StatelessWidget {
                   children: [
                     AvatarProfil(
                       inisial: p.initials,
-                      foto: p.avatarPath == null
+                      image: p.avatarPath == null
                           ? null
-                          : photoStore.get(p.avatarPath!),
+                          : photoProvider(p.avatarPath!),
                     ),
                     const SizedBox(width: Gap.x16),
                     Expanded(
@@ -1196,6 +1251,11 @@ class AkunPenyewaTab extends StatelessWidget {
                   onTap: () => Navigator.pushNamed(context, Routes.notifikasi),
                 ),
                 MenuTile(
+                  icon: LucideIcons300.keyRound,
+                  title: 'Ubah kata sandi',
+                  onTap: () => showUbahSandiDialog(context),
+                ),
+                MenuTile(
                   icon: LucideIcons300.fileText,
                   title: 'Kebijakan pembatalan & refund',
                   onTap: () => _kebijakan(context),
@@ -1216,11 +1276,23 @@ class AkunPenyewaTab extends StatelessWidget {
           const SizedBox(height: Gap.x16),
           AppCard(
             padding: EdgeInsets.zero,
-            child: MenuTile(
-              icon: LucideIcons300.logOut,
-              title: 'Keluar',
-              danger: true,
-              onTap: () => konfirmasiKeluar(context),
+            child: Column(
+              children: [
+                MenuTile(
+                  icon: LucideIcons300.logOut,
+                  title: 'Keluar',
+                  danger: true,
+                  onTap: () => konfirmasiKeluar(context),
+                ),
+                MenuTile(
+                  icon: LucideIcons300.userX,
+                  title: 'Hapus akun',
+                  subtitle:
+                      'Data pribadi dihapus, riwayat booking tetap tercatat',
+                  danger: true,
+                  onTap: () => konfirmasiHapusAkun(context),
+                ),
+              ],
             ),
           ),
         ],
@@ -1251,12 +1323,11 @@ class AkunPenyewaTab extends StatelessWidget {
               ],
             ),
             const SizedBox(height: Gap.x12),
-            for (final t in const [
+            for (final t in [
               'Pembayaran penuh lewat QRIS Rapatin, lalu diverifikasi admin.',
-              'Masa pembatalan 2×24 jam sejak lunas, paling lambat 24 jam sebelum acara.',
-              'Batal dalam masa itu: dana kembali penuh, kecuali biaya layanan Rp3.000.',
-              'Refund ditransfer admin paling lambat 2×24 jam ke rekening yang kamu isi saat membatalkan.',
-              'Lewat masa itu, booking menjadi final dan dana diteruskan ke mitra.',
+              BookingPolicy.copy.cancelPolicy,
+              BookingPolicy.copy.refundPolicy,
+              BookingPolicy.copy.lateCancelPolicy,
             ])
               Padding(
                 padding: const EdgeInsets.only(bottom: Gap.x8),
@@ -1299,7 +1370,36 @@ Future<void> konfirmasiKeluar(BuildContext context) async {
     confirmLabel: 'Keluar',
     destructive: true,
   );
-  if (ok && context.mounted) {
+  if (!ok) return;
+  try {
+    await deps.auth.signOut();
+  } catch (_) {
+    // Tetap keluar dari UI; sesi lokal dibersihkan oleh repository.
+  }
+  if (context.mounted) {
+    Navigator.pushNamedAndRemoveUntil(context, Routes.peran, (_) => false);
+  }
+}
+
+/// Hapus akun (anonimkan + arsip). Ditolak server bila masih ada booking
+/// berjalan atau dana mitra belum cair; pesannya ditampilkan apa adanya.
+Future<void> konfirmasiHapusAkun(BuildContext context) async {
+  final ok = await confirmDialog(
+    context,
+    title: 'Hapus akunmu?',
+    message:
+        'Nama, kontak, foto, dan rekeningmu dihapus dan akun tidak bisa dipakai masuk lagi. '
+        'Riwayat booking dan transaksi tetap tersimpan untuk pembukuan.',
+    confirmLabel: 'Hapus akun',
+    destructive: true,
+  );
+  if (!ok || !context.mounted) return;
+  final berhasil = await runAction(
+    context,
+    deps.auth.deleteAccount,
+    done: 'Akunmu sudah dihapus.',
+  );
+  if (berhasil && context.mounted) {
     Navigator.pushNamedAndRemoveUntil(context, Routes.peran, (_) => false);
   }
 }
@@ -1317,6 +1417,23 @@ Future<void> showPilihOrganisasiSheet(BuildContext context) async {
 
 class _PilihOrganisasiSheet extends StatelessWidget {
   const _PilihOrganisasiSheet();
+
+  Future<void> _hapus(BuildContext context, Organization org) async {
+    final ok = await confirmDialog(
+      context,
+      title: 'Hapus ${org.name}?',
+      message: 'Organisasi disembunyikan dari daftar. Booking lamamu tetap tercatat atas nama organisasi ini.',
+      confirmLabel: 'Hapus',
+      destructive: true,
+    );
+    if (!ok || !context.mounted) return;
+    final berhasil = await runAction(
+      context,
+      () => deps.organizations.archive(org.id),
+      done: 'Organisasi dihapus.',
+    );
+    if (berhasil) await renterData.refresh();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1440,6 +1557,18 @@ class _PilihOrganisasiSheet extends StatelessWidget {
                                         ? AppColors.primary
                                         : AppColors.textMuted,
                                   ),
+                                  // Organisasi terakhir tidak bisa dihapus:
+                                  // booking selalu butuh satu organisasi.
+                                  if (list.length > 1)
+                                    IconButton(
+                                      tooltip: 'Hapus organisasi',
+                                      icon: const Icon(
+                                        LucideIcons300.trash2,
+                                        size: 20,
+                                        color: AppColors.danger,
+                                      ),
+                                      onPressed: () => _hapus(context, org),
+                                    ),
                                 ],
                               ),
                             ),

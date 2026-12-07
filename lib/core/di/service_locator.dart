@@ -5,6 +5,8 @@ import '../../data/dummy/in_memory_repositories.dart';
 import '../../data/dummy/seed_data.dart';
 import '../../data/repositories/repositories.dart';
 import '../config/app_config.dart';
+import '../photo_store.dart';
+import '../storage/file_storage.dart';
 
 /// Kumpulan dependensi aplikasi. Semua ViewModel memintanya lewat `get_it`
 /// (di luar widget tree) atau `Provider` (di dalam).
@@ -17,8 +19,11 @@ class AppDependencies {
     required this.bookings,
     required this.payouts,
     required this.notifications,
+    required this.favorites,
     required this.settings,
     required this.admin,
+    required this.support,
+    required this.storage,
     this.backend,
   });
 
@@ -29,8 +34,11 @@ class AppDependencies {
   final BookingRepository bookings;
   final PayoutRepository payouts;
   final NotificationRepository notifications;
+  final FavoriteRepository favorites;
   final SettingsRepository settings;
   final AdminRepository admin;
+  final SupportRepository support;
+  final FileStorage storage;
 
   /// Hanya ada pada mode dummy; dipakai panel dev untuk memajukan jam.
   final InMemoryBackend? backend;
@@ -57,8 +65,11 @@ class AppDependencies {
       bookings: InMemoryBookingRepository(db, auth),
       payouts: InMemoryPayoutRepository(db, auth),
       notifications: InMemoryNotificationRepository(db, auth),
+      favorites: InMemoryFavoriteRepository(db, auth),
       settings: InMemorySettingsRepository(db),
       admin: InMemoryAdminRepository(db, auth),
+      support: InMemorySupportRepository(db, auth),
+      storage: InMemoryFileStorage(photoStore),
       backend: db,
     );
   }
@@ -73,9 +84,9 @@ void setupLocator({AppConfig? config, AppDependencies? deps}) {
   }
   final cfg = config ?? AppConfig.fromEnvironment();
   // Integrasi Supabase menyusul: saat ini selalu backend dummy.
-  getIt.registerSingleton<AppDependencies>(
-    deps ?? AppDependencies.dummy(config: cfg),
-  );
+  final d = deps ?? AppDependencies.dummy(config: cfg);
+  getIt.registerSingleton<AppDependencies>(d);
+  photoResolver = d.storage.imageOf;
 }
 
 AppDependencies get deps => getIt<AppDependencies>();

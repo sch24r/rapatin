@@ -144,6 +144,21 @@ abstract class Payout with _$Payout {
   DateTime get adminDeadline => BookingRules.payoutAdminDeadline(readyAt);
 }
 
+/// Ulasan penyewa untuk booking yang selesai (satu per booking).
+@freezed
+abstract class Rating with _$Rating {
+  const factory Rating({
+    required String id,
+    required String bookingId,
+    required int value,
+    @Default([]) List<String> labels,
+    String? comment,
+    required DateTime createdAt,
+  }) = _Rating;
+
+  factory Rating.fromJson(Map<String, dynamic> json) => _$RatingFromJson(json);
+}
+
 @freezed
 abstract class Dispute with _$Dispute {
   const Dispute._();
@@ -222,6 +237,9 @@ abstract class BookingView with _$BookingView {
     Payout? payout,
     @Default([]) List<Dispute> disputes,
     RescheduleRequest? reschedule,
+
+    /// Ulasan penyewa; null bila belum dinilai.
+    Rating? rating,
 
     /// Hanya terisi bila booking sudah lunas (kontak disembunyikan sebelumnya).
     VenueContact? contact,

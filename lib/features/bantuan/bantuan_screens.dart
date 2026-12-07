@@ -1,12 +1,14 @@
 import '../../core/di/service_locator.dart';
 
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app.dart';
+import '../../core/errors.dart';
 import '../../core/format.dart';
+import '../../data/repositories/repositories.dart';
+import '../../widgets/live.dart';
+import '../../widgets/toast.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/policy/booking_policy.dart';
@@ -83,24 +85,6 @@ const _saranMitra = [
   'Ubah rekening pencairan',
   'Penyewa tidak datang',
 ];
-
-class _Pesan {
-  _Pesan(this.teks, {required this.dariSaya}) : waktu = appNow();
-  final String teks;
-  final bool dariSaya;
-  final DateTime waktu;
-}
-
-/// Riwayat chat per peran, bertahan selama aplikasi berjalan.
-final _riwayat = {
-  for (final p in Peran.values)
-    p: ValueNotifier<List<_Pesan>>([
-      _Pesan(
-        'Halo, ada yang bisa kami bantu? Ceritakan kendalamu, sertakan kode booking bila ada.',
-        dariSaya: false,
-      ),
-    ]),
-};
 
 // ───────────────────────── Pusat bantuan ─────────────────────────
 
@@ -223,14 +207,12 @@ class ChatAdminScreen extends StatefulWidget {
 class _ChatAdminScreenState extends State<ChatAdminScreen> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
-  Timer? _balas;
-  bool _mengetik = false;
-
-  ValueNotifier<List<_Pesan>> get _pesan => _riwayat[widget.peran]!;
+  bool _mengirim = false;
+  String? _terbaca;
+  int _jumlahTampil = 0;
 
   @override
   void dispose() {
-    _balas?.cancel();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
@@ -247,157 +229,186 @@ class _ChatAdminScreenState extends State<ChatAdminScreen> {
     });
   }
 
-  void _kirim([String? teks]) {
+  Future<void> _kirim(SupportThread? thread, [String? teks]) async {
     final t = (teks ?? _input.text).trim();
-    if (t.isEmpty) return;
-    _input.clear();
-    _pesan.value = [..._pesan.value, _Pesan(t, dariSaya: true)];
-    setState(() => _mengetik = true);
-    _gulirKeBawah();
-
-    // Simulasi balasan admin sampai backend chat (Supabase Realtime) tersambung.
-    _balas?.cancel();
-    _balas = Timer(const Duration(milliseconds: 1400), () {
-      if (!mounted) return;
-      _pesan.value = [
-        ..._pesan.value,
-        _Pesan(
-          'Terima kasih, pesanmu sudah kami terima. Admin Rapatin akan membalas di chat ini.',
-          dariSaya: false,
-        ),
-      ];
-      setState(() => _mengetik = false);
+    if (t.isEmpty || _mengirim) return;
+    setState(() => _mengirim = true);
+    try {
+      if (thread == null) {
+        await deps.support.open(
+          subject: teks ?? (t.length > 60 ? t.substring(0, 60) : t),
+          body: t,
+        );
+      } else {
+        await deps.support.send(thread.id, t);
+      }
+      _input.clear();
       _gulirKeBawah();
-    });
+    } catch (e) {
+      if (mounted) showToast(context, errorMessage(e));
+    } finally {
+      if (mounted) setState(() => _mengirim = false);
+    }
+  }
+
+  /// Tandai balasan admin terbaca sekali per perubahan jumlah pesan.
+  void _tandaiTerbaca(SupportThread t) {
+    if (t.unreadForUser == 0) return;
+    final kunci = '${t.id}:${t.messages.length}';
+    if (_terbaca == kunci) return;
+    _terbaca = kunci;
+    deps.support.markRead(t.id);
   }
 
   @override
   Widget build(BuildContext context) {
     final saran = widget.peran == Peran.mitra ? _saranMitra : _saranPenyewa;
-    return Scaffold(
-      appBar: const TopBar(title: 'Chat admin'),
-      body: Column(
-        children: [
-          Expanded(
-            child: ValueListenableBuilder<List<_Pesan>>(
-              valueListenable: _pesan,
-              builder: (context, daftar, _) => ListView(
-                controller: _scroll,
-                padding: const EdgeInsets.fromLTRB(
-                  Gap.x16,
-                  0,
-                  Gap.x16,
-                  Gap.x16,
-                ),
-                children: [
-                  const InfoBanner(
-                    tone: BannerTone.warning,
-                    title: 'Simulasi demo',
-                    message: 'Balasan admin masih otomatis karena backend chat belum tersambung.',
+    return Live<List<SupportThread>>(
+      load: deps.support.mine,
+      changes: [deps.support.changes],
+      builder: (context, threads, _) {
+        final thread = threads.isEmpty ? null : threads.first;
+        if (thread != null) {
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => _tandaiTerbaca(thread),
+          );
+          if (thread.messages.length != _jumlahTampil) {
+            _jumlahTampil = thread.messages.length;
+            _gulirKeBawah();
+          }
+        }
+        return Scaffold(
+          appBar: const TopBar(title: 'Chat admin'),
+          body: Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  controller: _scroll,
+                  padding: const EdgeInsets.fromLTRB(
+                    Gap.x16,
+                    Gap.x8,
+                    Gap.x16,
+                    Gap.x16,
                   ),
-                  const SizedBox(height: Gap.x16),
-                  for (final p in daftar) _Gelembung(pesan: p),
-                  if (_mengetik)
-                    Padding(
-                      padding: const EdgeInsets.only(top: Gap.x8),
-                      child: Text(
-                        'Admin sedang mengetik…',
-                        style: AppText.caption,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          // Scrollbar memakai padding sistem (gesture bar) dari MediaQuery,
-          // jadi tanpa removePadding ia naik dan menimpa chip.
-          MediaQuery.removePadding(
-            context: context,
-            removeBottom: true,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(Gap.x16, 0, Gap.x16, Gap.x12),
-              child: Row(
-                children: [
-                  for (final s in saran)
-                    Padding(
-                      padding: const EdgeInsets.only(right: Gap.x8),
-                      child: ActionChip(
-                        onPressed: () => _kirim(s),
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        label: Text(s, style: AppText.label),
-                        backgroundColor: AppColors.surfaceMuted,
-                        side: BorderSide.none,
-                        shape: const StadiumBorder(),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          DecoratedBox(
-            decoration: const BoxDecoration(
-              color: AppColors.card,
-              border: Border(top: BorderSide(color: AppColors.border)),
-            ),
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  Gap.x16,
-                  Gap.x8,
-                  Gap.x8,
-                  Gap.x8,
-                ),
-                child: Row(
                   children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _input,
-                        minLines: 1,
-                        maxLines: 4,
-                        textCapitalization: TextCapitalization.sentences,
-                        textInputAction: TextInputAction.send,
-                        onSubmitted: (_) => _kirim(),
-                        decoration: InputDecoration(
-                          hintText: 'Tulis pesan…',
-                          fillColor: AppColors.surfaceMuted,
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: Radii.mdAll,
-                            borderSide: BorderSide.none,
-                          ),
+                    _Gelembung(
+                      teks: 'Halo, ada yang bisa kami bantu? Ceritakan kendalamu, sertakan kode booking bila ada.',
+                      dariSaya: false,
+                      waktu: null,
+                    ),
+                    if (thread != null)
+                      for (final m in thread.messages)
+                        _Gelembung(
+                          teks: m.body,
+                          dariSaya: !m.fromAdmin,
+                          waktu: m.createdAt,
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: Gap.x8),
-                    IconButton.filled(
-                      tooltip: 'Kirim',
-                      onPressed: () => _kirim(),
-                      style: IconButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        minimumSize: const Size(48, 48),
-                      ),
-                      icon: const Icon(LucideIcons300.send, size: 20),
-                    ),
                   ],
                 ),
               ),
-            ),
+              // Scrollbar memakai padding sistem (gesture bar) dari MediaQuery,
+              // jadi tanpa removePadding ia naik dan menimpa chip.
+              MediaQuery.removePadding(
+                context: context,
+                removeBottom: true,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(
+                    Gap.x16,
+                    0,
+                    Gap.x16,
+                    Gap.x12,
+                  ),
+                  child: Row(
+                    children: [
+                      for (final s in saran)
+                        Padding(
+                          padding: const EdgeInsets.only(right: Gap.x8),
+                          child: ActionChip(
+                            onPressed: () => _kirim(thread, s),
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                            label: Text(s, style: AppText.label),
+                            backgroundColor: AppColors.surfaceMuted,
+                            side: BorderSide.none,
+                            shape: const StadiumBorder(),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              DecoratedBox(
+                decoration: const BoxDecoration(
+                  color: AppColors.card,
+                  border: Border(top: BorderSide(color: AppColors.border)),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      Gap.x16,
+                      Gap.x8,
+                      Gap.x8,
+                      Gap.x8,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _input,
+                            minLines: 1,
+                            maxLines: 4,
+                            textCapitalization: TextCapitalization.sentences,
+                            textInputAction: TextInputAction.send,
+                            onSubmitted: (_) => _kirim(thread),
+                            decoration: InputDecoration(
+                              hintText: 'Tulis pesan…',
+                              fillColor: AppColors.surfaceMuted,
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: Radii.mdAll,
+                                borderSide: BorderSide.none,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: Gap.x8),
+                        IconButton.filled(
+                          tooltip: 'Kirim',
+                          onPressed: _mengirim ? null : () => _kirim(thread),
+                          style: IconButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            minimumSize: const Size(48, 48),
+                          ),
+                          icon: const Icon(LucideIcons300.send, size: 20),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
 
 class _Gelembung extends StatelessWidget {
-  const _Gelembung({required this.pesan});
-  final _Pesan pesan;
+  const _Gelembung({
+    required this.teks,
+    required this.dariSaya,
+    required this.waktu,
+  });
+  final String teks;
+  final bool dariSaya;
+  final DateTime? waktu;
 
   @override
   Widget build(BuildContext context) {
-    final saya = pesan.dariSaya;
-    final w = pesan.waktu;
+    final saya = dariSaya;
+    final w = waktu;
     return Align(
       alignment: saya ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
@@ -423,20 +434,22 @@ class _Gelembung extends StatelessWidget {
               Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  pesan.teks,
+                  teks,
                   style: AppText.body.tint(
                     saya ? AppColors.onPrimary : AppColors.text,
                   ),
                 ),
               ),
-              const SizedBox(height: 2),
-              Text(
-                jamMenit(w),
-                style: AppText.caption.copyWith(
-                  fontSize: 11,
-                  color: saya ? AppColors.primarySoft : AppColors.textMuted,
+              if (w != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  jamMenit(w),
+                  style: AppText.caption.copyWith(
+                    fontSize: 11,
+                    color: saya ? AppColors.primarySoft : AppColors.textMuted,
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ),

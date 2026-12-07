@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../core/di/service_locator.dart';
+import '../../data/filter_pencarian.dart';
 import '../../domain/account.dart';
 import '../../domain/booking.dart';
 import '../../domain/venue.dart';
@@ -27,8 +28,16 @@ class RenterData extends ChangeNotifier {
   List<Organization> organizations = const [];
   Organization? activeOrganization;
   final favorites = ValueNotifier<Set<String>>(<String>{});
+
+  /// Pencarian terakhir (terbaru dulu, maks. [maxRecent]); hanya di sesi ini.
+  final recentSearches = ValueNotifier<List<FilterPencarian>>(const []);
+  static const maxRecent = 3;
   bool loading = true;
   Object? error;
+
+  /// Sudah ada data yang bisa ditampilkan (penyegaran gagal tidak menghapusnya).
+  bool get hasData =>
+      venues.isNotEmpty || bookings.isNotEmpty || organizations.isNotEmpty;
 
   Profile? get user => deps.auth.currentUser;
 
@@ -41,6 +50,7 @@ class RenterData extends ChangeNotifier {
     organizations = const [];
     activeOrganization = null;
     favorites.value = <String>{};
+    recentSearches.value = const [];
     loading = id != null;
     notifyListeners();
     if (id != null) refresh();
@@ -53,10 +63,12 @@ class RenterData extends ChangeNotifier {
         deps.venues.listVerified(),
         deps.bookings.forRenter(),
         deps.organizations.mine(),
+        deps.favorites.ids(),
       ]);
       venues = r[0] as List<Venue>;
       bookings = r[1] as List<BookingView>;
       organizations = r[2] as List<Organization>;
+      favorites.value = r[3] as Set<String>;
       final keep = organizations.where((o) => o.id == activeOrganization?.id);
       activeOrganization = keep.isNotEmpty
           ? keep.first
@@ -74,10 +86,30 @@ class RenterData extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Catat pencarian yang dijalankan penyewa; kriteria sama tidak digandakan.
+  void addRecentSearch(FilterPencarian f) {
+    bool sama(FilterPencarian o) =>
+        o.orang == f.orang && o.tanggal == f.tanggal && o.waktu == f.waktu;
+    recentSearches.value = [
+      f,
+      ...recentSearches.value.where((o) => !sama(o)),
+    ].take(maxRecent).toList();
+  }
+
+  /// Ubah favorit langsung di layar (optimistis), lalu simpan ke repository;
+  /// bila gagal, kembalikan ke keadaan semula.
   void toggleFavorite(String venueId) {
-    final s = {...favorites.value};
-    if (!s.remove(venueId)) s.add(venueId);
+    final awal = favorites.value;
+    final s = {...awal};
+    final tambah = !s.remove(venueId);
+    if (tambah) s.add(venueId);
     favorites.value = s;
+    final simpan = tambah
+        ? deps.favorites.add(venueId)
+        : deps.favorites.remove(venueId);
+    simpan.catchError((_) {
+      favorites.value = awal;
+    });
   }
 
   /// Booking yang masih berjalan, terdekat lebih dulu.

@@ -1,3 +1,5 @@
+import '../../core/photo_store.dart';
+
 import 'dart:typed_data';
 
 import '../../core/policy/booking_policy.dart';
@@ -529,8 +531,11 @@ abstract final class SeedData {
     }) {
       final id = Ids.of('payment', b.payments.length + 1);
       final path = 'payment-proofs/${bk.renterId}/${bk.id}-$id.jpg';
-      b.proofBytes[path] = Uint8List.fromList(
-        List.generate(64, (i) => (i * 7 + b.payments.length) & 0xff),
+      photoStore.putAt(
+        path,
+        Uint8List.fromList(
+          List.generate(64, (i) => (i * 7 + b.payments.length) & 0xff),
+        ),
       );
       final p = Payment(
         id: id,
@@ -1005,6 +1010,7 @@ abstract final class SeedData {
       final id = Ids.of('thread', n);
       b.supportThreads[id] = SupportThread(
         id: id,
+        userId: b.profiles.values.firstWhere((p) => p.name == name).id,
         userName: name,
         role: role,
         subject: subject,

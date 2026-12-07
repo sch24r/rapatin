@@ -36,6 +36,9 @@ abstract class Room with _$Room {
     @Default([]) List<Facility> facilities,
     String? photo,
     @Default(true) bool isActive,
+
+    /// Diarsipkan mitra: tersembunyi dari daftar, riwayat booking tetap utuh.
+    DateTime? archivedAt,
   }) = _Room;
 
   factory Room.fromJson(Map<String, dynamic> json) => _$RoomFromJson(json);
@@ -72,6 +75,7 @@ abstract class Promo with _$Promo {
     int? minGuests,
     @Default([]) List<String> roomIds,
     @Default(true) bool isActive,
+    DateTime? archivedAt,
   }) = _Promo;
 
   factory Promo.fromJson(Map<String, dynamic> json) => _$PromoFromJson(json);
@@ -132,12 +136,33 @@ abstract class Venue with _$Venue {
     @Default(0) double rating,
     @Default(0) int ratingCount,
     DateTime? createdAt,
+
+    /// Ditutup mitra / disuspend admin: hilang dari pencarian penyewa.
+    DateTime? archivedAt,
+
+    /// Siapa yang menutup (mitra pemilik atau admin) dan alasannya (suspend).
+    String? archivedBy,
+    String? archiveReason,
     @Default([]) List<Room> rooms,
     @Default([]) List<MenuItem> menu,
     @Default([]) List<Promo> promos,
   }) = _Venue;
 
   factory Venue.fromJson(Map<String, dynamic> json) => _$VenueFromJson(json);
+
+  bool get isArchived => archivedAt != null;
+
+  /// Ruang yang belum diarsipkan (yang tampil di layar kelola mitra).
+  List<Room> get liveRooms => [
+    for (final r in rooms)
+      if (r.archivedAt == null) r,
+  ];
+
+  /// Promo yang belum diarsipkan.
+  List<Promo> get livePromos => [
+    for (final p in promos)
+      if (p.archivedAt == null) p,
+  ];
 
   BusinessHours get hours => BusinessHours(
     openMinute: openMinute,

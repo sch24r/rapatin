@@ -24,10 +24,20 @@ abstract class Profile with _$Profile {
     /// Rekening pencairan (mitra).
     BankAccount? payoutAccount,
     DateTime? createdAt,
+
+    /// Disuspend admin: tidak bisa masuk. Riwayat tetap.
+    DateTime? suspendedAt,
+    String? suspendReason,
+
+    /// Akun dihapus pemiliknya (data pribadi sudah dianonimkan).
+    DateTime? deletedAt,
   }) = _Profile;
 
   factory Profile.fromJson(Map<String, dynamic> json) =>
       _$ProfileFromJson(json);
+
+  bool get isSuspended => suspendedAt != null;
+  bool get isDeleted => deletedAt != null;
 
   String get firstName => name.trim().split(RegExp(r'\s+')).first;
 
@@ -52,6 +62,7 @@ abstract class Organization with _$Organization {
     String? campus,
     int? groupSize,
     int? budgetPerPerson,
+    DateTime? archivedAt,
   }) = _Organization;
 
   factory Organization.fromJson(Map<String, dynamic> json) =>
@@ -94,6 +105,9 @@ abstract class AppNotification with _$AppNotification {
     String? bookingId,
     @Default({}) Map<String, dynamic> data,
     DateTime? readAt,
+
+    /// Disembunyikan pengguna ("hapus"); baris tetap ada.
+    DateTime? dismissedAt,
   }) = _AppNotification;
 
   factory AppNotification.fromJson(Map<String, dynamic> json) =>

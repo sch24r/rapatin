@@ -16,8 +16,12 @@ import '../../domain/enums.dart';
 import 'partner_data.dart';
 import 'report_builder.dart';
 import '../../widgets/common.dart';
+import '../../widgets/dialogs.dart';
+import '../../widgets/live.dart';
 import '../../widgets/foto_profil.dart';
-import '../penyewa/penyewa_shell.dart' show konfirmasiKeluar;
+import '../../widgets/ubah_sandi_dialog.dart';
+import '../penyewa/penyewa_shell.dart'
+    show konfirmasiKeluar, konfirmasiHapusAkun;
 import 'laporan_pdf.dart';
 
 /// M14 · Pendapatan & pencairan.
@@ -27,7 +31,13 @@ class PendapatanScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: partnerData,
-    builder: (context, _) => _content(context),
+    builder: (context, _) => DataGate(
+      loading: partnerData.loading,
+      error: partnerData.error,
+      hasData: partnerData.hasData,
+      onRetry: partnerData.refresh,
+      builder: _content,
+    ),
   );
 
   Widget _content(BuildContext context) {
@@ -211,7 +221,13 @@ class LaporanScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: partnerData,
-    builder: (context, _) => _content(context),
+    builder: (context, _) => DataGate(
+      loading: partnerData.loading,
+      error: partnerData.error,
+      hasData: partnerData.hasData,
+      onRetry: partnerData.refresh,
+      builder: _content,
+    ),
   );
 
   Widget _content(BuildContext context) {
@@ -426,13 +442,48 @@ class _Stat extends StatelessWidget {
 }
 
 /// M17 · Akun Mitra.
+/// Mitra menutup tempatnya (arsip). Ditolak server bila ada booking berjalan.
+Future<void> _tutupTempat(BuildContext context) async {
+  final ok = await confirmDialog(
+    context,
+    title: 'Tutup tempat?',
+    message:
+        'Tempatmu hilang dari pencarian penyewa dan tidak menerima booking baru. '
+        'Riwayat booking dan pencairan tetap tersimpan. Tidak bisa ditutup selagi ada booking berjalan.',
+    confirmLabel: 'Tutup tempat',
+    destructive: true,
+  );
+  if (!ok || !context.mounted) return;
+  final berhasil = await runAction(
+    context,
+    deps.venues.archiveMine,
+    done: 'Tempat ditutup.',
+  );
+  if (berhasil) await partnerData.refresh();
+}
+
+Future<void> _bukaTempat(BuildContext context) async {
+  final berhasil = await runAction(
+    context,
+    deps.venues.reopenMine,
+    done: 'Tempat dibuka kembali.',
+  );
+  if (berhasil) await partnerData.refresh();
+}
+
 class AkunMitraTab extends StatelessWidget {
   const AkunMitraTab({super.key});
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: partnerData,
-    builder: (context, _) => _content(context),
+    builder: (context, _) => DataGate(
+      loading: partnerData.loading,
+      error: partnerData.error,
+      hasData: partnerData.hasData,
+      onRetry: partnerData.refresh,
+      builder: _content,
+    ),
   );
 
   Widget _content(BuildContext context) {
@@ -454,9 +505,9 @@ class AkunMitraTab extends StatelessWidget {
                 children: [
                   AvatarProfil(
                     inisial: p.initials,
-                    foto: p.avatarPath == null
+                    image: p.avatarPath == null
                         ? null
-                        : photoStore.get(p.avatarPath!),
+                        : photoProvider(p.avatarPath!),
                   ),
                   const SizedBox(width: Gap.x16),
                   Expanded(
@@ -512,13 +563,40 @@ class AkunMitraTab extends StatelessWidget {
                   title: 'Rekening pencairan',
                   subtitle: rekening?.masked ?? 'Belum diisi',
                   onTap: () =>
-                      Navigator.pushNamed(context, Routes.mitraDataTempat),
+                      Navigator.pushNamed(context, Routes.mitraRekening),
                 ),
                 MenuTile(
                   icon: LucideIcons300.bell,
                   title: 'Notifikasi',
                   onTap: () =>
                       Navigator.pushNamed(context, Routes.mitraNotifikasi),
+                ),
+                if (partnerData.venue case final v?)
+                  if (!v.isArchived)
+                    MenuTile(
+                      icon: LucideIcons300.store,
+                      title: 'Tutup tempat',
+                      subtitle: 'Hilang dari pencarian penyewa; riwayat tetap',
+                      danger: true,
+                      onTap: () => _tutupTempat(context),
+                    )
+                  else if (v.archiveReason == null)
+                    MenuTile(
+                      icon: LucideIcons300.store,
+                      title: 'Buka kembali tempat',
+                      subtitle: 'Tampil lagi dan menerima booking baru',
+                      onTap: () => _bukaTempat(context),
+                    )
+                  else
+                    const MenuTile(
+                      icon: LucideIcons300.store,
+                      title: 'Tempat disuspend admin',
+                      subtitle: 'Hubungi admin Rapatin untuk membukanya',
+                    ),
+                MenuTile(
+                  icon: LucideIcons300.keyRound,
+                  title: 'Ubah kata sandi',
+                  onTap: () => showUbahSandiDialog(context),
                 ),
                 MenuTile(
                   icon: LucideIcons300.messageCircle,
@@ -536,11 +614,23 @@ class AkunMitraTab extends StatelessWidget {
           const SizedBox(height: Gap.x16),
           AppCard(
             padding: EdgeInsets.zero,
-            child: MenuTile(
-              icon: LucideIcons300.logOut,
-              title: 'Keluar',
-              danger: true,
-              onTap: () => konfirmasiKeluar(context),
+            child: Column(
+              children: [
+                MenuTile(
+                  icon: LucideIcons300.logOut,
+                  title: 'Keluar',
+                  danger: true,
+                  onTap: () => konfirmasiKeluar(context),
+                ),
+                MenuTile(
+                  icon: LucideIcons300.userX,
+                  title: 'Hapus akun',
+                  subtitle:
+                      'Data pribadi dihapus, riwayat booking tetap tercatat',
+                  danger: true,
+                  onTap: () => konfirmasiHapusAkun(context),
+                ),
+              ],
             ),
           ),
         ],

@@ -60,6 +60,7 @@ class AdminStore extends ChangeNotifier {
   List<AdminLog> logs = const [];
   Map<String, int> penaltyCounts = const {};
   PaymentSettings settings = const PaymentSettings();
+  List<Profile> pengguna = const [];
 
   /// Mulai memuat dan menyegarkan berkala. Dipanggil setelah admin masuk.
   void mulai() {
@@ -88,6 +89,7 @@ class AdminStore extends ChangeNotifier {
     tempat = const [];
     sengketa = const [];
     chat = const [];
+    pengguna = const [];
     logs = const [];
     penaltyCounts = const {};
     status = StatusMuat.memuat;
@@ -128,6 +130,7 @@ class AdminStore extends ChangeNotifier {
     logs = s.logs;
     penaltyCounts = s.penaltyCounts;
     chat = s.threads;
+    pengguna = s.users;
 
     verifikasi = [
       for (final b in s.bookings)
@@ -350,11 +353,46 @@ class AdminStore extends ChangeNotifier {
     ),
   );
 
+  Future<void> suspendTempat(PengajuanTempat t, String alasan) =>
+      _aksi(() => _repo.suspendVenue(t.venue.id, alasan));
+
+  Future<void> bukaKembaliTempat(PengajuanTempat t) =>
+      _aksi(() => _repo.reopenVenue(t.venue.id));
+
+  Future<void> suspendPengguna(Profile p, String alasan) =>
+      _aksi(() => _repo.setUserSuspended(p.id, suspend: true, reason: alasan));
+
+  Future<void> aktifkanPengguna(Profile p) =>
+      _aksi(() => _repo.setUserSuspended(p.id, suspend: false));
+
+  /// Jumlah booking milik pengguna (penyewa) atau di tempatnya (mitra).
+  int jumlahBooking(Profile p) => bookings
+      .where(
+        (b) => p.role == UserRole.partner
+            ? b.venue.partnerId == p.id
+            : b.booking.renterId == p.id,
+      )
+      .length;
+
   Future<void> forceMajeure(BookingView b, String alasan) =>
       _aksi(() => _repo.forceMajeure(b.booking.id, alasan));
 
+  Future<void> forceMajeureMassal(List<BookingView> daftar, String alasan) =>
+      _aksi(
+        () => _repo.forceMajeureBulk([
+          for (final b in daftar) b.booking.id,
+        ], alasan),
+      );
+
   Future<void> batalkanBooking(BookingView b, String alasan) =>
       _aksi(() => _repo.cancelBooking(b.booking.id, alasan));
+
+  Future<void> setQris(String emv) => _aksi(() => _repo.setQris(emv));
+
+  Future<void> hapusQris() => _aksi(_repo.clearQris);
+
+  Future<void> setRekeningKeluar(BankAccount akun) =>
+      _aksi(() => _repo.setDisbursementAccount(akun));
 
   Future<void> kirimPesan(SupportThread c, String teks) =>
       _aksi(() => _repo.sendSupportMessage(c.id, teks));

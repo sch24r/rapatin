@@ -8,6 +8,7 @@ import 'package:rapatin/admin/pages/booking_page.dart';
 import 'package:rapatin/admin/pages/chat_page.dart';
 import 'package:rapatin/admin/pages/force_majeure_page.dart';
 import 'package:rapatin/admin/pages/log_page.dart';
+import 'package:rapatin/admin/pages/pengguna_page.dart';
 import 'package:rapatin/admin/pages/pencairan_page.dart';
 import 'package:rapatin/admin/pages/refund_page.dart';
 import 'package:rapatin/admin/pages/sengketa_page.dart';
@@ -27,6 +28,7 @@ void main() {
     'sengketa': () => const SengketaPage(),
     'force majeure': () => const ForceMajeurePage(),
     'log': () => const LogPage(),
+    'pengguna': () => const PenggunaPage(),
     'chat': () => const ChatPage(),
   };
 

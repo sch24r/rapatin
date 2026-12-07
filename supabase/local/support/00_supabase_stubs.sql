@@ -15,7 +15,7 @@ create table if not exists auth.users (
   aud text, role text, encrypted_password text, email_confirmed_at timestamptz,
   created_at timestamptz, updated_at timestamptz,
   confirmation_token text default '', recovery_token text default '',
-  email_change text default '', email_change_token_new text default ''
+  email_change text default '', email_change_token_new text default '', banned_until timestamptz
 );
 create table if not exists auth.identities (
   id uuid primary key default gen_random_uuid(), user_id uuid references auth.users (id) on delete cascade,

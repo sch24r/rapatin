@@ -476,7 +476,7 @@ class _DetailBooking extends StatelessWidget {
               ),
               if (b.discount > 0)
                 RincianRow('Diskon promo', '−${rupiah(b.discount)}'),
-              RincianRow('Biaya layanan', rupiah(BookingPolicy.serviceFee)),
+              RincianRow('Biaya layanan', rupiah(b.booking.serviceFee)),
               RincianRow('Kode unik', '−${rupiah(b.uniqueCode)}'),
               const Divider(height: 16),
               RincianRow('Total', rupiah(b.total), strong: true),
@@ -492,7 +492,7 @@ class _DetailBooking extends StatelessWidget {
                 ),
                 RincianRow(
                   'Fee Rapatin',
-                  '−${rupiah(BookingPolicy.partnerFee)}',
+                  '−${rupiah(b.payout?.partnerFee ?? BookingPolicy.partnerFee)}',
                 ),
                 const Divider(height: 16),
                 RincianRow(
@@ -502,7 +502,7 @@ class _DetailBooking extends StatelessWidget {
                         b.roomFee +
                             b.minOrderTotal -
                             b.discount -
-                            BookingPolicy.partnerFee,
+                            (b.payout?.partnerFee ?? BookingPolicy.partnerFee),
                   ),
                   strong: true,
                 ),

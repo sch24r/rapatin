@@ -327,6 +327,9 @@ begin
     end if;
   end if;
 
+  -- Bukti yang belum diverifikasi tidak boleh tertinggal di antrian admin.
+  update public.payments set status = 'rejected', reject_reason = 'Booking dibatalkan', verified_at = now()
+    where booking_id = v_b.id and status = 'pending';
   update public.bookings set status = 'cancelled', cancelled_by = v_by, cancel_reason = p_reason, cancelled_at = now()
     where id = v_b.id returning * into v_b;
 

@@ -11,8 +11,10 @@ import 'features/auth/auth_screens.dart';
 import 'features/auth/splash_screen.dart';
 import 'features/bantuan/bantuan_screens.dart';
 import 'features/mitra/mitra_booking_screens.dart';
+import 'features/mitra/mitra_detail_tempat_screen.dart';
 import 'features/mitra/mitra_edit_profil_screen.dart';
 import 'features/mitra/mitra_onboarding_screens.dart';
+import 'features/mitra/mitra_rekening_screen.dart';
 import 'features/mitra/mitra_shell.dart';
 import 'features/mitra/mitra_tempat_screens.dart';
 import 'features/mitra/mitra_uang_screens.dart';
@@ -53,6 +55,8 @@ abstract final class Routes {
 
   static const mitraRegister = '/mitra/daftar';
   static const mitraDataTempat = '/mitra/data-tempat';
+  static const mitraRekening = '/mitra/rekening';
+  static const mitraDetailTempat = '/mitra/detail-tempat';
   static const mitra = '/mitra';
   static const mitraDetailBooking = '/mitra/booking';
   static const mitraNotifikasi = '/mitra/notifikasi';
@@ -137,7 +141,14 @@ class RapatinApp extends StatelessWidget {
       Routes.penyewa => PenyewaShell(initialTab: arg is int ? arg : 0),
       Routes.detailTempat => DetailTempatScreen(venue: arg as Venue),
       Routes.favorit => const FavoritScreen(),
-      Routes.pilihSlot => PilihSlotScreen(venue: arg as Venue),
+      Routes.pilihSlot => switch (arg) {
+        final Venue v => PilihSlotScreen(venue: v),
+        final ({Venue venue, String roomId}) r => PilihSlotScreen(
+          venue: r.venue,
+          roomId: r.roomId,
+        ),
+        _ => throw ArgumentError('Argumen pilihSlot tidak valid: $arg'),
+      },
       Routes.checkout => CheckoutScreen(draft: arg as BookingDraft),
       Routes.pembayaran => PembayaranScreen(bookingId: arg as String),
       Routes.detailBooking => DetailBookingScreen(bookingId: arg as String),
@@ -152,6 +163,8 @@ class RapatinApp extends StatelessWidget {
         peran: arg is Peran ? arg : Peran.penyewa,
       ),
       Routes.mitraRegister => const MitraRegisterScreen(),
+      Routes.mitraRekening => const MitraRekeningScreen(),
+      Routes.mitraDetailTempat => const MitraDetailTempatScreen(),
       Routes.mitraDataTempat => MitraDataTempatScreen(
         initialName: arg is String ? arg : null,
       ),
@@ -166,7 +179,9 @@ class RapatinApp extends StatelessWidget {
       Routes.mitraPromo => const PromoScreen(),
       Routes.mitraMenuPaket => const MitraMenuPaketScreen(),
       Routes.mitraFotoTempat => const MitraFotoTempatScreen(),
-      Routes.mitraBuatPromo => const BuatPromoScreen(),
+      Routes.mitraBuatPromo => BuatPromoScreen(
+        promo: arg is Promo ? arg : null,
+      ),
       Routes.mitraPendapatan => const PendapatanScreen(),
       Routes.mitraLaporan => const LaporanScreen(),
       Routes.mitraEditProfil => const MitraEditProfilScreen(),

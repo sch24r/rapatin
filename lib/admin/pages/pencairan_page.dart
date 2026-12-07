@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/di/service_locator.dart';
 import '../../core/format.dart';
 import '../../core/policy/booking_policy.dart';
 import '../../domain/enums.dart';
@@ -63,7 +62,7 @@ class _PencairanPageState extends State<PencairanPage> {
     final ditahan = store.pencairanDitahan;
     final total = menunggu.fold(0, (s, p) => s + p.nominal);
     final terlambat = menunggu
-        .where((p) => p.tenggat.isBefore(appNow()))
+        .where((p) => p.tenggat.isBefore(store.sekarang))
         .length;
 
     // Kelompokkan per tempat (mitra).

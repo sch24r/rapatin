@@ -6,13 +6,15 @@ import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
-import '../../core/di/service_locator.dart';
+import 'package:provider/provider.dart';
+
 import '../../widgets/bank_dropdown.dart';
 import '../../core/errors.dart';
 import '../../core/qris/qris_codec.dart';
 import '../../core/qris/qris_image_decoder.dart';
 import '../../domain/account.dart';
 import '../../domain/bank_account.dart';
+import '../admin_store.dart';
 import '../admin_theme.dart';
 import '../admin_widgets.dart';
 
@@ -26,9 +28,6 @@ class PaymentSettingsPage extends StatefulWidget {
 }
 
 class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
-  PaymentSettings? _settings;
-  String? _loadError;
-
   final _emv = TextEditingController();
   String? _bank;
   final _accountName = TextEditingController();
@@ -39,10 +38,14 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
   bool _busy = false;
   bool _showPaste = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _load();
+  /// Isi awal form rekening dari data yang sudah dimuat store (sekali saja).
+  bool _terisi = false;
+
+  void _isiAwal(PaymentSettings s) {
+    if (_terisi || s.disbursementAccount == null) return;
+    _terisi = true;
+    _bank = s.disbursementAccount!.bank;
+    _accountName.text = s.disbursementAccount!.accountName;
   }
 
   @override
@@ -52,31 +55,12 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
     super.dispose();
   }
 
-  Future<void> _load() async {
-    try {
-      final s = await deps.settings.paymentSettings();
-      if (!mounted) return;
-      setState(() {
-        _settings = s;
-        _loadError = null;
-        final d = s.disbursementAccount;
-        if (d != null && _bank == null) {
-          _bank = d.bank;
-          _accountName.text = d.accountName;
-        }
-      });
-    } catch (e) {
-      if (mounted) setState(() => _loadError = errorMessage(e));
-    }
-  }
-
   void _toast(String msg) => showToast(context, msg);
 
   Future<void> _run(Future<void> Function() action, String done) async {
     setState(() => _busy = true);
     try {
       await action();
-      await _load();
       if (mounted) _toast(done);
     } catch (e) {
       if (mounted) _toast(errorMessage(e));
@@ -143,7 +127,8 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
         ],
       ),
     );
-    if (ok == true) await _run(deps.admin.clearQris, 'QRIS dihapus');
+    if (ok != true || !mounted) return;
+    await _run(context.read<AdminStore>().hapusQris, 'QRIS dihapus');
   }
 
   Future<void> _saveDisbursement() async {
@@ -154,7 +139,7 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
       return;
     }
     await _run(
-      () => deps.admin.setDisbursementAccount(
+      () => context.read<AdminStore>().setRekeningKeluar(
         BankAccount(bank: bank, accountName: name),
       ),
       'Rekening transfer keluar disimpan',
@@ -163,7 +148,9 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final s = _settings;
+    final store = context.watch<AdminStore>();
+    final s = store.settings;
+    if (store.status == StatusMuat.siap) _isiAwal(s);
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: [
@@ -171,9 +158,11 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
           title: 'Pengaturan pembayaran',
           subtitle: 'Satu QRIS untuk semua pembayaran penyewa, dan rekening Rapatin untuk refund serta pencairan.',
         ),
-        if (_loadError != null)
-          Panel(child: Text(_loadError!, style: AdminText.body))
-        else if (s == null)
+        if (store.status == StatusMuat.gagal)
+          Panel(
+            child: Text(store.galat ?? 'Gagal memuat.', style: AdminText.body),
+          )
+        else if (store.status == StatusMuat.memuat)
           const Panel(child: Center(child: CircularProgressIndicator()))
         else ...[
           _qrisPanel(s),
@@ -330,7 +319,9 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
                       onPressed: _busy
                           ? null
                           : () => _run(() async {
-                              await deps.admin.setQris(pending.emv);
+                              await context.read<AdminStore>().setQris(
+                                pending.emv,
+                              );
                               setState(() {
                                 _pending = null;
                                 _emv.clear();

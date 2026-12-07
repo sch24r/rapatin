@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:rapatin/admin/admin_store.dart';
 import 'package:rapatin/admin/admin_theme.dart';
 import 'package:rapatin/admin/pages/payment_settings_page.dart';
 import 'package:rapatin/core/di/service_locator.dart';
@@ -17,10 +19,16 @@ void main() {
     t.view.physicalSize = const Size(1400, 1600);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
+    final store = AdminStore(deps.admin, segarkanTiap: null);
+    await store.muat();
+    addTearDown(store.dispose);
     await t.pumpWidget(
-      MaterialApp(
-        theme: AdminTheme.light(),
-        home: const Scaffold(body: PaymentSettingsPage()),
+      ChangeNotifierProvider.value(
+        value: store,
+        child: MaterialApp(
+          theme: AdminTheme.light(),
+          home: const Scaffold(body: PaymentSettingsPage()),
+        ),
       ),
     );
     await t.pumpAndSettle();

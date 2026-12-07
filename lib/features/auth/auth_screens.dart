@@ -390,12 +390,18 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  // Akun demo hanya diisi otomatis saat mode demo (backend dummy).
+  late final bool _demo = deps.config.demoMode && deps.auth.demoHint != null;
   late final _email = TextEditingController(
-    text: widget.peran == Peran.penyewa
+    text: !_demo
+        ? ''
+        : widget.peran == Peran.penyewa
         ? 'penyewa1@rapatin.id'
         : 'mitra1@rapatin.id',
   );
-  final _password = TextEditingController(text: 'rapatin-demo');
+  late final _password = TextEditingController(
+    text: _demo ? 'rapatin-demo' : '',
+  );
   bool _salahPeran = false;
   bool _loading = false;
   String? _error;
@@ -629,7 +635,7 @@ class _LupaPasswordScreenState extends State<LupaPasswordScreen> {
   static final _polaEmail = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
   static const _jedaKirimUlang = 60;
 
-  final _email = TextEditingController(text: 'alden@student.its.ac.id');
+  final _email = TextEditingController();
   bool _mengirim = false;
 
   /// Email tujuan tautan yang terakhir dikirim; null bila belum.
@@ -660,8 +666,14 @@ class _LupaPasswordScreenState extends State<LupaPasswordScreen> {
       return;
     }
     setState(() => _mengirim = true);
-    // Demo: tiru jeda jaringan. Di Supabase: auth.resetPasswordForEmail.
-    await Future<void>.delayed(const Duration(milliseconds: 700));
+    try {
+      await deps.auth.resetPassword(_alamat);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _mengirim = false);
+      showToast(context, errorMessage(e), error: true);
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _mengirim = false;
@@ -700,8 +712,8 @@ class _LupaPasswordScreenState extends State<LupaPasswordScreen> {
             tone: BannerTone.success,
             title: 'Tautan terkirim',
             message:
-                'Kami kirim ke $terkirim. Cek kotak masuk atau folder spam; '
-                'tautan berlaku 30 menit.',
+                'Kami kirim ke $terkirim. Cek kotak masuk atau folder spam. '
+                'Tautan hanya berlaku sementara.',
           ),
           const SizedBox(height: Gap.x8),
           Align(

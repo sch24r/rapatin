@@ -7,7 +7,6 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/di/service_locator.dart';
 import '../../core/format.dart';
 import '../../core/policy/booking_policy.dart';
 import '../../domain/enums.dart';
@@ -30,7 +29,7 @@ class BerandaPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AdminStore>();
-    final now = appNow();
+    final now = s.sekarang;
     final tugas =
         s.verifikasiMenunggu.length +
         s.tempatMenunggu.length +
@@ -86,7 +85,7 @@ class _QuickStats extends StatelessWidget {
   final AdminStore store;
 
   bool _adaTerlambat(Iterable<DateTime> tenggat) =>
-      tenggat.any((t) => t.isBefore(appNow()));
+      tenggat.any((t) => t.isBefore(store.sekarang));
 
   @override
   Widget build(BuildContext context) {

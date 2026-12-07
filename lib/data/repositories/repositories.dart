@@ -34,7 +34,23 @@ abstract interface class AuthRepository {
 
   Future<void> signOut();
 
+  /// Kirim tautan atur ulang kata sandi. Tidak membocorkan apakah email
+  /// terdaftar (selalu sukses bila format email benar).
+  Future<void> resetPassword(String email);
+
+  /// Ganti kata sandi akun yang sedang masuk. Melempar `RuleViolation`
+  /// (`invalid_credentials`/`weak_password`) bila ditolak.
+  Future<void> updatePassword({
+    required String currentPassword,
+    required String newPassword,
+  });
+
   Future<Profile> updateProfile(Profile profile);
+
+  /// Hapus akun = anonimkan data pribadi dan arsipkan data milik; riwayat
+  /// booking/uang tetap. Ditolak (`account_in_use`) bila masih ada booking
+  /// berjalan atau dana mitra belum cair. Sesi berakhir setelahnya.
+  Future<void> deleteAccount();
 
   /// Ganti rekening pencairan mitra (bank + nomor + nama pemilik).
   Future<Profile> updatePayoutAccount(BankAccount account);
@@ -43,7 +59,10 @@ abstract interface class AuthRepository {
 abstract interface class OrganizationRepository {
   Future<List<Organization>> mine();
   Future<Organization> save(Organization organization);
-  Future<void> delete(String id);
+
+  /// "Hapus" = arsip. Ditolak (`org_in_use`) bila masih ada booking berjalan;
+  /// booking lama tetap menampilkan nama organisasi.
+  Future<void> archive(String id);
 }
 
 class BusySlot {
@@ -62,8 +81,14 @@ abstract interface class VenueRepository {
   /// Tempat milik mitra (tanpa batasan verifikasi). Null bila belum mendaftar.
   Future<Venue?> mine(String partnerId);
 
-  /// Mitra membuat/memperbarui tempat. Perubahan awal berstatus `pending`.
-  Future<Venue> save(Venue venue, {VenueContact? contact});
+  /// Mitra membuat/memperbarui data tempat saja (nama, alamat, jam, foto,
+  /// fasilitas, aturan, kontak). Ruang, menu, dan promo di [venue] diabaikan:
+  /// pakai `saveRoom`/`saveMenuItem`/`savePromo`. Tempat baru berstatus
+  /// `pending`; tempat yang ditolak diajukan ulang.
+  Future<Venue> saveVenue(Venue venue, {VenueContact? contact});
+
+  /// Kontak tempat milik mitra (`venue_contacts`, hanya pemilik yang boleh baca).
+  Future<VenueContact?> myContact();
 
   /// Slot terisi (booking menahan ruang + blokir) untuk [roomId] pada [day].
   Future<List<BusySlot>> busySlots(String roomId, DateTime day);
@@ -71,6 +96,27 @@ abstract interface class VenueRepository {
   Future<List<SlotBlock>> blocks(String venueId);
   Future<SlotBlock> addBlock(SlotBlock block);
   Future<void> removeBlock(String id);
+
+  // Operasi granular per baris (satu tabel per metode di Supabase). Hanya
+  // untuk tempat milik mitra yang sedang masuk.
+  Future<Room> saveRoom(Room room);
+
+  /// Arsip ruang (riwayat booking tetap). Ditolak (`room_in_use`) bila masih
+  /// ada booking berjalan.
+  Future<void> archiveRoom(String roomId);
+  Future<MenuItem> saveMenuItem(MenuItem item);
+  Future<void> deleteMenuItem(String id);
+  Future<Promo> savePromo(Promo promo);
+
+  /// Promo dinonaktifkan dan diarsipkan (booking lama tetap merujuknya).
+  Future<void> archivePromo(String id);
+
+  /// Mitra menutup tempatnya. Ditolak (`venue_in_use`) bila ada booking berjalan.
+  Future<void> archiveMine();
+
+  /// Buka kembali tempat yang ia tutup sendiri. Ditolak (`venue_suspended`)
+  /// bila admin yang menyuspendnya.
+  Future<void> reopenMine();
 }
 
 class NewBooking {
@@ -92,6 +138,14 @@ class NewBooking {
   final String eventName;
   final String? notes;
   final bool acceptedVenueRules;
+}
+
+/// Berkas bukti sengketa (foto). Implementasi repository yang mengunggahnya
+/// ke penyimpanan dan mengubahnya jadi path.
+class EvidenceFile {
+  const EvidenceFile({required this.name, required this.bytes});
+  final String name;
+  final Uint8List bytes;
 }
 
 class PaymentProofInput {
@@ -151,12 +205,12 @@ abstract interface class BookingRepository {
   Future<BookingView> openDispute(
     String bookingId,
     String description,
-    List<String> evidencePaths,
+    List<EvidenceFile> evidence,
   );
   Future<BookingView> respondDispute(
     String disputeId,
     String response,
-    List<String> evidencePaths,
+    List<EvidenceFile> evidence,
   );
 }
 
@@ -165,11 +219,23 @@ abstract interface class PayoutRepository {
   Future<List<Payout>> forPartner();
 }
 
+/// Tempat favorit penyewa (`venue_favorites`, RLS: milik sendiri).
+abstract interface class FavoriteRepository {
+  Stream<void> get changes;
+  Future<Set<String>> ids();
+  Future<void> add(String venueId);
+  Future<void> remove(String venueId);
+}
+
 abstract interface class NotificationRepository {
   Stream<void> get changes;
   Future<List<AppNotification>> mine();
   Future<void> markRead(String id);
   Future<void> markAllRead();
+
+  /// "Hapus" notifikasi = sembunyikan dari daftar milik sendiri.
+  Future<void> dismiss(String id);
+  Future<void> dismissAll();
 }
 
 abstract interface class SettingsRepository {
@@ -177,6 +243,27 @@ abstract interface class SettingsRepository {
 
   /// Untuk penyewa: hanya QRIS (tanpa rekening transfer keluar).
   Future<PaymentSettings> paymentSettings();
+}
+
+/// Aksi admin. Umumnya satu metode = satu RPC di SQL (`verifyPayment` →
+/// `verify_payment`); `forceMajeure` dan `cancelBooking` berbagi
+/// `cancel_booking`, dan `load()` menggabungkan beberapa query.
+/// Chat bantuan sisi pengguna (penyewa & mitra). Admin memakai
+/// [AdminRepository.sendSupportMessage].
+abstract interface class SupportRepository {
+  Stream<void> get changes;
+
+  /// Percakapan milik pengguna, terbaru dulu.
+  Future<List<SupportThread>> mine();
+
+  /// Mulai percakapan baru dengan pesan pertama. [subject] ringkas (maks. 150).
+  Future<SupportThread> open({required String subject, required String body});
+
+  /// Kirim pesan ke percakapan milik sendiri; admin perlu membalas lagi.
+  Future<SupportThread> send(String threadId, String body);
+
+  /// Tandai balasan admin sebagai sudah dibaca.
+  Future<void> markRead(String threadId);
 }
 
 /// Aksi admin. Setiap metode = satu RPC bernama sama di SQL.
@@ -211,6 +298,24 @@ abstract interface class AdminRepository {
     String? note,
   });
   Future<void> forceMajeure(String bookingId, String reason);
+
+  /// Force majeure untuk banyak booking sekaligus (`force_majeure_bulk`):
+  /// atomik, semua berhasil atau tak satu pun.
+  Future<void> forceMajeureBulk(List<String> bookingIds, String reason);
+
+  /// Suspend tempat (tersembunyi dari penyewa; riwayat tetap). Dicatat di log.
+  Future<void> suspendVenue(String venueId, String reason);
+
+  /// Buka kembali tempat yang disuspend (atau ditutup mitra). Dicatat di log.
+  Future<void> reopenVenue(String venueId);
+
+  /// Suspend/aktifkan akun penyewa atau mitra (bukan admin). [reason] wajib
+  /// saat suspend. Dicatat di log; riwayat tetap.
+  Future<void> setUserSuspended(
+    String userId, {
+    required bool suspend,
+    String? reason,
+  });
   Future<void> cancelBooking(String bookingId, String reason);
 
   /// QRIS: simpan (teks EMV statis), hapus, dan rekening transfer keluar.
@@ -235,6 +340,7 @@ class AdminSnapshot {
     required this.penaltyCounts,
     required this.threads,
     this.partners = const {},
+    this.users = const [],
   });
 
   final DateTime now;
@@ -248,8 +354,13 @@ class AdminSnapshot {
 
   /// Profil mitra menurut id (untuk antrian verifikasi tempat).
   final Map<String, Profile> partners;
+
+  /// Semua penyewa dan mitra (manajemen pengguna). Admin tidak termasuk.
+  final List<Profile> users;
 }
 
+/// Satu pesan bantuan. [read] = sudah dibaca penerimanya: admin untuk pesan
+/// pengguna, pengguna untuk pesan admin.
 class SupportMessage {
   const SupportMessage({
     required this.id,
@@ -263,11 +374,20 @@ class SupportMessage {
   final String body;
   final DateTime createdAt;
   final bool read;
+
+  SupportMessage copyWith({bool? read}) => SupportMessage(
+    id: id,
+    fromAdmin: fromAdmin,
+    body: body,
+    createdAt: createdAt,
+    read: read ?? this.read,
+  );
 }
 
 class SupportThread {
   const SupportThread({
     required this.id,
+    required this.userId,
     required this.userName,
     required this.role,
     required this.subject,
@@ -275,10 +395,31 @@ class SupportThread {
     required this.needsReply,
   });
   final String id;
+  final String userId;
   final String userName;
   final UserRole role;
   final String subject;
   final List<SupportMessage> messages;
   final bool needsReply;
+
+  /// Pesan pengguna yang belum dibaca admin.
   int get unread => messages.where((m) => !m.fromAdmin && !m.read).length;
+
+  /// Balasan admin yang belum dibaca pengguna.
+  int get unreadForUser => messages.where((m) => m.fromAdmin && !m.read).length;
+
+  DateTime get lastAt => messages.isEmpty
+      ? DateTime.fromMillisecondsSinceEpoch(0)
+      : messages.last.createdAt;
+
+  SupportThread copyWith({List<SupportMessage>? messages, bool? needsReply}) =>
+      SupportThread(
+        id: id,
+        userId: userId,
+        userName: userName,
+        role: role,
+        subject: subject,
+        messages: messages ?? this.messages,
+        needsReply: needsReply ?? this.needsReply,
+      );
 }

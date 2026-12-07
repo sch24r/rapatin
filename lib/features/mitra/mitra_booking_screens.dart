@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../core/validators.dart';
 
-import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app.dart';
 import '../../core/di/service_locator.dart';
+import '../../core/evidence_picker.dart';
+import '../../data/repositories/repositories.dart';
 import '../../core/format.dart';
 import '../../core/policy/booking_policy.dart';
 import '../../core/policy/booking_rules.dart';
@@ -601,19 +602,20 @@ class _MitraDetail extends StatelessWidget {
 
   Widget _reportGuestButton(BuildContext context) => OutlinedButton.icon(
     onPressed: () async {
-      final text = await showDialog<String>(
+      final r = await showDialog<({String text, List<EvidenceFile> files})>(
         context: context,
-        builder: (_) => const _TextDialog(
+        builder: (_) => const _EvidenceDialog(
           title: 'Laporkan masalah penyewa',
           hint: 'Mis. kerusakan, tamu melebihi kapasitas (min. 10 karakter)',
           action: 'Kirim laporan',
           note: 'Laporan hanya dicatat admin sebagai catatan/peringatan. Tidak ada dana yang ditahan atau dipotong.',
+          minPhotos: BookingPolicy.disputeMinPhotos,
         ),
       );
-      if (text == null || !context.mounted) return;
+      if (r == null || !context.mounted) return;
       await runAction(
         context,
-        () => deps.bookings.openDispute(b.id, text, const []),
+        () => deps.bookings.openDispute(b.id, r.text, r.files),
         done: 'Laporan dicatat.',
       );
     },
@@ -669,26 +671,20 @@ class _DisputeSection extends StatelessWidget {
           const SizedBox(height: Gap.x8),
           FilledButton(
             onPressed: () async {
-              final text = await showDialog<String>(
-                context: context,
-                builder: (_) => const _TextDialog(
-                  title: 'Tanggapi laporan',
-                  hint: 'Jelaskan versimu (min. 10 karakter)',
-                  action: 'Kirim tanggapan',
-                  note: 'Tanggapan dan bukti dibaca admin sebelum memutuskan.',
-                ),
-              );
-              if (text == null || !context.mounted) return;
-              final photos = await ImagePicker().pickMultiImage(
-                limit: BookingPolicy.disputeMaxPhotos,
-              );
-              if (!context.mounted) return;
+              final r =
+                  await showDialog<({String text, List<EvidenceFile> files})>(
+                    context: context,
+                    builder: (_) => const _EvidenceDialog(
+                      title: 'Tanggapi laporan',
+                      hint: 'Jelaskan versimu (min. 10 karakter)',
+                      action: 'Kirim tanggapan',
+                      note: 'Tanggapan dan bukti dibaca admin sebelum memutuskan.',
+                    ),
+                  );
+              if (r == null || !context.mounted) return;
               await runAction(
                 context,
-                () => deps.bookings.respondDispute(dispute.id, text, [
-                  for (final f in photos)
-                    'dispute-evidence/$bookingCode/mitra/${f.name}',
-                ]),
+                () => deps.bookings.respondDispute(dispute.id, r.text, r.files),
                 done: 'Tanggapan terkirim.',
               );
             },
@@ -760,6 +756,110 @@ class _TextDialogState extends State<_TextDialog> {
               : null,
           style: widget.danger
               ? TextButton.styleFrom(foregroundColor: AppColors.danger)
+              : null,
+          child: Text(widget.action),
+        ),
+      ],
+    );
+  }
+}
+
+/// Dialog teks (min. 10 karakter) + foto bukti opsional/wajib.
+class _EvidenceDialog extends StatefulWidget {
+  const _EvidenceDialog({
+    required this.title,
+    required this.hint,
+    required this.action,
+    this.note,
+    this.minPhotos = 0,
+  });
+  final String title;
+  final String hint;
+  final String action;
+  final String? note;
+  final int minPhotos;
+
+  @override
+  State<_EvidenceDialog> createState() => _EvidenceDialogState();
+}
+
+class _EvidenceDialogState extends State<_EvidenceDialog> {
+  final _c = TextEditingController();
+  final _files = <EvidenceFile>[];
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Future<void> _tambah() async {
+    if (_files.length >= BookingPolicy.disputeMaxPhotos) return;
+    final f = await pickEvidence(context);
+    if (f != null && mounted) setState(() => _files.add(f));
+  }
+
+  bool get _siap =>
+      Validators.reasonOk(_c.text) && _files.length >= widget.minPhotos;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.card,
+      title: Text(widget.title, style: AppText.h2),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (widget.note != null) ...[
+              Text(widget.note!, style: AppText.body.muted),
+              const SizedBox(height: Gap.x12),
+            ],
+            TextField(
+              controller: _c,
+              maxLines: 3,
+              decoration: InputDecoration(hintText: widget.hint),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: Gap.x12),
+            Text(
+              'Foto bukti (${_files.length}/${BookingPolicy.disputeMaxPhotos})'
+              '${widget.minPhotos > 0 ? ' · minimal ${widget.minPhotos}' : ''}',
+              style: AppText.bodyMedium,
+            ),
+            const SizedBox(height: Gap.x8),
+            Wrap(
+              spacing: Gap.x8,
+              runSpacing: Gap.x8,
+              children: [
+                for (final (i, f) in _files.indexed)
+                  Chip(
+                    label: Text(f.name, overflow: TextOverflow.ellipsis),
+                    onDeleted: () => setState(() => _files.removeAt(i)),
+                  ),
+                if (_files.length < BookingPolicy.disputeMaxPhotos)
+                  ActionChip(
+                    avatar: const Icon(LucideIcons300.imagePlus, size: 16),
+                    label: const Text('Tambah foto'),
+                    onPressed: _tambah,
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        TextButton(
+          onPressed: _siap
+              ? () => Navigator.pop(context, (
+                  text: _c.text.trim(),
+                  files: List.of(_files),
+                ))
               : null,
           child: Text(widget.action),
         ),
@@ -902,7 +1002,13 @@ class _JadwalTabState extends State<JadwalTab> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: partnerData,
-    builder: (context, _) => _content(context),
+    builder: (context, _) => DataGate(
+      loading: partnerData.loading,
+      error: partnerData.error,
+      hasData: partnerData.hasData,
+      onRetry: partnerData.refresh,
+      builder: _content,
+    ),
   );
 
   Widget _content(BuildContext context) {

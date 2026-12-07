@@ -1,3 +1,5 @@
+import '../../core/photo_store.dart';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:provider/provider.dart';
@@ -218,7 +220,10 @@ class _DetailState extends State<_Detail> {
   int get _bersih {
     final b = widget.s.booking;
     return b.payout?.net ??
-        b.roomFee + b.minOrderTotal - b.discount - BookingPolicy.partnerFee;
+        b.roomFee +
+            b.minOrderTotal -
+            b.discount -
+            (b.payout?.partnerFee ?? BookingPolicy.partnerFee);
   }
 
   @override
@@ -425,11 +430,37 @@ class _Blok extends StatelessWidget {
             runSpacing: 6,
             children: [
               for (final p in bukti)
-                Pill(
-                  p.split('/').last,
-                  fg: AdminColors.muted,
-                  bg: AdminColors.panel,
-                  icon: LucideIcons300.image,
+                InkWell(
+                  onTap: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => Dialog(
+                      child: InteractiveViewer(
+                        child: Image(
+                          image: photoProvider(p),
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(p.split('/').last),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image(
+                      image: photoProvider(p),
+                      width: 72,
+                      height: 72,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Pill(
+                        p.split('/').last,
+                        fg: AdminColors.muted,
+                        bg: AdminColors.panel,
+                        icon: LucideIcons300.image,
+                      ),
+                    ),
+                  ),
                 ),
             ],
           ),

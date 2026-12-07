@@ -52,9 +52,6 @@ class RepoAuthService extends AuthService {
     deps.auth.addListener(_berubah);
   }
 
-  static const emailDemo = 'admin@rapatin.id';
-  static const sandiDemo = 'rapatin-demo';
-
   void _berubah() => notifyListeners();
 
   @override

@@ -1,13 +1,143 @@
+import 'dart:async';
+
+import 'policy/booking_policy.dart';
+
 /// Pelanggaran aturan bisnis. [code] sama dengan pesan `raise exception` di
 /// RPC SQL, supaya UI bisa memetakan galat dari backend dummy dan Supabase.
 class RuleViolation implements Exception {
   const RuleViolation(this.code, this.message);
+
+  /// Bentuk dari kode saja; pesan diambil dari [ruleMessages].
+  factory RuleViolation.code(String code) =>
+      RuleViolation(code, ruleMessages[code] ?? _generik);
+
   final String code;
   final String message;
   @override
   String toString() => message;
 }
 
+const _generik = 'Terjadi kesalahan. Coba lagi.';
+
+/// Galat jaringan/sesi yang tidak berasal dari aturan bisnis.
+class ConnectionFailure implements Exception {
+  const ConnectionFailure([
+    this.message = 'Tidak ada koneksi. Periksa jaringanmu lalu coba lagi.',
+  ]);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// Pesan Indonesia untuk setiap kode yang bisa dilempar RPC SQL
+/// (`raise exception '<kode>'`) atau backend dummy. Satu sumber supaya pesan
+/// sama di kedua backend.
+final Map<String, String> ruleMessages = {
+  'already_checked_in': 'Booking ini sudah check-in.',
+  'already_processed': 'Pembayaran ini sudah diproses.',
+  'body_required': 'Tulis pesan.',
+  'booking_not_found': 'Booking tidak ditemukan.',
+  'capacity': 'Jumlah orang tidak sesuai kapasitas ruang.',
+  'description_required': 'Jelaskan masalahnya (min. 10 karakter).',
+  'dispute_exists': 'Kamu sudah melapor untuk booking ini.',
+  'dispute_window':
+      'Laporan hanya bisa dibuat sejak acara mulai sampai '
+      '${BookingPolicy.disputeWindowAfterEndHours} jam setelah selesai.',
+  'duplicate_proof': 'Bukti ini sudah dipakai untuk pembayaran lain.',
+  'evidence_required':
+      'Lampirkan ${BookingPolicy.disputeMinPhotos}–${BookingPolicy.disputeMaxPhotos} foto bukti.',
+  'forbidden': 'Aksi ini tidak diizinkan untuk akunmu.',
+  'invalid_amount': 'Nominal tidak valid.',
+  'invalid_outcome': 'Keputusan tidak sesuai jenis laporan.',
+  'invalid_range': 'Jam mulai dan selesai tidak valid.',
+  'invalid_status': 'Booking ini sudah diproses.',
+  'no_business_hours': 'Jam buka tempat belum diatur.',
+  'not_found': 'Data tidak ditemukan.',
+  'nothing_to_pay': 'Tidak ada pencairan yang siap.',
+  'outside_hours': 'Di luar jam buka kafe.',
+  'payment_expired': 'Batas waktu pembayaran sudah lewat.',
+  'payment_not_found': 'Pembayaran tidak ditemukan.',
+  'payout_account_invalid':
+      'Lengkapi bank, nomor rekening, dan nama pemilik rekening.',
+  'proof_required': 'Unggah bukti transfer.',
+  'qris_length': 'Teks QRIS tidak valid (panjang tidak sesuai).',
+  'qris_truncated': 'Teks QRIS terpotong. Salin ulang secara utuh.',
+  'qris_unavailable': 'QRIS belum tersedia. Coba lagi nanti.',
+  'reason_required': 'Pilih atau tulis alasan.',
+  'reference_required': 'Isi nomor referensi transfer.',
+  'refund_account_required':
+      'Lengkapi bank, nomor, dan nama pemilik rekening refund.',
+  'reschedule_closed': 'Batas ubah jadwal sudah lewat.',
+  'reschedule_limit': 'Jadwal ulang hanya boleh 1 kali.',
+  'reschedule_pending': 'Masih ada permintaan yang menunggu.',
+  'response_expired': 'Batas respons sudah lewat.',
+  'role_immutable': 'Peran akun tidak bisa diubah.',
+  'room_not_found': 'Ruang tidak ditemukan.',
+  'room_unavailable': 'Ruang ini sedang tidak tersedia.',
+  'rules_not_accepted': 'Setujui aturan kafe terlebih dahulu.',
+  'sender_bank_required': 'Pilih bank atau e-wallet pengirim.',
+  'sender_name_required': 'Isi nama pemilik rekening pengirim.',
+  'slot_has_booking': 'Ada booking pada jam ini, jadi tidak bisa diblokir.',
+  'slot_taken': 'Slot ini sudah dipesan. Pilih jam lain.',
+  'too_early':
+      'Check-in dibuka ${BookingPolicy.checkInOpensBeforeMinutes} menit sebelum acara.',
+  'too_late': 'Acara sudah berakhir.',
+  'unique_code_exhausted': 'Sedang ramai. Coba lagi beberapa saat lagi.',
+  'venue_not_found': 'Tempat tidak ditemukan.',
+  // Kode buatan adapter (bukan dari `raise exception`).
+  'in_use':
+      'Data ini masih dipakai (mis. punya booking), jadi tidak bisa dihapus.',
+  'duplicate': 'Data yang sama sudah ada.',
+  'already_rated': 'Kamu sudah memberi rating untuk booking ini.',
+  'invalid_rating': 'Pilih 1–5 bintang.',
+  'not_completed': 'Rating hanya untuk booking yang sudah selesai.',
+  'venue_suspended': 'Tempat ini disuspend admin. Hubungi admin Rapatin untuk membukanya kembali.',
+  'venue_not_archived': 'Tempat ini sedang tidak ditutup.',
+  'account_suspended': 'Akunmu disuspend. Hubungi admin Rapatin.',
+  'cannot_suspend_admin': 'Akun admin tidak bisa disuspend.',
+  'org_in_use': 'Organisasi ini masih punya booking berjalan.',
+  'room_in_use': 'Ruang ini masih punya booking berjalan atau mendatang.',
+  'venue_in_use': 'Tempat ini masih punya booking berjalan atau mendatang.',
+  'account_in_use': 'Akun tidak bisa dihapus selagi ada booking berjalan atau dana belum cair.',
+  'session_expired': 'Sesi berakhir. Silakan masuk lagi.',
+  'invalid_file': 'Berkas tidak diizinkan (JPG/PNG/WebP, maks. 5 MB).',
+};
+
+/// Petakan galat backend ke [RuleViolation] / [ConnectionFailure] / aslinya.
+///
+/// Dipakai repository Supabase supaya UI tidak tahu soal Postgres:
+/// - [message] = teks `raise exception` (`PostgrestException.message`),
+///   dicocokkan ke [ruleMessages] (kata utuh, bukan potongan kata lain);
+/// - [sqlState] = kode SQLSTATE/PostgREST (`PostgrestException.code`):
+///   `23503` (FK) → `in_use`, `23505` (unik) → `duplicate`,
+///   `42501`/`PGRST301` → izin/sesi.
+Object mapBackendError({String? message, String? sqlState, Object? cause}) {
+  final m = (message ?? '').trim();
+  if (ruleMessages.containsKey(m)) return RuleViolation.code(m);
+  for (final code in ruleMessages.keys) {
+    if (RegExp('(^|[^a-z_])${RegExp.escape(code)}([^a-z_]|\$)').hasMatch(m)) {
+      return RuleViolation.code(code);
+    }
+  }
+  switch (sqlState) {
+    case '23503':
+      return RuleViolation.code('in_use');
+    case '23505':
+      return RuleViolation.code('duplicate');
+    case '42501':
+      return RuleViolation.code('forbidden');
+    case 'PGRST301':
+    case 'PGRST303':
+      return RuleViolation.code('session_expired');
+  }
+  if (cause is TimeoutException) return const ConnectionFailure();
+  return cause ?? RuleViolation('unknown', _generik);
+}
+
 /// Pesan galat ramah untuk UI.
-String errorMessage(Object e) =>
-    e is RuleViolation ? e.message : 'Terjadi kesalahan. Coba lagi.';
+String errorMessage(Object e) => switch (e) {
+  RuleViolation(:final message) => message,
+  ConnectionFailure(:final message) => message,
+  TimeoutException() => const ConnectionFailure().message,
+  _ => _generik,
+};

@@ -94,6 +94,21 @@ as $$
   union all
   select sb.starts_at, sb.ends_at from public.slot_blocks sb
   where sb.room_id = p_room_id and not sb.weekly_repeat and sb.starts_at < p_to and p_from < sb.ends_at
+  union all
+  -- Blok mingguan: satu baris per hari yang cocok di rentang (jam dinding WIB).
+  select w.starts_at, w.ends_at from (
+    select
+      ((g.day + (sb.starts_at at time zone 'Asia/Jakarta')::time) at time zone 'Asia/Jakarta') as starts_at,
+      ((g.day + (sb.ends_at at time zone 'Asia/Jakarta')::time) at time zone 'Asia/Jakarta') as ends_at
+    from public.slot_blocks sb
+    cross join lateral (
+      select ((p_from at time zone 'Asia/Jakarta')::date + n)::timestamp as day
+      from generate_series(0, (p_to at time zone 'Asia/Jakarta')::date - (p_from at time zone 'Asia/Jakarta')::date) n
+    ) g
+    where sb.room_id = p_room_id and sb.weekly_repeat
+      and extract(isodow from g.day) = extract(isodow from sb.starts_at at time zone 'Asia/Jakarta')
+  ) w
+  where w.starts_at < p_to and p_from < w.ends_at
 $$;
 
 -- QRIS aktif untuk penyewa (tanpa rekening transfer keluar).

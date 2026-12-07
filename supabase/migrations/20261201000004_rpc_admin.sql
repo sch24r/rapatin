@@ -65,14 +65,15 @@ begin
   return v_row;
 end $$;
 
-create function public.set_disbursement_account(p_bank text, p_account_name text)
+create function public.set_disbursement_account(p_bank text, p_account_number text, p_account_name text)
 returns public.payment_settings
 language plpgsql security definer set search_path = ''
 as $$
 declare v_row public.payment_settings;
 begin
   if not public.is_admin() then raise exception 'forbidden'; end if;
-  update public.payment_settings set disbursement_bank = p_bank, disbursement_account_name = p_account_name
+  update public.payment_settings set disbursement_bank = p_bank,
+    disbursement_account_number = p_account_number, disbursement_account_name = p_account_name
     returning * into v_row;
   perform public.log_admin('set_disbursement_account', 'payment_settings', 'singleton');
   return v_row;

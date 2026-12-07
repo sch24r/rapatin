@@ -30,6 +30,10 @@ class PartnerData extends ChangeNotifier {
   bool loading = true;
   Object? error;
 
+  /// Sudah ada data yang bisa ditampilkan (penyegaran gagal tidak menghapusnya).
+  bool get hasData =>
+      venue != null || bookings.isNotEmpty || payouts.isNotEmpty;
+
   Profile? get user => deps.auth.currentUser;
 
   void _onAuth() {

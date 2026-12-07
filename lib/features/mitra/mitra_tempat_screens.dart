@@ -11,19 +11,18 @@ import '../../app.dart';
 import '../../core/format.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/photo_store.dart';
+import '../../core/storage/file_storage.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../domain/enums.dart';
 import '../../domain/venue.dart';
 import '../../widgets/cards.dart';
 import '../../widgets/common.dart';
+import '../../widgets/dialogs.dart';
 import '../../widgets/live.dart';
 import 'partner_data.dart';
 
 /// Simpan perubahan tempat lewat repository (lalu data dimuat ulang).
-Future<bool> _saveVenue(BuildContext context, Venue venue, {String? done}) =>
-    runAction(context, () async => deps.venues.save(venue), done: done);
-
 /// Baca foto tempat dari galeri/kamera (maks. 5 MB, divalidasi sebagai
 /// gambar). Null bila batal atau gagal; pesan galat sudah ditampilkan.
 Future<Uint8List?> bacaFotoTempat(
@@ -71,7 +70,13 @@ class KelolaTempatTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: partnerData,
-    builder: (context, _) => _content(context),
+    builder: (context, _) => DataGate(
+      loading: partnerData.loading,
+      error: partnerData.error,
+      hasData: partnerData.hasData,
+      onRetry: partnerData.refresh,
+      builder: _content,
+    ),
   );
 
   Future<void> _bukaRuang(BuildContext context, [Room? asal]) =>
@@ -98,6 +103,18 @@ class KelolaTempatTab extends StatelessWidget {
         children: [
           Text('Tempat saya', style: AppText.h1),
           const SizedBox(height: Gap.x16),
+          if (v.isArchived) ...[
+            InfoBanner(
+              tone: BannerTone.danger,
+              title: v.archiveReason == null
+                  ? 'Tempat ditutup'
+                  : 'Tempat disuspend admin',
+              message: v.archiveReason == null
+                  ? 'Tempatmu tidak tampil dan tidak menerima booking baru. Buka kembali kapan saja lewat menu Akun.'
+                  : '${v.archiveReason}. Hubungi admin Rapatin untuk membukanya kembali.',
+            ),
+            const SizedBox(height: Gap.x16),
+          ],
           if (v.verification != VerificationStatus.verified) ...[
             InfoBanner(
               tone: v.verification == VerificationStatus.rejected
@@ -156,6 +173,13 @@ class KelolaTempatTab extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(height: Gap.x8),
+          OutlinedButton.icon(
+            onPressed: () =>
+                Navigator.pushNamed(context, Routes.mitraDetailTempat),
+            icon: const Icon(LucideIcons300.listChecks, size: 18),
+            label: const Text('Deskripsi, fasilitas, aturan & kontak'),
+          ),
           const SizedBox(height: Gap.x24),
           SectionHeader(
             title: 'Ruang',
@@ -167,7 +191,7 @@ class KelolaTempatTab extends StatelessWidget {
             style: AppText.caption.muted,
           ),
           const SizedBox(height: Gap.x8),
-          for (final r in v.rooms) ...[
+          for (final r in v.liveRooms) ...[
             AppCard(
               onTap: () => _bukaRuang(context, r),
               padding: const EdgeInsets.all(12),
@@ -204,14 +228,9 @@ class KelolaTempatTab extends StatelessWidget {
                     children: [
                       Switch(
                         value: r.isActive,
-                        onChanged: (x) => _saveVenue(
+                        onChanged: (x) => runAction(
                           context,
-                          v.copyWith(
-                            rooms: [
-                              for (final o in v.rooms)
-                                o.id == r.id ? o.copyWith(isActive: x) : o,
-                            ],
-                          ),
+                          () => deps.venues.saveRoom(r.copyWith(isActive: x)),
                         ),
                       ),
                       Text(
@@ -278,15 +297,35 @@ class MitraFotoTempatScreen extends StatefulWidget {
 class _MitraFotoTempatScreenState extends State<MitraFotoTempatScreen> {
   bool _memilih = false;
 
+  /// Hapus foto tempat dan lepaskan rujukannya di ruang/menu yang memakainya
+  /// (supaya tidak menunjuk berkas yang sudah tidak ada).
+  Future<void> _hapusFoto(BuildContext context, Venue v, int i) {
+    final path = v.photos[i];
+    return runAction(context, () async {
+      for (final r in v.rooms.where((r) => r.photo == path)) {
+        await deps.venues.saveRoom(r.copyWith(photo: null));
+      }
+      for (final m in v.menu.where((m) => m.photo == path)) {
+        await deps.venues.saveMenuItem(m.copyWith(photo: null));
+      }
+      await deps.venues.saveVenue(
+        v.copyWith(photos: [...v.photos]..removeAt(i)),
+      );
+    }, done: 'Foto dihapus.');
+  }
+
   Future<void> _tambahFoto(Venue v) async {
     setState(() => _memilih = true);
     try {
       final data = await bacaFotoTempat(context, ImageSource.gallery);
       if (mounted && data != null) {
-        await _saveVenue(
-          context,
-          v.copyWith(photos: [photoStore.put(data), ...v.photos]),
-        );
+        await runAction(context, () async {
+          final path = await deps.storage.upload(
+            StorageBucket.venueAssets,
+            data,
+          );
+          await deps.venues.saveVenue(v.copyWith(photos: [path, ...v.photos]));
+        });
       }
     } finally {
       if (mounted) setState(() => _memilih = false);
@@ -342,13 +381,7 @@ class _MitraFotoTempatScreenState extends State<MitraFotoTempatScreen> {
                                   TextButton(
                                     onPressed: () {
                                       Navigator.pop(context);
-                                      _saveVenue(
-                                        this.context,
-                                        v.copyWith(
-                                          photos: [...v.photos]..removeAt(i),
-                                        ),
-                                        done: 'Foto dihapus.',
-                                      );
+                                      _hapusFoto(this.context, v, i);
                                     },
                                     child: const Text('Hapus'),
                                   ),
@@ -380,6 +413,20 @@ class _MitraFotoTempatScreenState extends State<MitraFotoTempatScreen> {
 class MitraMenuPaketScreen extends StatelessWidget {
   const MitraMenuPaketScreen({super.key});
 
+  Future<void> _bukaForm(BuildContext context, [MenuItem? menu]) async {
+    final paket = await Navigator.push<MenuItem>(
+      context,
+      MaterialPageRoute(builder: (_) => _TambahMenuScreen(menu: menu)),
+    );
+    if (paket != null && context.mounted) {
+      await runAction(
+        context,
+        () => deps.venues.saveMenuItem(paket),
+        done: menu == null ? 'Menu ditambahkan.' : 'Menu diperbarui.',
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -395,18 +442,7 @@ class MitraMenuPaketScreen extends StatelessWidget {
             child: FilledButton.icon(
               icon: const Icon(Icons.add),
               label: const Text('Tambah menu/paket'),
-              onPressed: () async {
-                final paket = await Navigator.push<MenuItem>(
-                  context,
-                  MaterialPageRoute(builder: (_) => const _TambahMenuScreen()),
-                );
-                if (paket != null && context.mounted) {
-                  await _saveVenue(
-                    context,
-                    v.copyWith(menu: [paket, ...v.menu]),
-                  );
-                }
-              },
+              onPressed: () => _bukaForm(context),
             ),
           ),
           body: v.menu.isEmpty
@@ -427,11 +463,22 @@ class MitraMenuPaketScreen extends StatelessWidget {
                         color: AppColors.danger,
                       ),
                     ),
-                    onDismissed: (_) => _saveVenue(
+                    confirmDismiss: (_) => confirmDialog(
                       context,
-                      v.copyWith(menu: [...v.menu]..removeAt(index)),
+                      title: 'Hapus ${v.menu[index].name}?',
+                      message: 'Menu ini tidak tampil lagi untuk penyewa.',
+                      confirmLabel: 'Hapus',
+                      destructive: true,
                     ),
-                    child: MenuCard(menu: v.menu[index]),
+                    onDismissed: (_) => runAction(
+                      context,
+                      () => deps.venues.deleteMenuItem(v.menu[index].id),
+                      done: 'Menu dihapus.',
+                    ),
+                    child: GestureDetector(
+                      onTap: () => _bukaForm(context, v.menu[index]),
+                      child: MenuCard(menu: v.menu[index]),
+                    ),
                   ),
                 ),
         );
@@ -441,7 +488,10 @@ class MitraMenuPaketScreen extends StatelessWidget {
 }
 
 class _TambahMenuScreen extends StatefulWidget {
-  const _TambahMenuScreen();
+  const _TambahMenuScreen({this.menu});
+
+  /// Null = tambah baru.
+  final MenuItem? menu;
 
   @override
   State<_TambahMenuScreen> createState() => _TambahMenuScreenState();
@@ -452,13 +502,25 @@ class _TambahMenuScreenState extends State<_TambahMenuScreen> {
   String _nama = '', _deskripsi = '';
   int _harga = 0;
   Uint8List? _foto;
+  String? _fotoLama;
   bool _memilihFoto = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _fotoLama = widget.menu?.photo;
+  }
 
   Future<void> _pilihFoto(ImageSource sumber) async {
     setState(() => _memilihFoto = true);
     try {
       final data = await bacaFotoTempat(context, sumber);
-      if (mounted && data != null) setState(() => _foto = data);
+      if (mounted && data != null) {
+        setState(() {
+          _foto = data;
+          _fotoLama = null;
+        });
+      }
     } finally {
       if (mounted) setState(() => _memilihFoto = false);
     }
@@ -467,7 +529,9 @@ class _TambahMenuScreenState extends State<_TambahMenuScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const TopBar(title: 'Tambah menu/paket'),
+      appBar: TopBar(
+        title: widget.menu == null ? 'Tambah menu/paket' : 'Ubah menu/paket',
+      ),
       body: SafeArea(
         child: Form(
           key: _form,
@@ -486,6 +550,8 @@ class _TambahMenuScreenState extends State<_TambahMenuScreen> {
                     semanticLabel: 'Pratinjau foto menu',
                   ),
                 ),
+              if (_fotoLama case final lama?)
+                Photo(lama, height: 160, width: double.infinity, radius: 12),
               Wrap(
                 spacing: 8,
                 children: [
@@ -503,11 +569,14 @@ class _TambahMenuScreenState extends State<_TambahMenuScreen> {
                     icon: const Icon(Icons.photo_camera_outlined),
                     label: const Text('Kamera'),
                   ),
-                  if (_foto != null)
+                  if (_foto != null || _fotoLama != null)
                     TextButton(
                       onPressed: _memilihFoto
                           ? null
-                          : () => setState(() => _foto = null),
+                          : () => setState(() {
+                              _foto = null;
+                              _fotoLama = null;
+                            }),
                       child: const Text('Hapus foto'),
                     ),
                 ],
@@ -515,6 +584,7 @@ class _TambahMenuScreenState extends State<_TambahMenuScreen> {
               if (_memilihFoto) const LinearProgressIndicator(),
               const SizedBox(height: Gap.x16),
               TextFormField(
+                initialValue: widget.menu?.name,
                 decoration: const InputDecoration(labelText: 'Nama menu/paket'),
                 validator: (v) => (v ?? '').trim().isEmpty
                     ? 'Isi nama menu atau paket.'
@@ -523,12 +593,16 @@ class _TambahMenuScreenState extends State<_TambahMenuScreen> {
               ),
               const SizedBox(height: Gap.x16),
               TextFormField(
+                initialValue: widget.menu?.description,
                 decoration: const InputDecoration(labelText: 'Deskripsi'),
                 maxLines: 3,
                 onSaved: (v) => _deskripsi = (v ?? '').trim(),
               ),
               const SizedBox(height: Gap.x16),
               TextFormField(
+                initialValue: widget.menu == null
+                    ? null
+                    : rupiah(widget.menu!.price, withPrefix: false),
                 decoration: const InputDecoration(
                   labelText: 'Harga',
                   prefixText: 'Rp',
@@ -545,20 +619,29 @@ class _TambahMenuScreenState extends State<_TambahMenuScreen> {
               FilledButton(
                 onPressed: _memilihFoto
                     ? null
-                    : () {
+                    : () async {
                         if (!_form.currentState!.validate()) return;
                         _form.currentState!.save();
-                        Navigator.pop(
-                          context,
+                        final nav = Navigator.of(context);
+                        final foto = _foto == null
+                            ? _fotoLama
+                            : await deps.storage.upload(
+                                StorageBucket.venueAssets,
+                                _foto!,
+                              );
+                        // Foto lama yang diganti/dihapus dibersihkan dari storage.
+                        final lama = widget.menu?.photo;
+                        if (lama != null && lama != foto) {
+                          await deps.storage.delete(lama);
+                        }
+                        nav.pop(
                           MenuItem(
-                            id: '',
+                            id: widget.menu?.id ?? '',
                             venueId: partnerData.venue?.id ?? '',
                             name: _nama,
                             description: _deskripsi.isEmpty ? null : _deskripsi,
                             price: _harga,
-                            photo: _foto == null
-                                ? null
-                                : photoStore.put(_foto!),
+                            photo: foto,
                           ),
                         );
                       },
@@ -584,7 +667,7 @@ class EditRuangScreen extends StatefulWidget {
 class _EditRuangScreenState extends State<EditRuangScreen> {
   late final List<String> _pilihanFoto = [...?partnerData.venue?.photos];
   bool _memilihFoto = false;
-  late String? _fotoRuang = widget.room?.photo ?? partnerData.venue?.coverPhoto;
+  late String? _fotoRuang = widget.room?.photo;
   late int _min = widget.room?.capacityMin ?? 10;
   late int _maks = widget.room?.capacityMax ?? 20;
   late int _maksJam = widget.room?.maxDurationHours ?? 2;
@@ -607,7 +690,8 @@ class _EditRuangScreenState extends State<EditRuangScreen> {
     try {
       final data = await bacaFotoTempat(context, ImageSource.gallery);
       if (data == null || !mounted) return;
-      final path = photoStore.put(data);
+      final path = await deps.storage.upload(StorageBucket.venueAssets, data);
+      if (!mounted) return;
       setState(() {
         _fotoRuang = path;
         _pilihanFoto.insert(0, path);
@@ -635,7 +719,7 @@ class _EditRuangScreenState extends State<EditRuangScreen> {
     String? pesan;
     if (nama.isEmpty) {
       pesan = 'Isi nama ruang terlebih dahulu.';
-    } else if (v.rooms.any(
+    } else if (v.liveRooms.any(
       (r) =>
           r.id != widget.room?.id && r.name.toLowerCase() == nama.toLowerCase(),
     )) {
@@ -665,26 +749,52 @@ class _EditRuangScreenState extends State<EditRuangScreen> {
         ? [foto, ...v.photos]
         : v.photos;
     setState(() => _simpan_ = true);
-    final ok = await _saveVenue(
-      context,
-      v.copyWith(
-        photos: photos,
-        rooms: widget.room == null
-            ? [...v.rooms, baru]
-            : [for (final r in v.rooms) r.id == widget.room!.id ? baru : r],
-      ),
-      done: 'Ruang disimpan',
-    );
+    final ok = await runAction(context, () async {
+      if (!identical(photos, v.photos)) {
+        await deps.venues.saveVenue(v.copyWith(photos: photos));
+      }
+      await deps.venues.saveRoom(baru);
+    }, done: 'Ruang disimpan');
     if (!mounted) return;
     setState(() => _simpan_ = false);
     if (ok) Navigator.pop(context);
+  }
+
+  Future<void> _hapusRuang(BuildContext context, Room r) async {
+    final ok = await confirmDialog(
+      context,
+      title: 'Hapus ${r.name}?',
+      message:
+          'Ruang tidak tampil lagi untuk penyewa. Riwayat booking di ruang ini tetap tersimpan. '
+          'Tidak bisa dihapus selagi ada booking berjalan.',
+      confirmLabel: 'Hapus ruang',
+      destructive: true,
+    );
+    if (!ok || !context.mounted) return;
+    final nav = Navigator.of(context);
+    final berhasil = await runAction(
+      context,
+      () => deps.venues.archiveRoom(r.id),
+      done: 'Ruang dihapus.',
+    );
+    if (berhasil) nav.pop();
   }
 
   @override
   Widget build(BuildContext context) {
     final r = widget.room;
     return Scaffold(
-      appBar: TopBar(title: r == null ? 'Tambah ruang' : 'Ubah ruang'),
+      appBar: TopBar(
+        title: r == null ? 'Tambah ruang' : 'Ubah ruang',
+        actions: [
+          if (r != null)
+            IconButton(
+              tooltip: 'Hapus ruang',
+              icon: const Icon(LucideIcons300.trash2, color: AppColors.danger),
+              onPressed: () => _hapusRuang(context, r),
+            ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(Gap.x16, 0, Gap.x16, Gap.x24),
         children: [
@@ -730,7 +840,9 @@ class _EditRuangScreenState extends State<EditRuangScreen> {
                   selected: dipilih,
                   label: 'Foto ruang $index',
                   child: GestureDetector(
-                    onTap: () => setState(() => _fotoRuang = foto),
+                    onTap: () =>
+                        // Ketuk foto terpilih lagi = tanpa foto khusus.
+                        setState(() => _fotoRuang = dipilih ? null : foto),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
                       child: Stack(
@@ -762,6 +874,12 @@ class _EditRuangScreenState extends State<EditRuangScreen> {
                 );
               },
             ),
+          ),
+          Text(
+            _fotoRuang == null
+                ? 'Tanpa foto khusus: memakai foto sampul tempat. Pilih foto untuk menggantinya.'
+                : 'Ketuk foto terpilih sekali lagi untuk memakai foto sampul tempat.',
+            style: AppText.caption.muted,
           ),
           const SizedBox(height: Gap.x20),
           Text('Kapasitas', style: AppText.bodyMedium),
@@ -894,6 +1012,22 @@ class _EditRuangScreenState extends State<EditRuangScreen> {
 class PromoScreen extends StatelessWidget {
   const PromoScreen({super.key});
 
+  Future<void> _hapusPromo(BuildContext context, Promo p) async {
+    final ok = await confirmDialog(
+      context,
+      title: 'Hapus promo ini?',
+      message: 'Promo berhenti berlaku. Booking yang sudah memakainya tidak berubah.',
+      confirmLabel: 'Hapus',
+      destructive: true,
+    );
+    if (!ok || !context.mounted) return;
+    await runAction(
+      context,
+      () => deps.venues.archivePromo(p.id),
+      done: 'Promo dihapus.',
+    );
+  }
+
   String _hariLabel(Promo p) {
     final h = [...p.weekdays]..sort();
     if (h.length == 7) return 'Setiap hari';
@@ -919,7 +1053,7 @@ class PromoScreen extends StatelessWidget {
                 message: 'Promo tampil di Beranda panitia dan slotnya ditandai kuning. Cocok untuk mengisi jam siang yang sepi.',
               ),
               const SizedBox(height: Gap.x16),
-              if (v.promos.isEmpty)
+              if (v.livePromos.isEmpty)
                 const AppCard(
                   child: EmptyState(
                     icon: LucideIcons300.tag,
@@ -927,8 +1061,13 @@ class PromoScreen extends StatelessWidget {
                     message: 'Buat promo untuk mengisi jam sepi.',
                   ),
                 ),
-              for (final p in v.promos) ...[
+              for (final p in v.livePromos) ...[
                 AppCard(
+                  onTap: () => Navigator.pushNamed(
+                    context,
+                    Routes.mitraBuatPromo,
+                    arguments: p,
+                  ),
                   child: Row(
                     children: [
                       Expanded(
@@ -946,15 +1085,19 @@ class PromoScreen extends StatelessWidget {
                       ),
                       Switch(
                         value: p.isActive,
-                        onChanged: (x) => _saveVenue(
+                        onChanged: (x) => runAction(
                           context,
-                          v.copyWith(
-                            promos: [
-                              for (final o in v.promos)
-                                o.id == p.id ? o.copyWith(isActive: x) : o,
-                            ],
-                          ),
+                          () => deps.venues.savePromo(p.copyWith(isActive: x)),
                         ),
+                      ),
+                      IconButton(
+                        tooltip: 'Hapus promo',
+                        icon: const Icon(
+                          LucideIcons300.trash2,
+                          size: 20,
+                          color: AppColors.danger,
+                        ),
+                        onPressed: () => _hapusPromo(context, p),
                       ),
                     ],
                   ),
@@ -979,44 +1122,74 @@ class PromoScreen extends StatelessWidget {
 
 /// M13 · Buat promo.
 class BuatPromoScreen extends StatefulWidget {
-  const BuatPromoScreen({super.key});
+  const BuatPromoScreen({super.key, this.promo});
+
+  /// Null = promo baru.
+  final Promo? promo;
 
   @override
   State<BuatPromoScreen> createState() => _BuatPromoScreenState();
 }
 
 class _BuatPromoScreenState extends State<BuatPromoScreen> {
-  RangeValues _jam = const RangeValues(14, 17);
-  double _diskon = 10;
-  final _hari = <int>{1, 2, 3, 4, 5};
-  late final Set<String> _ruang = {
-    for (final r in partnerData.venue?.rooms ?? const <Room>[]) r.id,
-  };
+  late RangeValues _jam;
+  late double _diskon;
+  late final Set<int> _hari;
+  late final Set<String> _ruang;
+  late final TextEditingController _nama;
+  late final TextEditingController _minTamu;
   bool _simpan = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.promo;
+    final semuaRuang = {
+      for (final r in partnerData.venue?.liveRooms ?? const <Room>[]) r.id,
+    };
+    _jam = p == null
+        ? const RangeValues(14, 17)
+        : RangeValues(p.startMinute / 60, p.endMinute / 60);
+    _diskon = (p?.percent ?? 10).toDouble().clamp(5, 50);
+    _hari = {
+      ...(p?.weekdays ?? const [1, 2, 3, 4, 5]),
+    };
+    _ruang = p == null || p.roomIds.isEmpty
+        ? semuaRuang
+        : {...p.roomIds}.intersection(semuaRuang);
+    _nama = TextEditingController(text: p?.name ?? 'jam sepi');
+    _minTamu = TextEditingController(text: p?.minGuests?.toString() ?? '');
+  }
+
+  @override
+  void dispose() {
+    _nama.dispose();
+    _minTamu.dispose();
+    super.dispose();
+  }
 
   Future<void> _aktifkan(String label) async {
     final v = partnerData.venue;
     if (v == null) return;
     setState(() => _simpan = true);
-    final semua = _ruang.length == v.rooms.length;
-    final ok = await _saveVenue(
+    final semua = _ruang.length == v.liveRooms.length;
+    final ok = await runAction(
       context,
-      v.copyWith(
-        promos: [
-          ...v.promos,
-          Promo(
-            id: '',
-            venueId: v.id,
-            name: 'jam sepi',
-            startMinute: _jam.start.round() * 60,
-            endMinute: _jam.end.round() * 60,
-            weekdays: _hari.toList()..sort(),
-            percent: _diskon.round(),
-            roomIds: semua ? const [] : _ruang.toList(),
-          ),
-        ],
+      () => deps.venues.savePromo(
+        Promo(
+          id: widget.promo?.id ?? '',
+          venueId: v.id,
+          isActive: widget.promo?.isActive ?? true,
+          minGuests: int.tryParse(_minTamu.text.trim()),
+          name: _nama.text.trim().isEmpty ? 'jam sepi' : _nama.text.trim(),
+          startMinute: _jam.start.round() * 60,
+          endMinute: _jam.end.round() * 60,
+          weekdays: _hari.toList()..sort(),
+          percent: _diskon.round(),
+          roomIds: semua ? const [] : _ruang.toList(),
+        ),
       ),
-      done: 'Promo $label aktif',
+      done: widget.promo == null ? 'Promo $label aktif' : 'Promo diperbarui',
     );
     if (!mounted) return;
     setState(() => _simpan = false);
@@ -1031,14 +1204,22 @@ class _BuatPromoScreenState extends State<BuatPromoScreen> {
     final minJam = ((v?.openMinute ?? 600) / 60).ceil().toDouble();
     final maxJam = ((v?.closeMinute ?? 1320) / 60).floor().toDouble();
     return Scaffold(
-      appBar: const TopBar(title: 'Buat promo'),
+      appBar: TopBar(title: widget.promo == null ? 'Buat promo' : 'Ubah promo'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(Gap.x16, 0, Gap.x16, Gap.x24),
         children: [
           Text('Pratinjau', style: AppText.caption.copyWith(fontSize: 13)),
           const SizedBox(height: Gap.x8),
           Align(alignment: Alignment.centerLeft, child: PromoBadge(label)),
-          const SizedBox(height: Gap.x24),
+          const SizedBox(height: Gap.x16),
+          LabeledField(label: 'Nama promo', controller: _nama, maxLength: 60),
+          const SizedBox(height: Gap.x8),
+          LabeledField(
+            label: 'Minimal tamu (opsional)',
+            controller: _minTamu,
+            keyboardType: TextInputType.number,
+          ),
+          const SizedBox(height: Gap.x16),
           Text('Jam promo', style: AppText.h3),
           RangeSlider(
             values: RangeValues(
@@ -1099,7 +1280,7 @@ class _BuatPromoScreenState extends State<BuatPromoScreen> {
           Wrap(
             spacing: 8,
             children: [
-              for (final r in v?.rooms ?? const <Room>[])
+              for (final r in v?.liveRooms ?? const <Room>[])
                 PillChip(
                   label: r.name,
                   selected: _ruang.contains(r.id),
@@ -1118,7 +1299,7 @@ class _BuatPromoScreenState extends State<BuatPromoScreen> {
           onPressed: _hari.isEmpty || _ruang.isEmpty || _simpan
               ? null
               : () => _aktifkan(label),
-          child: const Text('Aktifkan promo'),
+          child: Text(widget.promo == null ? 'Aktifkan promo' : 'Simpan'),
         ),
       ),
     );

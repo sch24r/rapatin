@@ -77,6 +77,7 @@ create table public.payment_settings (
   merchant_name text,
   nmid text,
   disbursement_bank text,
+  disbursement_account_number text,
   disbursement_account_name text,
   updated_by uuid,
   updated_at timestamptz

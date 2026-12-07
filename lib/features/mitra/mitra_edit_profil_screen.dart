@@ -6,7 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/di/service_locator.dart';
-import '../../core/photo_store.dart';
+import '../../core/storage/file_storage.dart';
 import '../../domain/account.dart';
 import '../../widgets/common.dart';
 import '../../widgets/foto_profil.dart';
@@ -22,7 +22,7 @@ class MitraEditProfilScreen extends StatefulWidget {
 
 class _MitraEditProfilScreenState extends State<MitraEditProfilScreen> {
   late final Profile _profil = deps.auth.currentUser!;
-  late final _Draf _awal = _Draf(
+  late _Draf _awal = _Draf(
     nama: _profil.name,
     email: _profil.email,
     hp: _profil.phone ?? '',
@@ -37,6 +37,25 @@ class _MitraEditProfilScreenState extends State<MitraEditProfilScreen> {
 
   /// Galat baru ditampilkan setelah user mencoba menyimpan.
   bool _sudahCoba = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _muatFotoLama();
+  }
+
+  /// Foto di Storage jarak jauh belum ada di memori: unduh lalu jadikan
+  /// draf awal (bukan perubahan).
+  Future<void> _muatFotoLama() async {
+    final path = _profil.avatarPath;
+    if (path == null || _foto != null) return;
+    final b = await deps.storage.read(path);
+    if (!mounted || b == null || _foto != null) return;
+    setState(() {
+      _awal = _awal.denganFoto(b);
+      _foto = b;
+    });
+  }
 
   @override
   void dispose() {
@@ -108,7 +127,12 @@ class _MitraEditProfilScreenState extends State<MitraEditProfilScreen> {
           partnerPosition: d.peran,
           avatarPath: identical(d.foto, _awal.foto)
               ? _profil.avatarPath
-              : (d.foto == null ? null : photoStore.put(d.foto!)),
+              : (d.foto == null
+                    ? null
+                    : await deps.storage.upload(
+                        StorageBucket.avatars,
+                        d.foto!,
+                      )),
         ),
       );
     }, done: 'Profil disimpan');
@@ -171,6 +195,9 @@ class _MitraEditProfilScreenState extends State<MitraEditProfilScreen> {
               icon: LucideIcons300.mail,
               keyboardType: TextInputType.emailAddress,
               controller: _email,
+              readOnly: true,
+              helperText:
+                  'Email dipakai untuk masuk dan tidak bisa diubah di sini.',
               errorText: _sudahCoba ? _galatEmail : null,
               onChanged: (_) => setState(() {}),
             ),
@@ -219,7 +246,7 @@ class _MitraEditProfilScreenState extends State<MitraEditProfilScreen> {
 const _peranMitra = ['Pemilik', 'Manajer', 'Staf'];
 
 Uint8List? _fotoDari(Profile p) =>
-    p.avatarPath == null ? null : photoStore.get(p.avatarPath!);
+    p.avatarPath == null ? null : deps.storage.bytesOf(p.avatarPath!);
 
 class _Draf {
   const _Draf({
@@ -231,6 +258,9 @@ class _Draf {
   });
   final String nama, email, hp, peran;
   final Uint8List? foto;
+
+  _Draf denganFoto(Uint8List? f) =>
+      _Draf(nama: nama, email: email, hp: hp, peran: peran, foto: f);
 
   String get inisial {
     final w = nama.trim().split(RegExp(r'\s+'));

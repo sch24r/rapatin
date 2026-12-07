@@ -77,6 +77,12 @@ final _menu = <_Menu>[
     LucideIcons500.cloudLightning,
   ),
   const _Menu(
+    '/pengguna',
+    'Pengguna',
+    LucideIcons300.users,
+    LucideIcons500.users,
+  ),
+  const _Menu(
     '/log',
     'Log aktivitas',
     LucideIcons300.scrollText,

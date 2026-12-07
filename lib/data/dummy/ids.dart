@@ -19,6 +19,7 @@ abstract final class Ids {
     'block': 16,
     'thread': 17,
     'message': 18,
+    'rating': 19,
   };
 
   static String of(String kind, int n) {
