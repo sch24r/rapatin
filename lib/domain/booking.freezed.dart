@@ -1330,6 +1330,297 @@ as bool,
 
 
 /// @nodoc
+mixin _$Rating {
+
+ String get id; String get bookingId; int get value; List<String> get labels; String? get comment; DateTime get createdAt;
+/// Create a copy of Rating
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$RatingCopyWith<Rating> get copyWith => _$RatingCopyWithImpl<Rating>(this as Rating, _$identity);
+
+  /// Serializes this Rating to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as Rating;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Rating&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.bookingId, _this.bookingId) || other.bookingId == _this.bookingId)&&(identical(other.value, _this.value) || other.value == _this.value)&&const DeepCollectionEquality().equals(other.labels, _this.labels)&&(identical(other.comment, _this.comment) || other.comment == _this.comment)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as Rating;
+  return Object.hash(runtimeType,_this.id,_this.bookingId,_this.value,const DeepCollectionEquality().hash(_this.labels),_this.comment,_this.createdAt);
+}
+
+@override
+String toString() {
+  final _this = this as Rating;
+  return 'Rating(id: ${_this.id}, bookingId: ${_this.bookingId}, value: ${_this.value}, labels: ${_this.labels}, comment: ${_this.comment}, createdAt: ${_this.createdAt})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $RatingCopyWith<$Res>  {
+  factory $RatingCopyWith(Rating value, $Res Function(Rating) _then) = _$RatingCopyWithImpl;
+@useResult
+$Res call({
+ String id, String bookingId, int value, List<String> labels, String? comment, DateTime createdAt
+});
+
+
+
+
+}
+/// @nodoc
+class _$RatingCopyWithImpl<$Res>
+    implements $RatingCopyWith<$Res> {
+  _$RatingCopyWithImpl(this._self, this._then);
+
+  final Rating _self;
+  final $Res Function(Rating) _then;
+
+/// Create a copy of Rating
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? bookingId = null,Object? value = null,Object? labels = null,Object? comment = freezed,Object? createdAt = null,}) {
+  return _then(Rating(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,bookingId: null == bookingId ? _self.bookingId : bookingId // ignore: cast_nullable_to_non_nullable
+as String,value: null == value ? _self.value : value // ignore: cast_nullable_to_non_nullable
+as int,labels: null == labels ? _self.labels : labels // ignore: cast_nullable_to_non_nullable
+as List<String>,comment: freezed == comment ? _self.comment : comment // ignore: cast_nullable_to_non_nullable
+as String?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as DateTime,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [Rating].
+extension RatingPatterns on Rating {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _Rating value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _Rating() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _Rating value)  $default,){
+final _that = this;
+switch (_that) {
+case _Rating():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _Rating value)?  $default,){
+final _that = this;
+switch (_that) {
+case _Rating() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String bookingId,  int value,  List<String> labels,  String? comment,  DateTime createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _Rating() when $default != null:
+return $default(_that.id,_that.bookingId,_that.value,_that.labels,_that.comment,_that.createdAt);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String bookingId,  int value,  List<String> labels,  String? comment,  DateTime createdAt)  $default,) {final _that = this;
+switch (_that) {
+case _Rating():
+return $default(_that.id,_that.bookingId,_that.value,_that.labels,_that.comment,_that.createdAt);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String bookingId,  int value,  List<String> labels,  String? comment,  DateTime createdAt)?  $default,) {final _that = this;
+switch (_that) {
+case _Rating() when $default != null:
+return $default(_that.id,_that.bookingId,_that.value,_that.labels,_that.comment,_that.createdAt);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _Rating implements Rating {
+  const _Rating({required this.id, required this.bookingId, required this.value,  List<String> labels = const [], this.comment, required this.createdAt}): _labels = labels;
+  factory _Rating.fromJson(Map<String, dynamic> json) => _$RatingFromJson(json);
+
+@override final  String id;
+@override final  String bookingId;
+@override final  int value;
+ final  List<String> _labels;
+@override@JsonKey() List<String> get labels {
+  if (_labels is EqualUnmodifiableListView) return _labels;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_labels);
+}
+
+@override final  String? comment;
+@override final  DateTime createdAt;
+
+/// Create a copy of Rating
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$RatingCopyWith<_Rating> get copyWith => __$RatingCopyWithImpl<_Rating>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$RatingToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Rating&&(identical(other.id, id) || other.id == id)&&(identical(other.bookingId, bookingId) || other.bookingId == bookingId)&&(identical(other.value, value) || other.value == value)&&const DeepCollectionEquality().equals(other.labels, _labels)&&(identical(other.comment, comment) || other.comment == comment)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id,bookingId,value,const DeepCollectionEquality().hash(_labels),comment,createdAt);
+}
+
+@override
+String toString() {
+    return 'Rating(id: $id, bookingId: $bookingId, value: $value, labels: $labels, comment: $comment, createdAt: $createdAt)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$RatingCopyWith<$Res> implements $RatingCopyWith<$Res> {
+  factory _$RatingCopyWith(_Rating value, $Res Function(_Rating) _then) = __$RatingCopyWithImpl;
+@override @useResult
+$Res call({
+ String id, String bookingId, int value, List<String> labels, String? comment, DateTime createdAt
+});
+
+
+
+
+}
+/// @nodoc
+class __$RatingCopyWithImpl<$Res>
+    implements _$RatingCopyWith<$Res> {
+  __$RatingCopyWithImpl(this._self, this._then);
+
+  final _Rating _self;
+  final $Res Function(_Rating) _then;
+
+/// Create a copy of Rating
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? bookingId = null,Object? value = null,Object? labels = null,Object? comment = freezed,Object? createdAt = null,}) {
+  return _then(_Rating(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,bookingId: null == bookingId ? _self.bookingId : bookingId // ignore: cast_nullable_to_non_nullable
+as String,value: null == value ? _self.value : value // ignore: cast_nullable_to_non_nullable
+as int,labels: null == labels ? _self._labels : labels // ignore: cast_nullable_to_non_nullable
+as List<String>,comment: freezed == comment ? _self.comment : comment // ignore: cast_nullable_to_non_nullable
+as String?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as DateTime,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
 mixin _$Dispute {
 
  String get id; String get bookingId; String get reporterId; UserRole get reporterRole; String get description; List<String> get evidencePaths; DisputeStatus get status; String? get partnerResponse; List<String> get partnerEvidencePaths; DateTime? get partnerRespondedAt; DisputeOutcome? get outcome; int? get partialRefundAmount; String? get adminNote; String? get adminId; DateTime get openedAt; DateTime? get resolvedAt;
@@ -2237,7 +2528,8 @@ as DateTime,
 /// @nodoc
 mixin _$BookingView {
 
- Booking get booking; Venue get venue; Room get room; String get renterName; String get organizationName; List<Payment> get payments; Cancellation? get cancellation; Payout? get payout; List<Dispute> get disputes; RescheduleRequest? get reschedule;/// Hanya terisi bila booking sudah lunas (kontak disembunyikan sebelumnya).
+ Booking get booking; Venue get venue; Room get room; String get renterName; String get organizationName; List<Payment> get payments; Cancellation? get cancellation; Payout? get payout; List<Dispute> get disputes; RescheduleRequest? get reschedule;/// Ulasan penyewa; null bila belum dinilai.
+ Rating? get rating;/// Hanya terisi bila booking sudah lunas (kontak disembunyikan sebelumnya).
  VenueContact? get contact;
 /// Create a copy of BookingView
 /// with the given fields replaced by the non-null parameter values.
@@ -2250,20 +2542,20 @@ $BookingViewCopyWith<BookingView> get copyWith => _$BookingViewCopyWithImpl<Book
 @override
 bool operator ==(Object other) {
   final _this = this as BookingView;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is BookingView&&(identical(other.booking, _this.booking) || other.booking == _this.booking)&&(identical(other.venue, _this.venue) || other.venue == _this.venue)&&(identical(other.room, _this.room) || other.room == _this.room)&&(identical(other.renterName, _this.renterName) || other.renterName == _this.renterName)&&(identical(other.organizationName, _this.organizationName) || other.organizationName == _this.organizationName)&&const DeepCollectionEquality().equals(other.payments, _this.payments)&&(identical(other.cancellation, _this.cancellation) || other.cancellation == _this.cancellation)&&(identical(other.payout, _this.payout) || other.payout == _this.payout)&&const DeepCollectionEquality().equals(other.disputes, _this.disputes)&&(identical(other.reschedule, _this.reschedule) || other.reschedule == _this.reschedule)&&(identical(other.contact, _this.contact) || other.contact == _this.contact));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is BookingView&&(identical(other.booking, _this.booking) || other.booking == _this.booking)&&(identical(other.venue, _this.venue) || other.venue == _this.venue)&&(identical(other.room, _this.room) || other.room == _this.room)&&(identical(other.renterName, _this.renterName) || other.renterName == _this.renterName)&&(identical(other.organizationName, _this.organizationName) || other.organizationName == _this.organizationName)&&const DeepCollectionEquality().equals(other.payments, _this.payments)&&(identical(other.cancellation, _this.cancellation) || other.cancellation == _this.cancellation)&&(identical(other.payout, _this.payout) || other.payout == _this.payout)&&const DeepCollectionEquality().equals(other.disputes, _this.disputes)&&(identical(other.reschedule, _this.reschedule) || other.reschedule == _this.reschedule)&&(identical(other.rating, _this.rating) || other.rating == _this.rating)&&(identical(other.contact, _this.contact) || other.contact == _this.contact));
 }
 
 
 @override
 int get hashCode {
   final _this = this as BookingView;
-  return Object.hash(runtimeType,_this.booking,_this.venue,_this.room,_this.renterName,_this.organizationName,const DeepCollectionEquality().hash(_this.payments),_this.cancellation,_this.payout,const DeepCollectionEquality().hash(_this.disputes),_this.reschedule,_this.contact);
+  return Object.hash(runtimeType,_this.booking,_this.venue,_this.room,_this.renterName,_this.organizationName,const DeepCollectionEquality().hash(_this.payments),_this.cancellation,_this.payout,const DeepCollectionEquality().hash(_this.disputes),_this.reschedule,_this.rating,_this.contact);
 }
 
 @override
 String toString() {
   final _this = this as BookingView;
-  return 'BookingView(booking: ${_this.booking}, venue: ${_this.venue}, room: ${_this.room}, renterName: ${_this.renterName}, organizationName: ${_this.organizationName}, payments: ${_this.payments}, cancellation: ${_this.cancellation}, payout: ${_this.payout}, disputes: ${_this.disputes}, reschedule: ${_this.reschedule}, contact: ${_this.contact})';
+  return 'BookingView(booking: ${_this.booking}, venue: ${_this.venue}, room: ${_this.room}, renterName: ${_this.renterName}, organizationName: ${_this.organizationName}, payments: ${_this.payments}, cancellation: ${_this.cancellation}, payout: ${_this.payout}, disputes: ${_this.disputes}, reschedule: ${_this.reschedule}, rating: ${_this.rating}, contact: ${_this.contact})';
 }
 
 
@@ -2274,11 +2566,11 @@ abstract mixin class $BookingViewCopyWith<$Res>  {
   factory $BookingViewCopyWith(BookingView value, $Res Function(BookingView) _then) = _$BookingViewCopyWithImpl;
 @useResult
 $Res call({
- Booking booking, Venue venue, Room room, String renterName, String organizationName, List<Payment> payments, Cancellation? cancellation, Payout? payout, List<Dispute> disputes, RescheduleRequest? reschedule, VenueContact? contact
+ Booking booking, Venue venue, Room room, String renterName, String organizationName, List<Payment> payments, Cancellation? cancellation, Payout? payout, List<Dispute> disputes, RescheduleRequest? reschedule, Rating? rating, VenueContact? contact
 });
 
 
-$BookingCopyWith<$Res> get booking;$VenueCopyWith<$Res> get venue;$RoomCopyWith<$Res> get room;$CancellationCopyWith<$Res>? get cancellation;$PayoutCopyWith<$Res>? get payout;$RescheduleRequestCopyWith<$Res>? get reschedule;$VenueContactCopyWith<$Res>? get contact;
+$BookingCopyWith<$Res> get booking;$VenueCopyWith<$Res> get venue;$RoomCopyWith<$Res> get room;$CancellationCopyWith<$Res>? get cancellation;$PayoutCopyWith<$Res>? get payout;$RescheduleRequestCopyWith<$Res>? get reschedule;$RatingCopyWith<$Res>? get rating;$VenueContactCopyWith<$Res>? get contact;
 
 }
 /// @nodoc
@@ -2291,7 +2583,7 @@ class _$BookingViewCopyWithImpl<$Res>
 
 /// Create a copy of BookingView
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? booking = null,Object? venue = null,Object? room = null,Object? renterName = null,Object? organizationName = null,Object? payments = null,Object? cancellation = freezed,Object? payout = freezed,Object? disputes = null,Object? reschedule = freezed,Object? contact = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? booking = null,Object? venue = null,Object? room = null,Object? renterName = null,Object? organizationName = null,Object? payments = null,Object? cancellation = freezed,Object? payout = freezed,Object? disputes = null,Object? reschedule = freezed,Object? rating = freezed,Object? contact = freezed,}) {
   return _then(BookingView(
 booking: null == booking ? _self.booking : booking // ignore: cast_nullable_to_non_nullable
 as Booking,venue: null == venue ? _self.venue : venue // ignore: cast_nullable_to_non_nullable
@@ -2303,7 +2595,8 @@ as List<Payment>,cancellation: freezed == cancellation ? _self.cancellation : ca
 as Cancellation?,payout: freezed == payout ? _self.payout : payout // ignore: cast_nullable_to_non_nullable
 as Payout?,disputes: null == disputes ? _self.disputes : disputes // ignore: cast_nullable_to_non_nullable
 as List<Dispute>,reschedule: freezed == reschedule ? _self.reschedule : reschedule // ignore: cast_nullable_to_non_nullable
-as RescheduleRequest?,contact: freezed == contact ? _self.contact : contact // ignore: cast_nullable_to_non_nullable
+as RescheduleRequest?,rating: freezed == rating ? _self.rating : rating // ignore: cast_nullable_to_non_nullable
+as Rating?,contact: freezed == contact ? _self.contact : contact // ignore: cast_nullable_to_non_nullable
 as VenueContact?,
   ));
 }
@@ -2369,6 +2662,18 @@ $RescheduleRequestCopyWith<$Res>? get reschedule {
 
   return $RescheduleRequestCopyWith<$Res>(_self.reschedule!, (value) {
     return _then(_self.copyWith(reschedule: value));
+  });
+}/// Create a copy of BookingView
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$RatingCopyWith<$Res>? get rating {
+    if (_self.rating == null) {
+    return null;
+  }
+
+  return $RatingCopyWith<$Res>(_self.rating!, (value) {
+    return _then(_self.copyWith(rating: value));
   });
 }/// Create a copy of BookingView
 /// with the given fields replaced by the non-null parameter values.
@@ -2464,10 +2769,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Booking booking,  Venue venue,  Room room,  String renterName,  String organizationName,  List<Payment> payments,  Cancellation? cancellation,  Payout? payout,  List<Dispute> disputes,  RescheduleRequest? reschedule,  VenueContact? contact)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Booking booking,  Venue venue,  Room room,  String renterName,  String organizationName,  List<Payment> payments,  Cancellation? cancellation,  Payout? payout,  List<Dispute> disputes,  RescheduleRequest? reschedule,  Rating? rating,  VenueContact? contact)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _BookingView() when $default != null:
-return $default(_that.booking,_that.venue,_that.room,_that.renterName,_that.organizationName,_that.payments,_that.cancellation,_that.payout,_that.disputes,_that.reschedule,_that.contact);case _:
+return $default(_that.booking,_that.venue,_that.room,_that.renterName,_that.organizationName,_that.payments,_that.cancellation,_that.payout,_that.disputes,_that.reschedule,_that.rating,_that.contact);case _:
   return orElse();
 
 }
@@ -2485,10 +2790,10 @@ return $default(_that.booking,_that.venue,_that.room,_that.renterName,_that.orga
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Booking booking,  Venue venue,  Room room,  String renterName,  String organizationName,  List<Payment> payments,  Cancellation? cancellation,  Payout? payout,  List<Dispute> disputes,  RescheduleRequest? reschedule,  VenueContact? contact)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Booking booking,  Venue venue,  Room room,  String renterName,  String organizationName,  List<Payment> payments,  Cancellation? cancellation,  Payout? payout,  List<Dispute> disputes,  RescheduleRequest? reschedule,  Rating? rating,  VenueContact? contact)  $default,) {final _that = this;
 switch (_that) {
 case _BookingView():
-return $default(_that.booking,_that.venue,_that.room,_that.renterName,_that.organizationName,_that.payments,_that.cancellation,_that.payout,_that.disputes,_that.reschedule,_that.contact);case _:
+return $default(_that.booking,_that.venue,_that.room,_that.renterName,_that.organizationName,_that.payments,_that.cancellation,_that.payout,_that.disputes,_that.reschedule,_that.rating,_that.contact);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -2505,10 +2810,10 @@ return $default(_that.booking,_that.venue,_that.room,_that.renterName,_that.orga
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Booking booking,  Venue venue,  Room room,  String renterName,  String organizationName,  List<Payment> payments,  Cancellation? cancellation,  Payout? payout,  List<Dispute> disputes,  RescheduleRequest? reschedule,  VenueContact? contact)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Booking booking,  Venue venue,  Room room,  String renterName,  String organizationName,  List<Payment> payments,  Cancellation? cancellation,  Payout? payout,  List<Dispute> disputes,  RescheduleRequest? reschedule,  Rating? rating,  VenueContact? contact)?  $default,) {final _that = this;
 switch (_that) {
 case _BookingView() when $default != null:
-return $default(_that.booking,_that.venue,_that.room,_that.renterName,_that.organizationName,_that.payments,_that.cancellation,_that.payout,_that.disputes,_that.reschedule,_that.contact);case _:
+return $default(_that.booking,_that.venue,_that.room,_that.renterName,_that.organizationName,_that.payments,_that.cancellation,_that.payout,_that.disputes,_that.reschedule,_that.rating,_that.contact);case _:
   return null;
 
 }
@@ -2520,7 +2825,7 @@ return $default(_that.booking,_that.venue,_that.room,_that.renterName,_that.orga
 
 
 class _BookingView extends BookingView {
-  const _BookingView({required this.booking, required this.venue, required this.room, required this.renterName, required this.organizationName,  List<Payment> payments = const [], this.cancellation, this.payout,  List<Dispute> disputes = const [], this.reschedule, this.contact}): _payments = payments,_disputes = disputes,super._();
+  const _BookingView({required this.booking, required this.venue, required this.room, required this.renterName, required this.organizationName,  List<Payment> payments = const [], this.cancellation, this.payout,  List<Dispute> disputes = const [], this.reschedule, this.rating, this.contact}): _payments = payments,_disputes = disputes,super._();
   
 
 @override final  Booking booking;
@@ -2545,6 +2850,8 @@ class _BookingView extends BookingView {
 }
 
 @override final  RescheduleRequest? reschedule;
+/// Ulasan penyewa; null bila belum dinilai.
+@override final  Rating? rating;
 /// Hanya terisi bila booking sudah lunas (kontak disembunyikan sebelumnya).
 @override final  VenueContact? contact;
 
@@ -2558,18 +2865,18 @@ _$BookingViewCopyWith<_BookingView> get copyWith => __$BookingViewCopyWithImpl<_
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BookingView&&(identical(other.booking, booking) || other.booking == booking)&&(identical(other.venue, venue) || other.venue == venue)&&(identical(other.room, room) || other.room == room)&&(identical(other.renterName, renterName) || other.renterName == renterName)&&(identical(other.organizationName, organizationName) || other.organizationName == organizationName)&&const DeepCollectionEquality().equals(other.payments, _payments)&&(identical(other.cancellation, cancellation) || other.cancellation == cancellation)&&(identical(other.payout, payout) || other.payout == payout)&&const DeepCollectionEquality().equals(other.disputes, _disputes)&&(identical(other.reschedule, reschedule) || other.reschedule == reschedule)&&(identical(other.contact, contact) || other.contact == contact));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BookingView&&(identical(other.booking, booking) || other.booking == booking)&&(identical(other.venue, venue) || other.venue == venue)&&(identical(other.room, room) || other.room == room)&&(identical(other.renterName, renterName) || other.renterName == renterName)&&(identical(other.organizationName, organizationName) || other.organizationName == organizationName)&&const DeepCollectionEquality().equals(other.payments, _payments)&&(identical(other.cancellation, cancellation) || other.cancellation == cancellation)&&(identical(other.payout, payout) || other.payout == payout)&&const DeepCollectionEquality().equals(other.disputes, _disputes)&&(identical(other.reschedule, reschedule) || other.reschedule == reschedule)&&(identical(other.rating, rating) || other.rating == rating)&&(identical(other.contact, contact) || other.contact == contact));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,booking,venue,room,renterName,organizationName,const DeepCollectionEquality().hash(_payments),cancellation,payout,const DeepCollectionEquality().hash(_disputes),reschedule,contact);
+    return Object.hash(runtimeType,booking,venue,room,renterName,organizationName,const DeepCollectionEquality().hash(_payments),cancellation,payout,const DeepCollectionEquality().hash(_disputes),reschedule,rating,contact);
 }
 
 @override
 String toString() {
-    return 'BookingView(booking: $booking, venue: $venue, room: $room, renterName: $renterName, organizationName: $organizationName, payments: $payments, cancellation: $cancellation, payout: $payout, disputes: $disputes, reschedule: $reschedule, contact: $contact)';
+    return 'BookingView(booking: $booking, venue: $venue, room: $room, renterName: $renterName, organizationName: $organizationName, payments: $payments, cancellation: $cancellation, payout: $payout, disputes: $disputes, reschedule: $reschedule, rating: $rating, contact: $contact)';
 }
 
 
@@ -2580,11 +2887,11 @@ abstract mixin class _$BookingViewCopyWith<$Res> implements $BookingViewCopyWith
   factory _$BookingViewCopyWith(_BookingView value, $Res Function(_BookingView) _then) = __$BookingViewCopyWithImpl;
 @override @useResult
 $Res call({
- Booking booking, Venue venue, Room room, String renterName, String organizationName, List<Payment> payments, Cancellation? cancellation, Payout? payout, List<Dispute> disputes, RescheduleRequest? reschedule, VenueContact? contact
+ Booking booking, Venue venue, Room room, String renterName, String organizationName, List<Payment> payments, Cancellation? cancellation, Payout? payout, List<Dispute> disputes, RescheduleRequest? reschedule, Rating? rating, VenueContact? contact
 });
 
 
-@override $BookingCopyWith<$Res> get booking;@override $VenueCopyWith<$Res> get venue;@override $RoomCopyWith<$Res> get room;@override $CancellationCopyWith<$Res>? get cancellation;@override $PayoutCopyWith<$Res>? get payout;@override $RescheduleRequestCopyWith<$Res>? get reschedule;@override $VenueContactCopyWith<$Res>? get contact;
+@override $BookingCopyWith<$Res> get booking;@override $VenueCopyWith<$Res> get venue;@override $RoomCopyWith<$Res> get room;@override $CancellationCopyWith<$Res>? get cancellation;@override $PayoutCopyWith<$Res>? get payout;@override $RescheduleRequestCopyWith<$Res>? get reschedule;@override $RatingCopyWith<$Res>? get rating;@override $VenueContactCopyWith<$Res>? get contact;
 
 }
 /// @nodoc
@@ -2597,7 +2904,7 @@ class __$BookingViewCopyWithImpl<$Res>
 
 /// Create a copy of BookingView
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? booking = null,Object? venue = null,Object? room = null,Object? renterName = null,Object? organizationName = null,Object? payments = null,Object? cancellation = freezed,Object? payout = freezed,Object? disputes = null,Object? reschedule = freezed,Object? contact = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? booking = null,Object? venue = null,Object? room = null,Object? renterName = null,Object? organizationName = null,Object? payments = null,Object? cancellation = freezed,Object? payout = freezed,Object? disputes = null,Object? reschedule = freezed,Object? rating = freezed,Object? contact = freezed,}) {
   return _then(_BookingView(
 booking: null == booking ? _self.booking : booking // ignore: cast_nullable_to_non_nullable
 as Booking,venue: null == venue ? _self.venue : venue // ignore: cast_nullable_to_non_nullable
@@ -2609,7 +2916,8 @@ as List<Payment>,cancellation: freezed == cancellation ? _self.cancellation : ca
 as Cancellation?,payout: freezed == payout ? _self.payout : payout // ignore: cast_nullable_to_non_nullable
 as Payout?,disputes: null == disputes ? _self._disputes : disputes // ignore: cast_nullable_to_non_nullable
 as List<Dispute>,reschedule: freezed == reschedule ? _self.reschedule : reschedule // ignore: cast_nullable_to_non_nullable
-as RescheduleRequest?,contact: freezed == contact ? _self.contact : contact // ignore: cast_nullable_to_non_nullable
+as RescheduleRequest?,rating: freezed == rating ? _self.rating : rating // ignore: cast_nullable_to_non_nullable
+as Rating?,contact: freezed == contact ? _self.contact : contact // ignore: cast_nullable_to_non_nullable
 as VenueContact?,
   ));
 }
@@ -2676,6 +2984,18 @@ $RescheduleRequestCopyWith<$Res>? get reschedule {
 
   return $RescheduleRequestCopyWith<$Res>(_self.reschedule!, (value) {
     return _then(_self.copyWith(reschedule: value));
+  });
+}/// Create a copy of BookingView
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$RatingCopyWith<$Res>? get rating {
+    if (_self.rating == null) {
+    return null;
+  }
+
+  return $RatingCopyWith<$Res>(_self.rating!, (value) {
+    return _then(_self.copyWith(rating: value));
   });
 }/// Create a copy of BookingView
 /// with the given fields replaced by the non-null parameter values.

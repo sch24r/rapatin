@@ -1,3 +1,5 @@
+import '../../core/photo_store.dart';
+
 import 'dart:async';
 
 import '../../core/errors.dart';
@@ -63,6 +65,9 @@ class InMemoryAuthRepository implements AuthRepository {
         'Email atau kata sandi salah.',
       );
     }
+    if (p.isSuspended) {
+      throw RuleViolation.code('account_suspended');
+    }
     _user = p;
     notifyListeners();
     return p;
@@ -115,6 +120,41 @@ class InMemoryAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> resetPassword(String email) async {
+    await _wait();
+    final e = email.trim();
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e)) {
+      throw const RuleViolation('invalid_email', 'Format email belum benar.');
+    }
+    // Dummy tidak mengirim email; sengaja tidak membedakan akun terdaftar.
+  }
+
+  @override
+  Future<void> updatePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await _wait();
+    final cur = _user;
+    if (cur == null) {
+      throw const RuleViolation('forbidden', 'Silakan masuk dulu.');
+    }
+    if (_db.passwords[cur.email] != currentPassword) {
+      throw const RuleViolation(
+        'invalid_credentials',
+        'Kata sandi saat ini salah.',
+      );
+    }
+    if (newPassword.length < 8) {
+      throw const RuleViolation(
+        'weak_password',
+        'Kata sandi minimal 8 karakter.',
+      );
+    }
+    _db.passwords[cur.email] = newPassword;
+  }
+
+  @override
   Future<Profile> updateProfile(Profile profile) async {
     await _wait();
     final cur = _user;
@@ -131,6 +171,18 @@ class InMemoryAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> deleteAccount() async {
+    await _wait();
+    final cur = _user;
+    if (cur == null) {
+      throw const RuleViolation('unauthenticated', 'Silakan masuk.');
+    }
+    _db.deleteAccount(cur.id);
+    _user = null;
+    notifyListeners();
+  }
+
+  @override
   Future<Profile> updatePayoutAccount(BankAccount account) async {
     final cur = _user;
     if (cur == null || cur.role != UserRole.partner) {
@@ -144,7 +196,9 @@ class InMemoryAuthRepository implements AuthRepository {
         'Lengkapi bank, nomor rekening, dan nama pemilik rekening.',
       );
     }
-    return updateProfile(cur.copyWith(payoutAccount: account));
+    final u = await updateProfile(cur.copyWith(payoutAccount: account));
+    _db.setPayoutRecipients(cur.id, account);
+    return u;
   }
 }
 
@@ -158,8 +212,9 @@ class InMemoryOrganizationRepository implements OrganizationRepository {
   final InMemoryAuthRepository _auth;
 
   @override
-  Future<List<Organization>> mine() async =>
-      _db.organizations.values.where((o) => o.ownerId == _uid(_auth)).toList();
+  Future<List<Organization>> mine() async => _db.organizations.values
+      .where((o) => o.ownerId == _uid(_auth) && o.archivedAt == null)
+      .toList();
 
   @override
   Future<Organization> save(Organization o) async {
@@ -173,10 +228,8 @@ class InMemoryOrganizationRepository implements OrganizationRepository {
   }
 
   @override
-  Future<void> delete(String id) async {
-    _db.organizations.remove(id);
-    _db.notify();
-  }
+  Future<void> archive(String id) async =>
+      _db.archiveOrganization(_uid(_auth), id);
 }
 
 class InMemoryVenueRepository implements VenueRepository {
@@ -190,7 +243,11 @@ class InMemoryVenueRepository implements VenueRepository {
 
   @override
   Future<List<Venue>> listVerified() async => _db.venues.values
-      .where((v) => v.verification == VerificationStatus.verified)
+      .where(
+        (v) =>
+            v.verification == VerificationStatus.verified &&
+            v.archivedAt == null,
+      )
       .toList();
 
   @override
@@ -201,7 +258,33 @@ class InMemoryVenueRepository implements VenueRepository {
       _db.venues.values.where((v) => v.partnerId == partnerId).firstOrNull;
 
   @override
-  Future<Venue> save(Venue venue, {VenueContact? contact}) async {
+  Future<VenueContact?> myContact() async {
+    final v = _mineOrThrow();
+    return _db.contacts[v.id];
+  }
+
+  @override
+  Future<Venue> saveVenue(Venue venue, {VenueContact? contact}) async {
+    final uid = _uid(_auth);
+    final existing = _db.venues.values
+        .where((v) => v.partnerId == uid)
+        .firstOrNull;
+    // Anak (ruang/menu/promo) dikelola metode granular, bukan di sini.
+    final base = existing == null
+        ? venue.copyWith(rooms: const [], menu: const [], promos: const [])
+        : venue.copyWith(
+            id: existing.id,
+            rooms: existing.rooms,
+            menu: existing.menu,
+            promos: existing.promos,
+            archivedAt: existing.archivedAt,
+            archivedBy: existing.archivedBy,
+            archiveReason: existing.archiveReason,
+          );
+    return _persist(base, contact: contact);
+  }
+
+  Future<Venue> _persist(Venue venue, {VenueContact? contact}) async {
     final uid = _uid(_auth);
     if (_auth.currentUser?.role != UserRole.partner) {
       throw const RuleViolation('forbidden', 'Hanya mitra.');
@@ -257,6 +340,110 @@ class InMemoryVenueRepository implements VenueRepository {
     if (contact != null) _db.contacts[id] = contact.copyWith(venueId: id);
     _db.notify();
     return u;
+  }
+
+  Venue _mineOrThrow() {
+    final uid = _uid(_auth);
+    if (_auth.currentUser?.role != UserRole.partner) {
+      throw const RuleViolation('forbidden', 'Hanya mitra.');
+    }
+    return _db.venues.values.where((v) => v.partnerId == uid).firstOrNull ??
+        (throw const RuleViolation(
+          'venue_not_found',
+          'Tempat belum didaftarkan.',
+        ));
+  }
+
+  @override
+  Future<Room> saveRoom(Room room) async {
+    final v = _mineOrThrow();
+    final id = room.id.isEmpty ? Ids.of('room', 1000 + _seq++) : room.id;
+    final r = room.copyWith(id: id, venueId: v.id);
+    final has = v.rooms.any((x) => x.id == id);
+    final saved = await _persist(
+      v.copyWith(
+        rooms: has
+            ? [for (final x in v.rooms) x.id == id ? r : x]
+            : [...v.rooms, r],
+      ),
+    );
+    return saved.rooms.firstWhere((x) => x.id == id);
+  }
+
+  @override
+  Future<void> archiveRoom(String roomId) async =>
+      _db.archiveRoom(_uid(_auth), roomId);
+
+  @override
+  Future<MenuItem> saveMenuItem(MenuItem item) async {
+    final v = _mineOrThrow();
+    final id = item.id.isEmpty ? Ids.of('menu', 1000 + _seq++) : item.id;
+    final m = item.copyWith(id: id, venueId: v.id);
+    final has = v.menu.any((x) => x.id == id);
+    await _persist(
+      v.copyWith(
+        menu: has
+            ? [for (final x in v.menu) x.id == id ? m : x]
+            : [...v.menu, m],
+      ),
+    );
+    return m;
+  }
+
+  @override
+  Future<void> deleteMenuItem(String id) async {
+    final v = _mineOrThrow();
+    await _persist(
+      v.copyWith(
+        menu: [
+          for (final x in v.menu)
+            if (x.id != id) x,
+        ],
+      ),
+    );
+  }
+
+  @override
+  Future<Promo> savePromo(Promo promo) async {
+    final v = _mineOrThrow();
+    final id = promo.id.isEmpty ? Ids.of('promo', 1000 + _seq++) : promo.id;
+    final p = promo.copyWith(id: id, venueId: v.id);
+    final has = v.promos.any((x) => x.id == id);
+    await _persist(
+      v.copyWith(
+        promos: has
+            ? [for (final x in v.promos) x.id == id ? p : x]
+            : [...v.promos, p],
+      ),
+    );
+    return p;
+  }
+
+  @override
+  Future<void> archivePromo(String id) async {
+    final v = _mineOrThrow();
+    await _persist(
+      v.copyWith(
+        promos: [
+          for (final x in v.promos)
+            x.id == id
+                ? x.copyWith(isActive: false, archivedAt: _db.clockNow)
+                : x,
+        ],
+      ),
+    );
+  }
+
+  @override
+  Future<void> archiveMine() async {
+    final v = _mineOrThrow();
+    _db.archiveVenue(actorId: _uid(_auth), venueId: v.id);
+  }
+
+  @override
+  Future<void> reopenMine() async {
+    final v = _mineOrThrow();
+    _db.reopenVenue(actorId: _uid(_auth), venueId: v.id);
   }
 
   @override
@@ -351,6 +538,19 @@ class InMemoryBookingRepository implements BookingRepository {
   UserRole get _role => _auth.currentUser?.role ?? UserRole.renter;
 
   BookingView _view(String id) => _db.view(_db.booking(id), as_: _role);
+
+  /// Meniru unggahan Storage: `dispute-evidence/<uid>/<n>-<nama>`.
+  List<String> _storeEvidence(String bookingId, List<EvidenceFile> files) {
+    final uid = _uid(_auth);
+    return [
+      for (final (i, f) in files.indexed)
+        () {
+          final path = 'dispute-evidence/$uid/$bookingId-$i-${f.name}';
+          photoStore.putAt(path, f.bytes);
+          return path;
+        }(),
+    ];
+  }
 
   List<BookingView> _sorted(Iterable<Booking> l) {
     final v = l.map((b) => _db.view(b, as_: _role)).toList()
@@ -459,14 +659,13 @@ class InMemoryBookingRepository implements BookingRepository {
     List<String> labels,
     String? comment,
   ) async {
-    final b = _db.booking(bookingId);
-    if (b.renterId != _uid(_auth) || b.status != BookingStatus.completed) {
-      throw const RuleViolation(
-        'forbidden',
-        'Rating hanya untuk booking selesai milikmu.',
-      );
-    }
-    _db.notify();
+    _db.rateBooking(
+      renterId: _uid(_auth),
+      bookingId: bookingId,
+      value: value,
+      labels: labels,
+      comment: comment,
+    );
   }
 
   @override
@@ -517,13 +716,13 @@ class InMemoryBookingRepository implements BookingRepository {
   Future<BookingView> openDispute(
     String bookingId,
     String description,
-    List<String> evidencePaths,
+    List<EvidenceFile> evidence,
   ) async {
     _db.openDispute(
       reporterId: _uid(_auth),
       bookingId: bookingId,
       description: description,
-      evidencePaths: evidencePaths,
+      evidencePaths: _storeEvidence(bookingId, evidence),
     );
     return _view(bookingId);
   }
@@ -532,13 +731,13 @@ class InMemoryBookingRepository implements BookingRepository {
   Future<BookingView> respondDispute(
     String disputeId,
     String response,
-    List<String> evidencePaths,
+    List<EvidenceFile> evidence,
   ) async {
     final d = _db.respondDispute(
       partnerId: _uid(_auth),
       disputeId: disputeId,
       response: response,
-      evidencePaths: evidencePaths,
+      evidencePaths: _storeEvidence(disputeId, evidence),
     );
     return _view(d.bookingId);
   }
@@ -561,6 +760,32 @@ class InMemoryPayoutRepository implements PayoutRepository {
   }
 }
 
+class InMemoryFavoriteRepository implements FavoriteRepository {
+  InMemoryFavoriteRepository(this._db, this._auth);
+  final InMemoryBackend _db;
+  final InMemoryAuthRepository _auth;
+
+  @override
+  Stream<void> get changes => _db.changes;
+
+  @override
+  Future<Set<String>> ids() async => {...?_db.favorites[_uid(_auth)]};
+
+  @override
+  Future<void> add(String venueId) async {
+    final v = _db.venues[venueId];
+    if (v == null) throw RuleViolation.code('venue_not_found');
+    (_db.favorites[_uid(_auth)] ??= <String>{}).add(venueId);
+    _db.notify();
+  }
+
+  @override
+  Future<void> remove(String venueId) async {
+    _db.favorites[_uid(_auth)]?.remove(venueId);
+    _db.notify();
+  }
+}
+
 class InMemoryNotificationRepository implements NotificationRepository {
   InMemoryNotificationRepository(this._db, this._auth);
   final InMemoryBackend _db;
@@ -573,7 +798,9 @@ class InMemoryNotificationRepository implements NotificationRepository {
   Future<List<AppNotification>> mine() async {
     _db.tick();
     final uid = _uid(_auth);
-    return _db.notifications.values.where((n) => n.recipientId == uid).toList()
+    return _db.notifications.values
+        .where((n) => n.recipientId == uid && n.dismissedAt == null)
+        .toList()
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
@@ -582,6 +809,13 @@ class InMemoryNotificationRepository implements NotificationRepository {
 
   @override
   Future<void> markAllRead() async => _db.markAllRead(_uid(_auth));
+
+  @override
+  Future<void> dismiss(String id) async =>
+      _db.dismissNotification(_uid(_auth), id);
+
+  @override
+  Future<void> dismissAll() async => _db.dismissAllNotifications(_uid(_auth));
 }
 
 class InMemorySettingsRepository implements SettingsRepository {
@@ -602,6 +836,37 @@ class InMemorySettingsRepository implements SettingsRepository {
       updatedAt: s.updatedAt,
     );
   }
+}
+
+class InMemorySupportRepository implements SupportRepository {
+  InMemorySupportRepository(this._db, this._auth);
+  final InMemoryBackend _db;
+  final InMemoryAuthRepository _auth;
+
+  @override
+  Stream<void> get changes => _db.changes;
+
+  @override
+  Future<List<SupportThread>> mine() async => _db.supportThreadsOf(_uid(_auth));
+
+  @override
+  Future<SupportThread> open({
+    required String subject,
+    required String body,
+  }) async =>
+      _db.openSupportThread(userId: _uid(_auth), subject: subject, body: body);
+
+  @override
+  Future<SupportThread> send(String threadId, String body) async =>
+      _db.sendUserSupportMessage(
+        userId: _uid(_auth),
+        threadId: threadId,
+        body: body,
+      );
+
+  @override
+  Future<void> markRead(String threadId) async =>
+      _db.markSupportReadByUser(_uid(_auth), threadId);
 }
 
 class InMemoryAdminRepository implements AdminRepository {
@@ -639,6 +904,10 @@ class InMemoryAdminRepository implements AdminRepository {
         for (final p in _db.profiles.values)
           if (p.role == UserRole.partner) p.id: p,
       },
+      users: [
+        for (final p in _db.profiles.values)
+          if (p.role != UserRole.admin) p,
+      ],
     );
   }
 
@@ -715,12 +984,57 @@ class InMemoryAdminRepository implements AdminRepository {
   }
 
   @override
+  Future<void> forceMajeureBulk(List<String> bookingIds, String reason) async {
+    // Atomik: periksa semuanya dulu sebelum membatalkan satu pun.
+    if (reason.trim().isEmpty) {
+      throw RuleViolation.code('reason_required');
+    }
+    for (final id in bookingIds) {
+      if (_db.booking(id).status != BookingStatus.paid) {
+        throw RuleViolation.code('invalid_status');
+      }
+    }
+    for (final id in bookingIds) {
+      _db.cancelBooking(
+        actorId: _admin,
+        bookingId: id,
+        reason: reason,
+        forceMajeure: true,
+      );
+    }
+  }
+
+  @override
   Future<void> forceMajeure(String bookingId, String reason) async {
     _db.cancelBooking(
       actorId: _admin,
       bookingId: bookingId,
       reason: reason,
       forceMajeure: true,
+    );
+  }
+
+  @override
+  Future<void> suspendVenue(String venueId, String reason) async {
+    _db.archiveVenue(actorId: _admin, venueId: venueId, reason: reason);
+  }
+
+  @override
+  Future<void> reopenVenue(String venueId) async {
+    _db.reopenVenue(actorId: _admin, venueId: venueId);
+  }
+
+  @override
+  Future<void> setUserSuspended(
+    String userId, {
+    required bool suspend,
+    String? reason,
+  }) async {
+    _db.setUserSuspended(
+      adminId: _admin,
+      userId: userId,
+      suspend: suspend,
+      reason: reason,
     );
   }
 

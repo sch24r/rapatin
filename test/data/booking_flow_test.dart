@@ -41,55 +41,58 @@ void main() {
     return v.booking.id;
   }
 
-  test('penyewa pesan → mitra terima → bayar → admin verifikasi → lunas', () async {
-    final id = await buat();
-    expect(
-      (await d.bookings.byId(id)).status,
-      BookingStatus.pendingConfirmation,
-    );
-    // Kontak kafe tersembunyi sebelum lunas.
-    expect((await d.bookings.byId(id)).contact, isNull);
+  test(
+    'penyewa pesan → mitra terima → bayar → admin verifikasi → lunas',
+    () async {
+      final id = await buat();
+      expect(
+        (await d.bookings.byId(id)).status,
+        BookingStatus.pendingConfirmation,
+      );
+      // Kontak kafe tersembunyi sebelum lunas.
+      expect((await d.bookings.byId(id)).contact, isNull);
 
-    await d.auth.signOut();
-    await masuk('mitra1@rapatin.id');
-    expect(
-      (await d.bookings.forPartner()).any((b) => b.booking.id == id),
-      isTrue,
-      reason: 'booking penyewa langsung terlihat mitra',
-    );
-    await d.bookings.respond(id, accept: true);
+      await d.auth.signOut();
+      await masuk('mitra1@rapatin.id');
+      expect(
+        (await d.bookings.forPartner()).any((b) => b.booking.id == id),
+        isTrue,
+        reason: 'booking penyewa langsung terlihat mitra',
+      );
+      await d.bookings.respond(id, accept: true);
 
-    await d.auth.signOut();
-    await masuk('penyewa1@rapatin.id');
-    var v = await d.bookings.byId(id);
-    expect(v.status, BookingStatus.awaitingPayment);
-    v = await d.bookings.submitProof(
-      id,
-      PaymentProofInput(
-        bytes: Uint8List.fromList(List.generate(64, (i) => i * 3 % 251)),
-        transferredAmount: v.booking.totalAmount,
-        senderBank: 'BCA',
-        senderAccountName: 'Penyewa Uji',
-      ),
-    );
-    expect(v.status, BookingStatus.awaitingVerification);
+      await d.auth.signOut();
+      await masuk('penyewa1@rapatin.id');
+      var v = await d.bookings.byId(id);
+      expect(v.status, BookingStatus.awaitingPayment);
+      v = await d.bookings.submitProof(
+        id,
+        PaymentProofInput(
+          bytes: Uint8List.fromList(List.generate(64, (i) => i * 3 % 251)),
+          transferredAmount: v.booking.totalAmount,
+          senderBank: 'BCA',
+          senderAccountName: 'Penyewa Uji',
+        ),
+      );
+      expect(v.status, BookingStatus.awaitingVerification);
 
-    await d.auth.signOut();
-    await masuk('admin@rapatin.id');
-    final snap = await d.admin.load();
-    final bayar = snap.bookings
-        .firstWhere((b) => b.booking.id == id)
-        .payments
-        .single;
-    await d.admin.verifyPayment(bayar.id, accept: true);
+      await d.auth.signOut();
+      await masuk('admin@rapatin.id');
+      final snap = await d.admin.load();
+      final bayar = snap.bookings
+          .firstWhere((b) => b.booking.id == id)
+          .payments
+          .single;
+      await d.admin.verifyPayment(bayar.id, accept: true);
 
-    await d.auth.signOut();
-    await masuk('penyewa1@rapatin.id');
-    v = await d.bookings.byId(id);
-    expect(v.status, BookingStatus.paid);
-    expect(v.contact, isNotNull, reason: 'kontak terbuka setelah lunas');
-    expect(v.booking.cancelDeadline, isNotNull);
-  });
+      await d.auth.signOut();
+      await masuk('penyewa1@rapatin.id');
+      v = await d.bookings.byId(id);
+      expect(v.status, BookingStatus.paid);
+      expect(v.contact, isNotNull, reason: 'kontak terbuka setelah lunas');
+      expect(v.booking.cancelDeadline, isNotNull);
+    },
+  );
 
   test('bukti yang sama tidak bisa dipakai booking lain', () async {
     final a = await buat();
@@ -155,5 +158,30 @@ void main() {
     );
     d = deps;
     await expectLater(buat(), throwsA(isA<RuleViolation>()));
+  });
+
+  test('batal saat menunggu verifikasi menolak bukti pending', () async {
+    final id = await buat();
+    await d.auth.signOut();
+    await masuk('mitra1@rapatin.id');
+    await d.bookings.respond(id, accept: true);
+    await d.auth.signOut();
+    await masuk('penyewa1@rapatin.id');
+    final v = await d.bookings.byId(id);
+    await d.bookings.submitProof(
+      id,
+      PaymentProofInput(
+        bytes: Uint8List.fromList(List.generate(64, (i) => i * 5 % 251)),
+        transferredAmount: v.booking.totalAmount,
+        senderBank: 'BCA',
+        senderAccountName: 'Penyewa Uji',
+      ),
+    );
+    await d.bookings.cancel(id, reason: 'Batal');
+    final after = await d.bookings.byId(id);
+    expect(
+      after.payments.where((p) => p.status == PaymentStatus.pending),
+      isEmpty,
+    );
   });
 }

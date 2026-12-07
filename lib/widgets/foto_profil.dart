@@ -17,11 +17,15 @@ class AvatarProfil extends StatelessWidget {
     super.key,
     required this.inisial,
     this.foto,
+    this.image,
     this.radius = 28,
   });
 
   final String inisial;
   final Uint8List? foto;
+
+  /// Gambar tersimpan (URL/Storage). Dipakai bila [foto] kosong.
+  final ImageProvider? image;
   final double radius;
 
   @override
@@ -30,7 +34,7 @@ class AvatarProfil extends StatelessWidget {
     return CircleAvatar(
       radius: radius,
       backgroundColor: AppColors.primarySoft,
-      foregroundImage: f == null ? null : MemoryImage(f),
+      foregroundImage: f != null ? MemoryImage(f) : image,
       child: Text(
         inisial,
         style: AppText.h3.copyWith(

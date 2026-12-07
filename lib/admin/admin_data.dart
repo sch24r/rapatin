@@ -175,6 +175,7 @@ class PengajuanTempat {
   ];
   String? get catatan => venue.verificationNote;
   DateTime? get diverifikasiAt => venue.verifiedAt;
+  bool get disuspend => venue.archivedAt != null;
   DateTime get dibuat =>
       venue.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
 

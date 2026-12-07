@@ -91,7 +91,13 @@ class MitraBerandaTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: partnerData,
-    builder: (context, _) => _content(context),
+    builder: (context, _) => DataGate(
+      loading: partnerData.loading,
+      error: partnerData.error,
+      hasData: partnerData.hasData,
+      onRetry: partnerData.refresh,
+      builder: _content,
+    ),
   );
 
   Widget _content(BuildContext context) {

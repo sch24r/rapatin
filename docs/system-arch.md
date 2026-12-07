@@ -26,7 +26,7 @@ flowchart TB
         AUTH["Auth (JWT, peran di profiles)"]
         DB[("Postgres + RLS<br/>RPC security definer, exclusion constraint")]
         CRON["pg_cron run_scheduled_jobs() tiap menit"]
-        RT["Realtime: notifications, bookings"]
+        RT["Realtime: bookings, notifications, payments, payouts, disputes, cancellations, reschedule_requests, support_*"]
         ST[("Storage: venue-assets (publik)<br/>payment-proofs, dispute-evidence, payout-proofs (privat)")]
         DB --- CRON
         DB --- RT

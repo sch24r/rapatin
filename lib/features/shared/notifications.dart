@@ -5,12 +5,15 @@ import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app.dart';
 import '../../core/di/service_locator.dart';
+import '../../core/errors.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../domain/account.dart';
 import '../../domain/enums.dart';
 import '../../widgets/common.dart';
+import '../../widgets/dialogs.dart';
 import '../../widgets/live.dart';
+import '../../widgets/toast.dart';
 
 /// Ikon dan warna notifikasi per jenis (matriks: docs/notifications.md).
 ({IconData icon, Color tone}) notificationStyle(NotificationType t) =>
@@ -118,110 +121,172 @@ String waktuRelatif(DateTime t, DateTime now) {
 }
 
 /// Daftar notifikasi nyata dari repository (penyewa & mitra).
-class NotificationsScreen extends StatelessWidget {
+class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key, required this.role});
   final UserRole role;
+
+  @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  UserRole get role => widget.role;
+
+  /// Id yang baru digeser hapus; disembunyikan dulu sebelum daftar dimuat ulang.
+  final _hidden = <String>{};
+
+  Future<void> _hapusSemua(BuildContext context) async {
+    final ok = await confirmDialog(
+      context,
+      title: 'Hapus semua notifikasi?',
+      message: 'Notifikasi disembunyikan dari daftar. Booking dan pembayaranmu tidak berubah.',
+      confirmLabel: 'Hapus semua',
+      destructive: true,
+    );
+    if (!ok || !context.mounted) return;
+    await runAction(context, deps.notifications.dismissAll);
+  }
 
   @override
   Widget build(BuildContext context) {
     return Live<List<AppNotification>>(
       load: deps.notifications.mine,
       changes: [deps.notifications.changes],
-      builder: (context, items, reload) => Scaffold(
-        appBar: TopBar(
-          title: 'Notifikasi',
-          actions: [
-            if (items.any((n) => n.isUnread))
-              TextButton(
-                onPressed: () async {
-                  await deps.notifications.markAllRead();
-                  await reload();
-                },
-                child: const Text('Tandai dibaca'),
-              ),
-          ],
-        ),
-        body: items.isEmpty
-            ? const EmptyState(
-                icon: LucideIcons300.bell,
-                title: 'Belum ada notifikasi',
-                message: 'Kabar soal booking dan pembayaran muncul di sini.',
-              )
-            : ListView.separated(
-                padding: const EdgeInsets.fromLTRB(
-                  Gap.x16,
-                  0,
-                  Gap.x16,
-                  Gap.x24,
+      builder: (context, all, reload) {
+        final items = [
+          for (final n in all)
+            if (!_hidden.contains(n.id)) n,
+        ];
+        return Scaffold(
+          appBar: TopBar(
+            title: 'Notifikasi',
+            actions: [
+              if (items.any((n) => n.isUnread))
+                TextButton(
+                  onPressed: () async {
+                    await deps.notifications.markAllRead();
+                    await reload();
+                  },
+                  child: const Text('Tandai dibaca'),
                 ),
-                itemCount: items.length,
-                separatorBuilder: (_, _) => const SizedBox(height: Gap.x8),
-                itemBuilder: (context, i) {
-                  final n = items[i];
-                  final style = notificationStyle(n.type);
-                  return AppCard(
-                    onTap: () async {
-                      final target = notificationTarget(n, role);
-                      await deps.notifications.markRead(n.id);
-                      if (target != null && context.mounted) {
-                        Navigator.pushNamed(
-                          context,
-                          target.route,
-                          arguments: target.args,
-                        );
-                      }
-                    },
-                    color: n.isUnread ? AppColors.card : AppColors.bg,
-                    padding: const EdgeInsets.all(14),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        IconBox(
-                          style.icon,
-                          size: 40,
-                          fg: style.tone,
-                          bg: style.tone.withValues(alpha: 0.12),
+              if (items.isNotEmpty)
+                IconButton(
+                  tooltip: 'Hapus semua',
+                  icon: const Icon(LucideIcons300.trash2),
+                  onPressed: () => _hapusSemua(context),
+                ),
+            ],
+          ),
+          body: items.isEmpty
+              ? const EmptyState(
+                  icon: LucideIcons300.bell,
+                  title: 'Belum ada notifikasi',
+                  message: 'Kabar soal booking dan pembayaran muncul di sini.',
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(
+                    Gap.x16,
+                    0,
+                    Gap.x16,
+                    Gap.x24,
+                  ),
+                  itemCount: items.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: Gap.x8),
+                  itemBuilder: (context, i) {
+                    final n = items[i];
+                    final style = notificationStyle(n.type);
+                    return Dismissible(
+                      key: ValueKey(n.id),
+                      direction: DismissDirection.endToStart,
+                      background: Container(
+                        alignment: Alignment.centerRight,
+                        padding: const EdgeInsets.only(right: Gap.x20),
+                        decoration: BoxDecoration(
+                          color: AppColors.danger,
+                          borderRadius: BorderRadius.circular(16),
                         ),
-                        const SizedBox(width: Gap.x12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
+                        child: const Icon(
+                          LucideIcons300.trash2,
+                          color: Colors.white,
+                        ),
+                      ),
+                      onDismissed: (_) async {
+                        setState(() => _hidden.add(n.id));
+                        try {
+                          await deps.notifications.dismiss(n.id);
+                        } catch (e) {
+                          if (!context.mounted) return;
+                          setState(() => _hidden.remove(n.id));
+                          showToast(context, errorMessage(e), error: true);
+                        }
+                      },
+                      child: AppCard(
+                        onTap: () async {
+                          final target = notificationTarget(n, role);
+                          await deps.notifications.markRead(n.id);
+                          if (target != null && context.mounted) {
+                            Navigator.pushNamed(
+                              context,
+                              target.route,
+                              arguments: target.args,
+                            );
+                          }
+                        },
+                        color: n.isUnread ? AppColors.card : AppColors.bg,
+                        padding: const EdgeInsets.all(14),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            IconBox(
+                              style.icon,
+                              size: 40,
+                              fg: style.tone,
+                              bg: style.tone.withValues(alpha: 0.12),
+                            ),
+                            const SizedBox(width: Gap.x12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Expanded(
-                                    child: Text(
-                                      n.title,
-                                      style: AppText.bodyMedium.semi,
-                                    ),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          n.title,
+                                          style: AppText.bodyMedium.semi,
+                                        ),
+                                      ),
+                                      Text(
+                                        waktuRelatif(n.createdAt, appNow()),
+                                        style: AppText.caption,
+                                      ),
+                                      if (n.isUnread) ...[
+                                        const SizedBox(width: 6),
+                                        const CircleAvatar(
+                                          radius: 4,
+                                          backgroundColor: AppColors.danger,
+                                        ),
+                                      ],
+                                    ],
                                   ),
+                                  const SizedBox(height: 2),
                                   Text(
-                                    waktuRelatif(n.createdAt, appNow()),
-                                    style: AppText.caption,
-                                  ),
-                                  if (n.isUnread) ...[
-                                    const SizedBox(width: 6),
-                                    const CircleAvatar(
-                                      radius: 4,
-                                      backgroundColor: AppColors.danger,
+                                    n.body,
+                                    style: AppText.caption.copyWith(
+                                      fontSize: 13,
                                     ),
-                                  ],
+                                  ),
                                 ],
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                n.body,
-                                style: AppText.caption.copyWith(fontSize: 13),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-      ),
+                      ),
+                    );
+                  },
+                ),
+        );
+      },
     );
   }
 }

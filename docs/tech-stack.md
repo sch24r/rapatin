@@ -1,6 +1,6 @@
 # Tech stack Rapatin (terkoreksi)
 
-Mobile: Flutter + MVVM feature-first (`provider`, `get_it`, `go_router`, `freezed`+`json_serializable`). Admin: Flutter web. Backend: Supabase (Postgres+RLS+RPC+pg_cron+Realtime+Storage). Testing: `flutter_test`, `mocktail`, pgTAP.
+Mobile: Flutter + MVVM feature-first (`provider`, `get_it`, `freezed`+`json_serializable`; penyewa/mitra memakai `Navigator` bernama, `go_router` hanya di admin). Admin: Flutter web. Backend: Supabase (Postgres+RLS+RPC+pg_cron+Realtime+Storage). Testing: `flutter_test`, `mocktail`, pgTAP.
 
 ## Koreksi terhadap dokumen stack awal
 | Di dokumen stack | Keputusan |

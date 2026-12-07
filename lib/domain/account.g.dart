@@ -21,6 +21,13 @@ _Profile _$ProfileFromJson(Map<String, dynamic> json) => _Profile(
   createdAt: json['created_at'] == null
       ? null
       : DateTime.parse(json['created_at'] as String),
+  suspendedAt: json['suspended_at'] == null
+      ? null
+      : DateTime.parse(json['suspended_at'] as String),
+  suspendReason: json['suspend_reason'] as String?,
+  deletedAt: json['deleted_at'] == null
+      ? null
+      : DateTime.parse(json['deleted_at'] as String),
 );
 
 Map<String, dynamic> _$ProfileToJson(_Profile instance) => <String, dynamic>{
@@ -34,6 +41,9 @@ Map<String, dynamic> _$ProfileToJson(_Profile instance) => <String, dynamic>{
   'avatar_path': ?instance.avatarPath,
   'payout_account': ?instance.payoutAccount?.toJson(),
   'created_at': ?instance.createdAt?.toIso8601String(),
+  'suspended_at': ?instance.suspendedAt?.toIso8601String(),
+  'suspend_reason': ?instance.suspendReason,
+  'deleted_at': ?instance.deletedAt?.toIso8601String(),
 };
 
 const _$UserRoleEnumMap = {
@@ -52,6 +62,9 @@ _Organization _$OrganizationFromJson(Map<String, dynamic> json) =>
       campus: json['campus'] as String?,
       groupSize: (json['group_size'] as num?)?.toInt(),
       budgetPerPerson: (json['budget_per_person'] as num?)?.toInt(),
+      archivedAt: json['archived_at'] == null
+          ? null
+          : DateTime.parse(json['archived_at'] as String),
     );
 
 Map<String, dynamic> _$OrganizationToJson(_Organization instance) =>
@@ -64,6 +77,7 @@ Map<String, dynamic> _$OrganizationToJson(_Organization instance) =>
       'campus': ?instance.campus,
       'group_size': ?instance.groupSize,
       'budget_per_person': ?instance.budgetPerPerson,
+      'archived_at': ?instance.archivedAt?.toIso8601String(),
     };
 
 _PaymentSettings _$PaymentSettingsFromJson(Map<String, dynamic> json) =>
@@ -105,6 +119,9 @@ _AppNotification _$AppNotificationFromJson(Map<String, dynamic> json) =>
       readAt: json['read_at'] == null
           ? null
           : DateTime.parse(json['read_at'] as String),
+      dismissedAt: json['dismissed_at'] == null
+          ? null
+          : DateTime.parse(json['dismissed_at'] as String),
     );
 
 Map<String, dynamic> _$AppNotificationToJson(_AppNotification instance) =>
@@ -118,6 +135,7 @@ Map<String, dynamic> _$AppNotificationToJson(_AppNotification instance) =>
       'booking_id': ?instance.bookingId,
       'data': instance.data,
       'read_at': ?instance.readAt?.toIso8601String(),
+      'dismissed_at': ?instance.dismissedAt?.toIso8601String(),
     };
 
 const _$NotificationTypeEnumMap = {

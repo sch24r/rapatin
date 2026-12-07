@@ -12,8 +12,9 @@ Belum tersambung ke app (fase berikutnya). Isi paket ini sudah teruji di Postgre
 | `…06_rls.sql` | RLS lengkap + pendaftaran akun + izin fungsi |
 | `…07_storage.sql` | bucket `venue-assets`, `payment-proofs`, `dispute-evidence`, `payout-proofs` |
 | `…08_realtime.sql` | publikasi Realtime |
+| `…09_archive.sql` | "hapus" = arsip: kolom `archived_at`/`dismissed_at`/`deleted_at`, RPC `archive_*`, `dismiss_*`, `delete_account`, guard booking berjalan, RLS riwayat; plus `rate_booking`, `send_support_message`/`mark_support_read`, `set_payout_account`, `force_majeure_bulk`, `venue_favorites`, bucket `avatars`, Realtime tambahan |
 | `seed.sql` | **dibangkitkan** (`dart run tool/gen_seed.dart`); jangan diedit manual |
-| `tests/database/*.sql` | pgTAP: alur RPC, matriks RLS, job & sengketa, QRIS & jam operasional |
+| `tests/database/*.sql` | pgTAP: alur RPC, matriks RLS, job & sengketa, QRIS & jam operasional, arsip & hapus akun |
 | `local/support/` | tiruan skema `auth`/`storage` untuk Postgres biasa (hanya pengujian) |
 
 ## Menjalankan

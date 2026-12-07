@@ -12,6 +12,7 @@ import '../../widgets/bank_dropdown.dart';
 import '../../core/banks.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/photo_store.dart';
+import '../../core/storage/file_storage.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/errors.dart';
@@ -228,7 +229,8 @@ class _MitraDataTempatScreenState extends State<MitraDataTempatScreen> {
     try {
       final data = await bacaFotoTempat(context, sumber);
       if (mounted && data != null) {
-        setState(() => _foto.add(photoStore.put(data)));
+        final path = await deps.storage.upload(StorageBucket.venueAssets, data);
+        if (mounted) setState(() => _foto.add(path));
       }
     } finally {
       if (mounted) setState(() => _memilih = false);
@@ -279,7 +281,7 @@ class _MitraDataTempatScreenState extends State<MitraDataTempatScreen> {
             openMinute: 0,
             closeMinute: 0,
           );
-      await deps.venues.save(
+      await deps.venues.saveVenue(
         base.copyWith(
           name: _nama.text.trim(),
           address: alamat,

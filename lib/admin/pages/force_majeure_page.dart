@@ -93,11 +93,7 @@ class _ForceMajeurePageState extends State<ForceMajeurePage> {
     final alasan = _alasan.text.trim();
     final berhasil = await jalankanAksi(
       context,
-      () async {
-        for (final b in daftar) {
-          await store.forceMajeure(b, alasan);
-        }
-      },
+      () => store.forceMajeureMassal(daftar, alasan),
       sukses:
           '${daftar.length} booking dibatalkan (force majeure). Refund 100% diproses.',
     );

@@ -13,6 +13,7 @@ import 'pages/booking_page.dart';
 import 'pages/chat_page.dart';
 import 'pages/force_majeure_page.dart';
 import 'pages/log_page.dart';
+import 'pages/pengguna_page.dart';
 import 'pages/sengketa_page.dart';
 import 'pages/login_page.dart';
 import 'pages/payment_settings_page.dart';
@@ -84,6 +85,10 @@ GoRouter buatRouter(AuthService auth) => GoRouter(
         GoRoute(
           path: '/force-majeure',
           pageBuilder: (_, s) => _halaman(s, const ForceMajeurePage()),
+        ),
+        GoRoute(
+          path: '/pengguna',
+          pageBuilder: (_, s) => _halaman(s, const PenggunaPage()),
         ),
         GoRoute(
           path: '/log',

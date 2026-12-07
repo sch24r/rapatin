@@ -25,7 +25,7 @@ select throws_ok($q$select tests.new_booking(1, 10, 10)$q$, 'qris_unavailable', 
 select lives_ok(format($q$select tests.call(%L, $x$select public.set_qris(%L)$x$)$q$, tests.admin(), (select v from ctx where k='qris')), 'admin menyimpan QRIS');
 select is((select merchant_name from public.payment_settings), 'RAPATIN COFFEE', 'nama merchant dibaca dari tag 59');
 select is((select nmid from public.payment_settings), 'ID1026012345678', 'NMID dibaca dari template merchant');
-select lives_ok(format($q$select tests.call(%L, $x$select public.set_disbursement_account('BCA', 'PT Rapatin Digital')$x$)$q$, tests.admin()), 'rekening transfer keluar');
+select lives_ok(format($q$select tests.call(%L, $x$select public.set_disbursement_account('BCA', '1234567890', 'PT Rapatin Digital')$x$)$q$, tests.admin()), 'rekening transfer keluar');
 
 -- Jam operasional (paritas test Dart BusinessHours)
 select is(public.business_deadline(600, 1320, '{}', timestamptz '2026-12-07 11:00+07', 60), timestamptz '2026-12-07 12:00+07', 'jam buka: +60 menit');

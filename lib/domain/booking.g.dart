@@ -272,6 +272,26 @@ const _$PayoutStatusEnumMap = {
   PayoutStatus.cancelled: 'cancelled',
 };
 
+_Rating _$RatingFromJson(Map<String, dynamic> json) => _Rating(
+  id: json['id'] as String,
+  bookingId: json['booking_id'] as String,
+  value: (json['value'] as num).toInt(),
+  labels:
+      (json['labels'] as List<dynamic>?)?.map((e) => e as String).toList() ??
+      const [],
+  comment: json['comment'] as String?,
+  createdAt: DateTime.parse(json['created_at'] as String),
+);
+
+Map<String, dynamic> _$RatingToJson(_Rating instance) => <String, dynamic>{
+  'id': instance.id,
+  'booking_id': instance.bookingId,
+  'value': instance.value,
+  'labels': instance.labels,
+  'comment': ?instance.comment,
+  'created_at': instance.createdAt.toIso8601String(),
+};
+
 _Dispute _$DisputeFromJson(Map<String, dynamic> json) => _Dispute(
   id: json['id'] as String,
   bookingId: json['booking_id'] as String,

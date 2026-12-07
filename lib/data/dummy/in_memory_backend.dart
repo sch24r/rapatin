@@ -1,3 +1,5 @@
+import '../../core/photo_store.dart';
+
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -49,8 +51,9 @@ class InMemoryBackend {
   final reschedules = <String, RescheduleRequest>{};
   final penalties = <String, PartnerPenalty>{};
   final notifications = <String, AppNotification>{};
+  final favorites = <String, Set<String>>{}; // userId → venueId
   final adminLogs = <String, AdminLog>{};
-  final proofBytes = <String, Uint8List>{};
+  final ratings = <String, Rating>{}; // bookingId -> ulasan
   final supportThreads = <String, SupportThread>{};
   PaymentSettings settings = const PaymentSettings();
 
@@ -115,6 +118,7 @@ class InMemoryBackend {
           .where((r) => r.bookingId == b.id)
           .lastOrNull,
       contact: showContact ? contacts[b.venueId] : null,
+      rating: ratings[b.id],
     );
   }
 
@@ -449,7 +453,7 @@ class InMemoryBackend {
     }
     final id = _id('payment');
     final path = 'payment-proofs/$renterId/${b.id}-$id.jpg';
-    proofBytes[path] = bytes;
+    photoStore.putAt(path, bytes);
     final p = Payment(
       id: id,
       bookingId: b.id,
@@ -603,6 +607,21 @@ class InMemoryBackend {
     );
   }
 
+  /// Pencairan yang belum dibayar memakai rekening terbaru mitra.
+  void setPayoutRecipients(String partnerId, BankAccount a) {
+    for (final p in payouts.values.toList()) {
+      if (p.partnerId == partnerId &&
+          (p.status == PayoutStatus.held || p.status == PayoutStatus.ready)) {
+        payouts[p.id] = p.copyWith(
+          recipientBank: a.bank,
+          recipientAccountNumber: a.accountNumber ?? '',
+          recipientAccountName: a.accountName,
+        );
+      }
+    }
+    notify();
+  }
+
   Booking cancelBooking({
     required String actorId,
     required String bookingId,
@@ -656,6 +675,16 @@ class InMemoryBackend {
       }
     } else {
       decision = BookingRules.fullRefund(status: b.status, price: b.price);
+    }
+    // Bukti yang belum diverifikasi tidak boleh tertinggal di antrian admin.
+    for (final p in payments.values.toList()) {
+      if (p.bookingId == b.id && p.status == PaymentStatus.pending) {
+        payments[p.id] = p.copyWith(
+          status: PaymentStatus.rejected,
+          rejectReason: 'Booking dibatalkan',
+          verifiedAt: now,
+        );
+      }
     }
     bookings[b.id] = b.copyWith(
       status: BookingStatus.cancelled,
@@ -1333,26 +1362,17 @@ class InMemoryBackend {
         supportThreads[threadId] ??
         (throw const RuleViolation('not_found', 'Percakapan tidak ditemukan.'));
     if (body.trim().isEmpty) _fail('body_required', 'Tulis pesan.');
-    supportThreads[threadId] = SupportThread(
-      id: t.id,
-      userName: t.userName,
-      role: t.role,
-      subject: t.subject,
+    supportThreads[threadId] = t.copyWith(
       needsReply: false,
       messages: [
-        ...t.messages.map(
-          (m) => SupportMessage(
-            id: m.id,
-            fromAdmin: m.fromAdmin,
-            body: m.body,
-            createdAt: m.createdAt,
-          ),
-        ),
+        // Pesan pengguna yang dibalas dianggap sudah dibaca admin.
+        for (final m in t.messages) m.fromAdmin ? m : m.copyWith(read: true),
         SupportMessage(
           id: _id('message'),
           fromAdmin: true,
           body: body.trim(),
           createdAt: clockNow,
+          read: false,
         ),
       ],
     );
@@ -1362,20 +1382,91 @@ class InMemoryBackend {
   void markThreadRead(String threadId) {
     final t = supportThreads[threadId];
     if (t == null) return;
-    supportThreads[threadId] = SupportThread(
-      id: t.id,
-      userName: t.userName,
-      role: t.role,
-      subject: t.subject,
-      needsReply: t.needsReply,
+    supportThreads[threadId] = t.copyWith(
       messages: [
-        for (final m in t.messages)
-          SupportMessage(
-            id: m.id,
-            fromAdmin: m.fromAdmin,
-            body: m.body,
-            createdAt: m.createdAt,
-          ),
+        for (final m in t.messages) m.fromAdmin ? m : m.copyWith(read: true),
+      ],
+    );
+    notify();
+  }
+
+  // Sisi pengguna (penyewa & mitra).
+
+  List<SupportThread> supportThreadsOf(String userId) =>
+      supportThreads.values.where((t) => t.userId == userId).toList()
+        ..sort((a, b) => b.lastAt.compareTo(a.lastAt));
+
+  SupportThread openSupportThread({
+    required String userId,
+    required String subject,
+    required String body,
+  }) {
+    final p = profiles[userId];
+    if (p == null || p.role == UserRole.admin) {
+      _fail('forbidden', 'Aksi ini tidak diizinkan untuk akunmu.');
+    }
+    final teks = body.trim();
+    if (teks.isEmpty) _fail('body_required', 'Tulis pesan.');
+    final judul = subject.trim().isEmpty ? teks : subject.trim();
+    final id = _id('thread');
+    final t = SupportThread(
+      id: id,
+      userId: userId,
+      userName: p.name,
+      role: p.role,
+      subject: judul.length > 150 ? judul.substring(0, 150) : judul,
+      needsReply: true,
+      messages: [
+        SupportMessage(
+          id: _id('message'),
+          fromAdmin: false,
+          body: teks,
+          createdAt: clockNow,
+          read: false,
+        ),
+      ],
+    );
+    supportThreads[id] = t;
+    notify();
+    return t;
+  }
+
+  SupportThread sendUserSupportMessage({
+    required String userId,
+    required String threadId,
+    required String body,
+  }) {
+    final t = supportThreads[threadId];
+    if (t == null || t.userId != userId) {
+      _fail('forbidden', 'Aksi ini tidak diizinkan untuk akunmu.');
+    }
+    final teks = body.trim();
+    if (teks.isEmpty) _fail('body_required', 'Tulis pesan.');
+    final u = t.copyWith(
+      needsReply: true,
+      messages: [
+        // Membalas berarti balasan admin sebelumnya sudah terbaca.
+        for (final m in t.messages) m.fromAdmin ? m.copyWith(read: true) : m,
+        SupportMessage(
+          id: _id('message'),
+          fromAdmin: false,
+          body: teks,
+          createdAt: clockNow,
+          read: false,
+        ),
+      ],
+    );
+    supportThreads[threadId] = u;
+    notify();
+    return u;
+  }
+
+  void markSupportReadByUser(String userId, String threadId) {
+    final t = supportThreads[threadId];
+    if (t == null || t.userId != userId || t.unreadForUser == 0) return;
+    supportThreads[threadId] = t.copyWith(
+      messages: [
+        for (final m in t.messages) m.fromAdmin ? m.copyWith(read: true) : m,
       ],
     );
     notify();
@@ -1397,6 +1488,243 @@ class InMemoryBackend {
             .where((n) => n.recipientId == userId && n.isUnread)
             .toList()) {
       notifications[n.id] = n.copyWith(readAt: clockNow);
+    }
+    notify();
+  }
+
+  // ===== Rating =====
+
+  /// Simpan ulasan (satu per booking) lalu hitung ulang rata-rata tempat.
+  void rateBooking({
+    required String renterId,
+    required String bookingId,
+    required int value,
+    required List<String> labels,
+    String? comment,
+  }) {
+    final b = booking(bookingId);
+    if (b.renterId != renterId) {
+      _fail('forbidden', 'Aksi ini tidak diizinkan untuk akunmu.');
+    }
+    if (b.status != BookingStatus.completed) {
+      _fail('not_completed', 'Rating hanya untuk booking yang sudah selesai.');
+    }
+    if (value < 1 || value > 5) {
+      _fail('invalid_rating', 'Pilih 1–5 bintang.');
+    }
+    if (ratings.containsKey(bookingId)) {
+      _fail('already_rated', 'Kamu sudah memberi rating untuk booking ini.');
+    }
+    ratings[bookingId] = Rating(
+      id: Ids.of('rating', 100 + ratings.length),
+      bookingId: bookingId,
+      value: value,
+      labels: labels,
+      comment: (comment ?? '').trim().isEmpty ? null : comment!.trim(),
+      createdAt: clockNow,
+    );
+    // Inkremental (ulasan tak bisa diubah), supaya angka seed tetap dihitung.
+    final v = venueOf(b.venueId);
+    final n = v.ratingCount + 1;
+    putVenue(
+      v.copyWith(
+        rating: ((v.rating * v.ratingCount + value) / n * 10).round() / 10,
+        ratingCount: n,
+      ),
+    );
+    notify();
+  }
+
+  // ===== Hapus = arsip (riwayat tidak pernah dihapus) =====
+
+  bool _adaBookingBerjalan(bool Function(Booking b) milik) =>
+      bookings.values.any((b) => milik(b) && !b.status.isTerminal);
+
+  void dismissNotification(String userId, String id) {
+    final n = notifications[id];
+    if (n == null || n.recipientId != userId) return;
+    notifications[id] = n.copyWith(dismissedAt: clockNow);
+    notify();
+  }
+
+  void dismissAllNotifications(String userId) {
+    for (final n
+        in notifications.values
+            .where((n) => n.recipientId == userId && n.dismissedAt == null)
+            .toList()) {
+      notifications[n.id] = n.copyWith(
+        dismissedAt: clockNow,
+        readAt: n.readAt ?? clockNow,
+      );
+    }
+    notify();
+  }
+
+  void archiveOrganization(String ownerId, String id) {
+    final o = organizations[id];
+    if (o == null || o.ownerId != ownerId) {
+      _fail('forbidden', 'Aksi ini tidak diizinkan untuk akunmu.');
+    }
+    if (_adaBookingBerjalan((b) => b.organizationId == id)) {
+      _fail('org_in_use', 'Organisasi ini masih punya booking berjalan.');
+    }
+    organizations[id] = o.copyWith(archivedAt: clockNow);
+    notify();
+  }
+
+  void archiveRoom(String partnerId, String roomId) {
+    final v = venues.values.where((v) => v.partnerId == partnerId).firstOrNull;
+    final r = v?.rooms.where((r) => r.id == roomId).firstOrNull;
+    if (v == null || r == null) {
+      _fail('room_not_found', 'Ruang tidak ditemukan.');
+    }
+    if (_adaBookingBerjalan((b) => b.roomId == roomId)) {
+      _fail(
+        'room_in_use',
+        'Ruang ini masih punya booking berjalan atau mendatang.',
+      );
+    }
+    putVenue(
+      v.copyWith(
+        rooms: [
+          for (final x in v.rooms)
+            x.id == roomId
+                ? x.copyWith(isActive: false, archivedAt: clockNow)
+                : x,
+        ],
+      ),
+    );
+    notify();
+  }
+
+  void archiveVenue({
+    required String actorId,
+    required String venueId,
+    String? reason,
+  }) {
+    final v = venueOf(venueId);
+    final admin = profiles[actorId]?.role == UserRole.admin;
+    if (!admin && v.partnerId != actorId) {
+      _fail('forbidden', 'Aksi ini tidak diizinkan untuk akunmu.');
+    }
+    if (admin && (reason ?? '').trim().isEmpty) {
+      _fail('reason_required', 'Pilih atau tulis alasan.');
+    }
+    if (_adaBookingBerjalan((b) => b.venueId == venueId)) {
+      _fail(
+        'venue_in_use',
+        'Tempat ini masih punya booking berjalan atau mendatang.',
+      );
+    }
+    putVenue(
+      v.copyWith(
+        archivedAt: clockNow,
+        archivedBy: actorId,
+        archiveReason: admin ? reason!.trim() : null,
+      ),
+    );
+    if (admin) _log(actorId, 'suspend_venue', 'venues', venueId, reason);
+    notify();
+  }
+
+  /// Buka kembali tempat. Admin bebas; mitra hanya bila ia sendiri yang
+  /// menutupnya (bukan suspend admin).
+  void reopenVenue({required String actorId, required String venueId}) {
+    final v = venueOf(venueId);
+    final admin = profiles[actorId]?.role == UserRole.admin;
+    if (!admin && v.partnerId != actorId) {
+      _fail('forbidden', 'Aksi ini tidak diizinkan untuk akunmu.');
+    }
+    if (v.archivedAt == null) {
+      _fail('venue_not_archived', 'Tempat ini sedang tidak ditutup.');
+    }
+    final adminYangMenutup = profiles[v.archivedBy]?.role == UserRole.admin;
+    if (!admin && adminYangMenutup) {
+      _fail(
+        'venue_suspended',
+        'Tempat ini disuspend admin. Hubungi admin Rapatin untuk membukanya kembali.',
+      );
+    }
+    if (profiles[v.partnerId]?.isDeleted ?? false) {
+      _fail('forbidden', 'Akun pemilik sudah dihapus.');
+    }
+    putVenue(
+      v.copyWith(archivedAt: null, archivedBy: null, archiveReason: null),
+    );
+    if (admin) _log(actorId, 'reopen_venue', 'venues', venueId);
+    notify();
+  }
+
+  /// Suspend/aktifkan akun pengguna (bukan admin). Riwayat tetap.
+  void setUserSuspended({
+    required String adminId,
+    required String userId,
+    required bool suspend,
+    String? reason,
+  }) {
+    if (profiles[adminId]?.role != UserRole.admin) {
+      _fail('forbidden', 'Aksi ini tidak diizinkan untuk akunmu.');
+    }
+    final p = profiles[userId];
+    if (p == null) _fail('not_found', 'Data tidak ditemukan.');
+    if (p.role == UserRole.admin) {
+      _fail('cannot_suspend_admin', 'Akun admin tidak bisa disuspend.');
+    }
+    if (suspend && (reason ?? '').trim().isEmpty) {
+      _fail('reason_required', 'Pilih atau tulis alasan.');
+    }
+    profiles[userId] = suspend
+        ? p.copyWith(suspendedAt: clockNow, suspendReason: reason!.trim())
+        : p.copyWith(suspendedAt: null, suspendReason: null);
+    _log(
+      adminId,
+      suspend ? 'suspend_user' : 'reactivate_user',
+      'profiles',
+      userId,
+      reason,
+    );
+    notify();
+  }
+
+  /// Hapus akun = anonimkan + arsipkan data milik; riwayat booking utuh.
+  void deleteAccount(String userId) {
+    final p = profiles[userId];
+    if (p == null) _fail('forbidden', 'Aksi ini tidak diizinkan untuk akunmu.');
+    final venueIds = {
+      for (final v in venues.values)
+        if (v.partnerId == userId) v.id,
+    };
+    final aktif = _adaBookingBerjalan(
+      (b) => b.renterId == userId || venueIds.contains(b.venueId),
+    );
+    final danaBelumCair = payouts.values.any(
+      (x) =>
+          x.partnerId == userId &&
+          (x.status == PayoutStatus.held || x.status == PayoutStatus.ready),
+    );
+    if (aktif || danaBelumCair) {
+      _fail(
+        'account_in_use',
+        'Akun tidak bisa dihapus selagi ada booking berjalan atau dana belum cair.',
+      );
+    }
+    passwords.remove(p.email);
+    profiles[userId] = p.copyWith(
+      deletedAt: clockNow,
+      name: 'Pengguna terhapus',
+      email: 'deleted-$userId@deleted.invalid',
+      phone: null,
+      campus: null,
+      avatarPath: null,
+      payoutAccount: null,
+      partnerPosition: null,
+    );
+    for (final id in venueIds) {
+      putVenue(venueOf(id).copyWith(archivedAt: clockNow, archivedBy: userId));
+    }
+    for (final o
+        in organizations.values.where((o) => o.ownerId == userId).toList()) {
+      organizations[o.id] = o.copyWith(archivedAt: clockNow);
     }
     notify();
   }

@@ -100,6 +100,57 @@ class _LiveState<T> extends State<Live<T>> {
   }
 }
 
+/// Gerbang keadaan muat untuk data bersama (`RenterData`/`PartnerData`):
+/// spinner saat pertama memuat, galat + "Coba lagi" bila gagal dan belum ada
+/// data sama sekali. Setelah ada data, penyegaran/galat latar tidak mengganti
+/// layar (data lama tetap tampil).
+class DataGate extends StatelessWidget {
+  const DataGate({
+    super.key,
+    required this.loading,
+    required this.error,
+    required this.hasData,
+    required this.onRetry,
+    required this.builder,
+  });
+
+  final bool loading;
+  final Object? error;
+  final bool hasData;
+  final Future<void> Function() onRetry;
+  final WidgetBuilder builder;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!hasData && loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (!hasData && error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                errorMessage(error!),
+                style: AppText.body,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: onRetry,
+                child: const Text('Coba lagi'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return builder(context);
+  }
+}
+
 bool _busy = false;
 
 /// Jalankan [action] di balik lapisan "memproses" yang menahan semua ketukan,

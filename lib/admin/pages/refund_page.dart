@@ -1,4 +1,3 @@
-import '../../core/di/service_locator.dart';
 import '../../core/policy/booking_policy.dart';
 
 import 'package:flutter/material.dart';
@@ -27,8 +26,11 @@ class _RefundPageState extends State<RefundPage> {
 
   List<Refund> _daftar(AdminStore s) => _filter == _Filter.menunggu
       ? s.refundMenunggu
-      : (s.refund.where((r) => r.status == RefundStatus.done).toList()
-          ..sort((a, b) => b.selesaiAt!.compareTo(a.selesaiAt!)));
+      : (s.refund.where((r) => r.status == RefundStatus.done).toList()..sort(
+          (a, b) => (b.selesaiAt ?? b.cancellation.requestedAt).compareTo(
+            a.selesaiAt ?? a.cancellation.requestedAt,
+          ),
+        ));
 
   Refund? _aktif(List<Refund> d) {
     if (_pilih != null && d.contains(_pilih)) return _pilih;
@@ -62,7 +64,7 @@ class _RefundPageState extends State<RefundPage> {
     final menunggu = store.refundMenunggu;
     final totalMenunggu = menunggu.fold(0, (s, r) => s + r.nominal);
     final terlambat = menunggu
-        .where((r) => r.tenggat.isBefore(appNow()))
+        .where((r) => r.tenggat.isBefore(store.sekarang))
         .length;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
@@ -237,7 +239,8 @@ class _Detail extends StatelessWidget {
             child: PitaHasil(
               ok: true,
               judul: 'Refund sudah ditransfer',
-              pesan: 'Ref. ${r.referensi} · ${tanggalJam(r.selesaiAt!)}',
+              pesan:
+                  'Ref. ${r.referensi} · ${r.selesaiAt == null ? '-' : tanggalJam(r.selesaiAt!)}',
             ),
           ),
         Container(

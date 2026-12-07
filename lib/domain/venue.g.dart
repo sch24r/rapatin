@@ -36,6 +36,9 @@ _Room _$RoomFromJson(Map<String, dynamic> json) => _Room(
       const [],
   photo: json['photo'] as String?,
   isActive: json['is_active'] as bool? ?? true,
+  archivedAt: json['archived_at'] == null
+      ? null
+      : DateTime.parse(json['archived_at'] as String),
 );
 
 Map<String, dynamic> _$RoomToJson(_Room instance) => <String, dynamic>{
@@ -50,6 +53,7 @@ Map<String, dynamic> _$RoomToJson(_Room instance) => <String, dynamic>{
   'facilities': instance.facilities.map((e) => _$FacilityEnumMap[e]!).toList(),
   'photo': ?instance.photo,
   'is_active': instance.isActive,
+  'archived_at': ?instance.archivedAt?.toIso8601String(),
 };
 
 const _$FacilityEnumMap = {
@@ -94,6 +98,9 @@ _Promo _$PromoFromJson(Map<String, dynamic> json) => _Promo(
       (json['room_ids'] as List<dynamic>?)?.map((e) => e as String).toList() ??
       const [],
   isActive: json['is_active'] as bool? ?? true,
+  archivedAt: json['archived_at'] == null
+      ? null
+      : DateTime.parse(json['archived_at'] as String),
 );
 
 Map<String, dynamic> _$PromoToJson(_Promo instance) => <String, dynamic>{
@@ -107,6 +114,7 @@ Map<String, dynamic> _$PromoToJson(_Promo instance) => <String, dynamic>{
   'min_guests': ?instance.minGuests,
   'room_ids': instance.roomIds,
   'is_active': instance.isActive,
+  'archived_at': ?instance.archivedAt?.toIso8601String(),
 };
 
 _SlotBlock _$SlotBlockFromJson(Map<String, dynamic> json) => _SlotBlock(
@@ -165,6 +173,11 @@ _Venue _$VenueFromJson(Map<String, dynamic> json) => _Venue(
   createdAt: json['created_at'] == null
       ? null
       : DateTime.parse(json['created_at'] as String),
+  archivedAt: json['archived_at'] == null
+      ? null
+      : DateTime.parse(json['archived_at'] as String),
+  archivedBy: json['archived_by'] as String?,
+  archiveReason: json['archive_reason'] as String?,
   rooms:
       (json['rooms'] as List<dynamic>?)
           ?.map((e) => Room.fromJson(e as Map<String, dynamic>))
@@ -203,6 +216,9 @@ Map<String, dynamic> _$VenueToJson(_Venue instance) => <String, dynamic>{
   'rating': instance.rating,
   'rating_count': instance.ratingCount,
   'created_at': ?instance.createdAt?.toIso8601String(),
+  'archived_at': ?instance.archivedAt?.toIso8601String(),
+  'archived_by': ?instance.archivedBy,
+  'archive_reason': ?instance.archiveReason,
   'rooms': instance.rooms.map((e) => e.toJson()).toList(),
   'menu': instance.menu.map((e) => e.toJson()).toList(),
   'promos': instance.promos.map((e) => e.toJson()).toList(),

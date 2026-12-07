@@ -18,7 +18,9 @@ mixin _$Profile {
 
  String get id; UserRole get role; String get name; String get email; String? get phone; String? get campus;/// Peran pengelola di tempat (mitra): Pemilik / Manajer / Staf.
  String? get partnerPosition; String? get avatarPath;/// Rekening pencairan (mitra).
- BankAccount? get payoutAccount; DateTime? get createdAt;
+ BankAccount? get payoutAccount; DateTime? get createdAt;/// Disuspend admin: tidak bisa masuk. Riwayat tetap.
+ DateTime? get suspendedAt; String? get suspendReason;/// Akun dihapus pemiliknya (data pribadi sudah dianonimkan).
+ DateTime? get deletedAt;
 /// Create a copy of Profile
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -32,20 +34,20 @@ $ProfileCopyWith<Profile> get copyWith => _$ProfileCopyWithImpl<Profile>(this as
 @override
 bool operator ==(Object other) {
   final _this = this as Profile;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Profile&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.role, _this.role) || other.role == _this.role)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.email, _this.email) || other.email == _this.email)&&(identical(other.phone, _this.phone) || other.phone == _this.phone)&&(identical(other.campus, _this.campus) || other.campus == _this.campus)&&(identical(other.partnerPosition, _this.partnerPosition) || other.partnerPosition == _this.partnerPosition)&&(identical(other.avatarPath, _this.avatarPath) || other.avatarPath == _this.avatarPath)&&(identical(other.payoutAccount, _this.payoutAccount) || other.payoutAccount == _this.payoutAccount)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Profile&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.role, _this.role) || other.role == _this.role)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.email, _this.email) || other.email == _this.email)&&(identical(other.phone, _this.phone) || other.phone == _this.phone)&&(identical(other.campus, _this.campus) || other.campus == _this.campus)&&(identical(other.partnerPosition, _this.partnerPosition) || other.partnerPosition == _this.partnerPosition)&&(identical(other.avatarPath, _this.avatarPath) || other.avatarPath == _this.avatarPath)&&(identical(other.payoutAccount, _this.payoutAccount) || other.payoutAccount == _this.payoutAccount)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.suspendedAt, _this.suspendedAt) || other.suspendedAt == _this.suspendedAt)&&(identical(other.suspendReason, _this.suspendReason) || other.suspendReason == _this.suspendReason)&&(identical(other.deletedAt, _this.deletedAt) || other.deletedAt == _this.deletedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as Profile;
-  return Object.hash(runtimeType,_this.id,_this.role,_this.name,_this.email,_this.phone,_this.campus,_this.partnerPosition,_this.avatarPath,_this.payoutAccount,_this.createdAt);
+  return Object.hash(runtimeType,_this.id,_this.role,_this.name,_this.email,_this.phone,_this.campus,_this.partnerPosition,_this.avatarPath,_this.payoutAccount,_this.createdAt,_this.suspendedAt,_this.suspendReason,_this.deletedAt);
 }
 
 @override
 String toString() {
   final _this = this as Profile;
-  return 'Profile(id: ${_this.id}, role: ${_this.role}, name: ${_this.name}, email: ${_this.email}, phone: ${_this.phone}, campus: ${_this.campus}, partnerPosition: ${_this.partnerPosition}, avatarPath: ${_this.avatarPath}, payoutAccount: ${_this.payoutAccount}, createdAt: ${_this.createdAt})';
+  return 'Profile(id: ${_this.id}, role: ${_this.role}, name: ${_this.name}, email: ${_this.email}, phone: ${_this.phone}, campus: ${_this.campus}, partnerPosition: ${_this.partnerPosition}, avatarPath: ${_this.avatarPath}, payoutAccount: ${_this.payoutAccount}, createdAt: ${_this.createdAt}, suspendedAt: ${_this.suspendedAt}, suspendReason: ${_this.suspendReason}, deletedAt: ${_this.deletedAt})';
 }
 
 
@@ -56,7 +58,7 @@ abstract mixin class $ProfileCopyWith<$Res>  {
   factory $ProfileCopyWith(Profile value, $Res Function(Profile) _then) = _$ProfileCopyWithImpl;
 @useResult
 $Res call({
- String id, UserRole role, String name, String email, String? phone, String? campus, String? partnerPosition, String? avatarPath, BankAccount? payoutAccount, DateTime? createdAt
+ String id, UserRole role, String name, String email, String? phone, String? campus, String? partnerPosition, String? avatarPath, BankAccount? payoutAccount, DateTime? createdAt, DateTime? suspendedAt, String? suspendReason, DateTime? deletedAt
 });
 
 
@@ -73,7 +75,7 @@ class _$ProfileCopyWithImpl<$Res>
 
 /// Create a copy of Profile
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? role = null,Object? name = null,Object? email = null,Object? phone = freezed,Object? campus = freezed,Object? partnerPosition = freezed,Object? avatarPath = freezed,Object? payoutAccount = freezed,Object? createdAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? role = null,Object? name = null,Object? email = null,Object? phone = freezed,Object? campus = freezed,Object? partnerPosition = freezed,Object? avatarPath = freezed,Object? payoutAccount = freezed,Object? createdAt = freezed,Object? suspendedAt = freezed,Object? suspendReason = freezed,Object? deletedAt = freezed,}) {
   return _then(Profile(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,role: null == role ? _self.role : role // ignore: cast_nullable_to_non_nullable
@@ -85,6 +87,9 @@ as String?,partnerPosition: freezed == partnerPosition ? _self.partnerPosition :
 as String?,avatarPath: freezed == avatarPath ? _self.avatarPath : avatarPath // ignore: cast_nullable_to_non_nullable
 as String?,payoutAccount: freezed == payoutAccount ? _self.payoutAccount : payoutAccount // ignore: cast_nullable_to_non_nullable
 as BankAccount?,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,suspendedAt: freezed == suspendedAt ? _self.suspendedAt : suspendedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,suspendReason: freezed == suspendReason ? _self.suspendReason : suspendReason // ignore: cast_nullable_to_non_nullable
+as String?,deletedAt: freezed == deletedAt ? _self.deletedAt : deletedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,
   ));
 }
@@ -182,10 +187,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  UserRole role,  String name,  String email,  String? phone,  String? campus,  String? partnerPosition,  String? avatarPath,  BankAccount? payoutAccount,  DateTime? createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  UserRole role,  String name,  String email,  String? phone,  String? campus,  String? partnerPosition,  String? avatarPath,  BankAccount? payoutAccount,  DateTime? createdAt,  DateTime? suspendedAt,  String? suspendReason,  DateTime? deletedAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Profile() when $default != null:
-return $default(_that.id,_that.role,_that.name,_that.email,_that.phone,_that.campus,_that.partnerPosition,_that.avatarPath,_that.payoutAccount,_that.createdAt);case _:
+return $default(_that.id,_that.role,_that.name,_that.email,_that.phone,_that.campus,_that.partnerPosition,_that.avatarPath,_that.payoutAccount,_that.createdAt,_that.suspendedAt,_that.suspendReason,_that.deletedAt);case _:
   return orElse();
 
 }
@@ -203,10 +208,10 @@ return $default(_that.id,_that.role,_that.name,_that.email,_that.phone,_that.cam
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  UserRole role,  String name,  String email,  String? phone,  String? campus,  String? partnerPosition,  String? avatarPath,  BankAccount? payoutAccount,  DateTime? createdAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  UserRole role,  String name,  String email,  String? phone,  String? campus,  String? partnerPosition,  String? avatarPath,  BankAccount? payoutAccount,  DateTime? createdAt,  DateTime? suspendedAt,  String? suspendReason,  DateTime? deletedAt)  $default,) {final _that = this;
 switch (_that) {
 case _Profile():
-return $default(_that.id,_that.role,_that.name,_that.email,_that.phone,_that.campus,_that.partnerPosition,_that.avatarPath,_that.payoutAccount,_that.createdAt);case _:
+return $default(_that.id,_that.role,_that.name,_that.email,_that.phone,_that.campus,_that.partnerPosition,_that.avatarPath,_that.payoutAccount,_that.createdAt,_that.suspendedAt,_that.suspendReason,_that.deletedAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -223,10 +228,10 @@ return $default(_that.id,_that.role,_that.name,_that.email,_that.phone,_that.cam
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  UserRole role,  String name,  String email,  String? phone,  String? campus,  String? partnerPosition,  String? avatarPath,  BankAccount? payoutAccount,  DateTime? createdAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  UserRole role,  String name,  String email,  String? phone,  String? campus,  String? partnerPosition,  String? avatarPath,  BankAccount? payoutAccount,  DateTime? createdAt,  DateTime? suspendedAt,  String? suspendReason,  DateTime? deletedAt)?  $default,) {final _that = this;
 switch (_that) {
 case _Profile() when $default != null:
-return $default(_that.id,_that.role,_that.name,_that.email,_that.phone,_that.campus,_that.partnerPosition,_that.avatarPath,_that.payoutAccount,_that.createdAt);case _:
+return $default(_that.id,_that.role,_that.name,_that.email,_that.phone,_that.campus,_that.partnerPosition,_that.avatarPath,_that.payoutAccount,_that.createdAt,_that.suspendedAt,_that.suspendReason,_that.deletedAt);case _:
   return null;
 
 }
@@ -238,7 +243,7 @@ return $default(_that.id,_that.role,_that.name,_that.email,_that.phone,_that.cam
 @JsonSerializable()
 
 class _Profile extends Profile {
-  const _Profile({required this.id, required this.role, required this.name, required this.email, this.phone, this.campus, this.partnerPosition, this.avatarPath, this.payoutAccount, this.createdAt}): super._();
+  const _Profile({required this.id, required this.role, required this.name, required this.email, this.phone, this.campus, this.partnerPosition, this.avatarPath, this.payoutAccount, this.createdAt, this.suspendedAt, this.suspendReason, this.deletedAt}): super._();
   factory _Profile.fromJson(Map<String, dynamic> json) => _$ProfileFromJson(json);
 
 @override final  String id;
@@ -253,6 +258,11 @@ class _Profile extends Profile {
 /// Rekening pencairan (mitra).
 @override final  BankAccount? payoutAccount;
 @override final  DateTime? createdAt;
+/// Disuspend admin: tidak bisa masuk. Riwayat tetap.
+@override final  DateTime? suspendedAt;
+@override final  String? suspendReason;
+/// Akun dihapus pemiliknya (data pribadi sudah dianonimkan).
+@override final  DateTime? deletedAt;
 
 /// Create a copy of Profile
 /// with the given fields replaced by the non-null parameter values.
@@ -267,18 +277,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Profile&&(identical(other.id, id) || other.id == id)&&(identical(other.role, role) || other.role == role)&&(identical(other.name, name) || other.name == name)&&(identical(other.email, email) || other.email == email)&&(identical(other.phone, phone) || other.phone == phone)&&(identical(other.campus, campus) || other.campus == campus)&&(identical(other.partnerPosition, partnerPosition) || other.partnerPosition == partnerPosition)&&(identical(other.avatarPath, avatarPath) || other.avatarPath == avatarPath)&&(identical(other.payoutAccount, payoutAccount) || other.payoutAccount == payoutAccount)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Profile&&(identical(other.id, id) || other.id == id)&&(identical(other.role, role) || other.role == role)&&(identical(other.name, name) || other.name == name)&&(identical(other.email, email) || other.email == email)&&(identical(other.phone, phone) || other.phone == phone)&&(identical(other.campus, campus) || other.campus == campus)&&(identical(other.partnerPosition, partnerPosition) || other.partnerPosition == partnerPosition)&&(identical(other.avatarPath, avatarPath) || other.avatarPath == avatarPath)&&(identical(other.payoutAccount, payoutAccount) || other.payoutAccount == payoutAccount)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.suspendedAt, suspendedAt) || other.suspendedAt == suspendedAt)&&(identical(other.suspendReason, suspendReason) || other.suspendReason == suspendReason)&&(identical(other.deletedAt, deletedAt) || other.deletedAt == deletedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,role,name,email,phone,campus,partnerPosition,avatarPath,payoutAccount,createdAt);
+    return Object.hash(runtimeType,id,role,name,email,phone,campus,partnerPosition,avatarPath,payoutAccount,createdAt,suspendedAt,suspendReason,deletedAt);
 }
 
 @override
 String toString() {
-    return 'Profile(id: $id, role: $role, name: $name, email: $email, phone: $phone, campus: $campus, partnerPosition: $partnerPosition, avatarPath: $avatarPath, payoutAccount: $payoutAccount, createdAt: $createdAt)';
+    return 'Profile(id: $id, role: $role, name: $name, email: $email, phone: $phone, campus: $campus, partnerPosition: $partnerPosition, avatarPath: $avatarPath, payoutAccount: $payoutAccount, createdAt: $createdAt, suspendedAt: $suspendedAt, suspendReason: $suspendReason, deletedAt: $deletedAt)';
 }
 
 
@@ -289,7 +299,7 @@ abstract mixin class _$ProfileCopyWith<$Res> implements $ProfileCopyWith<$Res> {
   factory _$ProfileCopyWith(_Profile value, $Res Function(_Profile) _then) = __$ProfileCopyWithImpl;
 @override @useResult
 $Res call({
- String id, UserRole role, String name, String email, String? phone, String? campus, String? partnerPosition, String? avatarPath, BankAccount? payoutAccount, DateTime? createdAt
+ String id, UserRole role, String name, String email, String? phone, String? campus, String? partnerPosition, String? avatarPath, BankAccount? payoutAccount, DateTime? createdAt, DateTime? suspendedAt, String? suspendReason, DateTime? deletedAt
 });
 
 
@@ -306,7 +316,7 @@ class __$ProfileCopyWithImpl<$Res>
 
 /// Create a copy of Profile
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? role = null,Object? name = null,Object? email = null,Object? phone = freezed,Object? campus = freezed,Object? partnerPosition = freezed,Object? avatarPath = freezed,Object? payoutAccount = freezed,Object? createdAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? role = null,Object? name = null,Object? email = null,Object? phone = freezed,Object? campus = freezed,Object? partnerPosition = freezed,Object? avatarPath = freezed,Object? payoutAccount = freezed,Object? createdAt = freezed,Object? suspendedAt = freezed,Object? suspendReason = freezed,Object? deletedAt = freezed,}) {
   return _then(_Profile(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,role: null == role ? _self.role : role // ignore: cast_nullable_to_non_nullable
@@ -318,6 +328,9 @@ as String?,partnerPosition: freezed == partnerPosition ? _self.partnerPosition :
 as String?,avatarPath: freezed == avatarPath ? _self.avatarPath : avatarPath // ignore: cast_nullable_to_non_nullable
 as String?,payoutAccount: freezed == payoutAccount ? _self.payoutAccount : payoutAccount // ignore: cast_nullable_to_non_nullable
 as BankAccount?,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,suspendedAt: freezed == suspendedAt ? _self.suspendedAt : suspendedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,suspendReason: freezed == suspendReason ? _self.suspendReason : suspendReason // ignore: cast_nullable_to_non_nullable
+as String?,deletedAt: freezed == deletedAt ? _self.deletedAt : deletedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,
   ));
 }
@@ -341,7 +354,7 @@ $BankAccountCopyWith<$Res>? get payoutAccount {
 /// @nodoc
 mixin _$Organization {
 
- String get id; String get ownerId; String get name; String get type; String get position; String? get campus; int? get groupSize; int? get budgetPerPerson;
+ String get id; String get ownerId; String get name; String get type; String get position; String? get campus; int? get groupSize; int? get budgetPerPerson; DateTime? get archivedAt;
 /// Create a copy of Organization
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -355,20 +368,20 @@ $OrganizationCopyWith<Organization> get copyWith => _$OrganizationCopyWithImpl<O
 @override
 bool operator ==(Object other) {
   final _this = this as Organization;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Organization&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.ownerId, _this.ownerId) || other.ownerId == _this.ownerId)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.position, _this.position) || other.position == _this.position)&&(identical(other.campus, _this.campus) || other.campus == _this.campus)&&(identical(other.groupSize, _this.groupSize) || other.groupSize == _this.groupSize)&&(identical(other.budgetPerPerson, _this.budgetPerPerson) || other.budgetPerPerson == _this.budgetPerPerson));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Organization&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.ownerId, _this.ownerId) || other.ownerId == _this.ownerId)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.position, _this.position) || other.position == _this.position)&&(identical(other.campus, _this.campus) || other.campus == _this.campus)&&(identical(other.groupSize, _this.groupSize) || other.groupSize == _this.groupSize)&&(identical(other.budgetPerPerson, _this.budgetPerPerson) || other.budgetPerPerson == _this.budgetPerPerson)&&(identical(other.archivedAt, _this.archivedAt) || other.archivedAt == _this.archivedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as Organization;
-  return Object.hash(runtimeType,_this.id,_this.ownerId,_this.name,_this.type,_this.position,_this.campus,_this.groupSize,_this.budgetPerPerson);
+  return Object.hash(runtimeType,_this.id,_this.ownerId,_this.name,_this.type,_this.position,_this.campus,_this.groupSize,_this.budgetPerPerson,_this.archivedAt);
 }
 
 @override
 String toString() {
   final _this = this as Organization;
-  return 'Organization(id: ${_this.id}, ownerId: ${_this.ownerId}, name: ${_this.name}, type: ${_this.type}, position: ${_this.position}, campus: ${_this.campus}, groupSize: ${_this.groupSize}, budgetPerPerson: ${_this.budgetPerPerson})';
+  return 'Organization(id: ${_this.id}, ownerId: ${_this.ownerId}, name: ${_this.name}, type: ${_this.type}, position: ${_this.position}, campus: ${_this.campus}, groupSize: ${_this.groupSize}, budgetPerPerson: ${_this.budgetPerPerson}, archivedAt: ${_this.archivedAt})';
 }
 
 
@@ -379,7 +392,7 @@ abstract mixin class $OrganizationCopyWith<$Res>  {
   factory $OrganizationCopyWith(Organization value, $Res Function(Organization) _then) = _$OrganizationCopyWithImpl;
 @useResult
 $Res call({
- String id, String ownerId, String name, String type, String position, String? campus, int? groupSize, int? budgetPerPerson
+ String id, String ownerId, String name, String type, String position, String? campus, int? groupSize, int? budgetPerPerson, DateTime? archivedAt
 });
 
 
@@ -396,7 +409,7 @@ class _$OrganizationCopyWithImpl<$Res>
 
 /// Create a copy of Organization
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? ownerId = null,Object? name = null,Object? type = null,Object? position = null,Object? campus = freezed,Object? groupSize = freezed,Object? budgetPerPerson = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? ownerId = null,Object? name = null,Object? type = null,Object? position = null,Object? campus = freezed,Object? groupSize = freezed,Object? budgetPerPerson = freezed,Object? archivedAt = freezed,}) {
   return _then(Organization(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,ownerId: null == ownerId ? _self.ownerId : ownerId // ignore: cast_nullable_to_non_nullable
@@ -406,7 +419,8 @@ as String,position: null == position ? _self.position : position // ignore: cast
 as String,campus: freezed == campus ? _self.campus : campus // ignore: cast_nullable_to_non_nullable
 as String?,groupSize: freezed == groupSize ? _self.groupSize : groupSize // ignore: cast_nullable_to_non_nullable
 as int?,budgetPerPerson: freezed == budgetPerPerson ? _self.budgetPerPerson : budgetPerPerson // ignore: cast_nullable_to_non_nullable
-as int?,
+as int?,archivedAt: freezed == archivedAt ? _self.archivedAt : archivedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,
   ));
 }
 
@@ -491,10 +505,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String ownerId,  String name,  String type,  String position,  String? campus,  int? groupSize,  int? budgetPerPerson)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String ownerId,  String name,  String type,  String position,  String? campus,  int? groupSize,  int? budgetPerPerson,  DateTime? archivedAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Organization() when $default != null:
-return $default(_that.id,_that.ownerId,_that.name,_that.type,_that.position,_that.campus,_that.groupSize,_that.budgetPerPerson);case _:
+return $default(_that.id,_that.ownerId,_that.name,_that.type,_that.position,_that.campus,_that.groupSize,_that.budgetPerPerson,_that.archivedAt);case _:
   return orElse();
 
 }
@@ -512,10 +526,10 @@ return $default(_that.id,_that.ownerId,_that.name,_that.type,_that.position,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String ownerId,  String name,  String type,  String position,  String? campus,  int? groupSize,  int? budgetPerPerson)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String ownerId,  String name,  String type,  String position,  String? campus,  int? groupSize,  int? budgetPerPerson,  DateTime? archivedAt)  $default,) {final _that = this;
 switch (_that) {
 case _Organization():
-return $default(_that.id,_that.ownerId,_that.name,_that.type,_that.position,_that.campus,_that.groupSize,_that.budgetPerPerson);case _:
+return $default(_that.id,_that.ownerId,_that.name,_that.type,_that.position,_that.campus,_that.groupSize,_that.budgetPerPerson,_that.archivedAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -532,10 +546,10 @@ return $default(_that.id,_that.ownerId,_that.name,_that.type,_that.position,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String ownerId,  String name,  String type,  String position,  String? campus,  int? groupSize,  int? budgetPerPerson)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String ownerId,  String name,  String type,  String position,  String? campus,  int? groupSize,  int? budgetPerPerson,  DateTime? archivedAt)?  $default,) {final _that = this;
 switch (_that) {
 case _Organization() when $default != null:
-return $default(_that.id,_that.ownerId,_that.name,_that.type,_that.position,_that.campus,_that.groupSize,_that.budgetPerPerson);case _:
+return $default(_that.id,_that.ownerId,_that.name,_that.type,_that.position,_that.campus,_that.groupSize,_that.budgetPerPerson,_that.archivedAt);case _:
   return null;
 
 }
@@ -547,7 +561,7 @@ return $default(_that.id,_that.ownerId,_that.name,_that.type,_that.position,_tha
 @JsonSerializable()
 
 class _Organization extends Organization {
-  const _Organization({required this.id, required this.ownerId, required this.name, this.type = 'Organisasi', this.position = 'Ketua', this.campus, this.groupSize, this.budgetPerPerson}): super._();
+  const _Organization({required this.id, required this.ownerId, required this.name, this.type = 'Organisasi', this.position = 'Ketua', this.campus, this.groupSize, this.budgetPerPerson, this.archivedAt}): super._();
   factory _Organization.fromJson(Map<String, dynamic> json) => _$OrganizationFromJson(json);
 
 @override final  String id;
@@ -558,6 +572,7 @@ class _Organization extends Organization {
 @override final  String? campus;
 @override final  int? groupSize;
 @override final  int? budgetPerPerson;
+@override final  DateTime? archivedAt;
 
 /// Create a copy of Organization
 /// with the given fields replaced by the non-null parameter values.
@@ -572,18 +587,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Organization&&(identical(other.id, id) || other.id == id)&&(identical(other.ownerId, ownerId) || other.ownerId == ownerId)&&(identical(other.name, name) || other.name == name)&&(identical(other.type, type) || other.type == type)&&(identical(other.position, position) || other.position == position)&&(identical(other.campus, campus) || other.campus == campus)&&(identical(other.groupSize, groupSize) || other.groupSize == groupSize)&&(identical(other.budgetPerPerson, budgetPerPerson) || other.budgetPerPerson == budgetPerPerson));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Organization&&(identical(other.id, id) || other.id == id)&&(identical(other.ownerId, ownerId) || other.ownerId == ownerId)&&(identical(other.name, name) || other.name == name)&&(identical(other.type, type) || other.type == type)&&(identical(other.position, position) || other.position == position)&&(identical(other.campus, campus) || other.campus == campus)&&(identical(other.groupSize, groupSize) || other.groupSize == groupSize)&&(identical(other.budgetPerPerson, budgetPerPerson) || other.budgetPerPerson == budgetPerPerson)&&(identical(other.archivedAt, archivedAt) || other.archivedAt == archivedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,ownerId,name,type,position,campus,groupSize,budgetPerPerson);
+    return Object.hash(runtimeType,id,ownerId,name,type,position,campus,groupSize,budgetPerPerson,archivedAt);
 }
 
 @override
 String toString() {
-    return 'Organization(id: $id, ownerId: $ownerId, name: $name, type: $type, position: $position, campus: $campus, groupSize: $groupSize, budgetPerPerson: $budgetPerPerson)';
+    return 'Organization(id: $id, ownerId: $ownerId, name: $name, type: $type, position: $position, campus: $campus, groupSize: $groupSize, budgetPerPerson: $budgetPerPerson, archivedAt: $archivedAt)';
 }
 
 
@@ -594,7 +609,7 @@ abstract mixin class _$OrganizationCopyWith<$Res> implements $OrganizationCopyWi
   factory _$OrganizationCopyWith(_Organization value, $Res Function(_Organization) _then) = __$OrganizationCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String ownerId, String name, String type, String position, String? campus, int? groupSize, int? budgetPerPerson
+ String id, String ownerId, String name, String type, String position, String? campus, int? groupSize, int? budgetPerPerson, DateTime? archivedAt
 });
 
 
@@ -611,7 +626,7 @@ class __$OrganizationCopyWithImpl<$Res>
 
 /// Create a copy of Organization
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? ownerId = null,Object? name = null,Object? type = null,Object? position = null,Object? campus = freezed,Object? groupSize = freezed,Object? budgetPerPerson = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? ownerId = null,Object? name = null,Object? type = null,Object? position = null,Object? campus = freezed,Object? groupSize = freezed,Object? budgetPerPerson = freezed,Object? archivedAt = freezed,}) {
   return _then(_Organization(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,ownerId: null == ownerId ? _self.ownerId : ownerId // ignore: cast_nullable_to_non_nullable
@@ -621,7 +636,8 @@ as String,position: null == position ? _self.position : position // ignore: cast
 as String,campus: freezed == campus ? _self.campus : campus // ignore: cast_nullable_to_non_nullable
 as String?,groupSize: freezed == groupSize ? _self.groupSize : groupSize // ignore: cast_nullable_to_non_nullable
 as int?,budgetPerPerson: freezed == budgetPerPerson ? _self.budgetPerPerson : budgetPerPerson // ignore: cast_nullable_to_non_nullable
-as int?,
+as int?,archivedAt: freezed == archivedAt ? _self.archivedAt : archivedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,
   ));
 }
 
@@ -945,7 +961,8 @@ $BankAccountCopyWith<$Res>? get disbursementAccount {
 /// @nodoc
 mixin _$AppNotification {
 
- String get id; String get recipientId; NotificationType get type; String get title; String get body; DateTime get createdAt; String? get bookingId; Map<String, dynamic> get data; DateTime? get readAt;
+ String get id; String get recipientId; NotificationType get type; String get title; String get body; DateTime get createdAt; String? get bookingId; Map<String, dynamic> get data; DateTime? get readAt;/// Disembunyikan pengguna ("hapus"); baris tetap ada.
+ DateTime? get dismissedAt;
 /// Create a copy of AppNotification
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -959,20 +976,20 @@ $AppNotificationCopyWith<AppNotification> get copyWith => _$AppNotificationCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as AppNotification;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppNotification&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.recipientId, _this.recipientId) || other.recipientId == _this.recipientId)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.body, _this.body) || other.body == _this.body)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.bookingId, _this.bookingId) || other.bookingId == _this.bookingId)&&const DeepCollectionEquality().equals(other.data, _this.data)&&(identical(other.readAt, _this.readAt) || other.readAt == _this.readAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppNotification&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.recipientId, _this.recipientId) || other.recipientId == _this.recipientId)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.body, _this.body) || other.body == _this.body)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.bookingId, _this.bookingId) || other.bookingId == _this.bookingId)&&const DeepCollectionEquality().equals(other.data, _this.data)&&(identical(other.readAt, _this.readAt) || other.readAt == _this.readAt)&&(identical(other.dismissedAt, _this.dismissedAt) || other.dismissedAt == _this.dismissedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as AppNotification;
-  return Object.hash(runtimeType,_this.id,_this.recipientId,_this.type,_this.title,_this.body,_this.createdAt,_this.bookingId,const DeepCollectionEquality().hash(_this.data),_this.readAt);
+  return Object.hash(runtimeType,_this.id,_this.recipientId,_this.type,_this.title,_this.body,_this.createdAt,_this.bookingId,const DeepCollectionEquality().hash(_this.data),_this.readAt,_this.dismissedAt);
 }
 
 @override
 String toString() {
   final _this = this as AppNotification;
-  return 'AppNotification(id: ${_this.id}, recipientId: ${_this.recipientId}, type: ${_this.type}, title: ${_this.title}, body: ${_this.body}, createdAt: ${_this.createdAt}, bookingId: ${_this.bookingId}, data: ${_this.data}, readAt: ${_this.readAt})';
+  return 'AppNotification(id: ${_this.id}, recipientId: ${_this.recipientId}, type: ${_this.type}, title: ${_this.title}, body: ${_this.body}, createdAt: ${_this.createdAt}, bookingId: ${_this.bookingId}, data: ${_this.data}, readAt: ${_this.readAt}, dismissedAt: ${_this.dismissedAt})';
 }
 
 
@@ -983,7 +1000,7 @@ abstract mixin class $AppNotificationCopyWith<$Res>  {
   factory $AppNotificationCopyWith(AppNotification value, $Res Function(AppNotification) _then) = _$AppNotificationCopyWithImpl;
 @useResult
 $Res call({
- String id, String recipientId, NotificationType type, String title, String body, DateTime createdAt, String? bookingId, Map<String, dynamic> data, DateTime? readAt
+ String id, String recipientId, NotificationType type, String title, String body, DateTime createdAt, String? bookingId, Map<String, dynamic> data, DateTime? readAt, DateTime? dismissedAt
 });
 
 
@@ -1000,7 +1017,7 @@ class _$AppNotificationCopyWithImpl<$Res>
 
 /// Create a copy of AppNotification
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? recipientId = null,Object? type = null,Object? title = null,Object? body = null,Object? createdAt = null,Object? bookingId = freezed,Object? data = null,Object? readAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? recipientId = null,Object? type = null,Object? title = null,Object? body = null,Object? createdAt = null,Object? bookingId = freezed,Object? data = null,Object? readAt = freezed,Object? dismissedAt = freezed,}) {
   return _then(AppNotification(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,recipientId: null == recipientId ? _self.recipientId : recipientId // ignore: cast_nullable_to_non_nullable
@@ -1011,6 +1028,7 @@ as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: 
 as DateTime,bookingId: freezed == bookingId ? _self.bookingId : bookingId // ignore: cast_nullable_to_non_nullable
 as String?,data: null == data ? _self.data : data // ignore: cast_nullable_to_non_nullable
 as Map<String, dynamic>,readAt: freezed == readAt ? _self.readAt : readAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,dismissedAt: freezed == dismissedAt ? _self.dismissedAt : dismissedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,
   ));
 }
@@ -1096,10 +1114,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String recipientId,  NotificationType type,  String title,  String body,  DateTime createdAt,  String? bookingId,  Map<String, dynamic> data,  DateTime? readAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String recipientId,  NotificationType type,  String title,  String body,  DateTime createdAt,  String? bookingId,  Map<String, dynamic> data,  DateTime? readAt,  DateTime? dismissedAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AppNotification() when $default != null:
-return $default(_that.id,_that.recipientId,_that.type,_that.title,_that.body,_that.createdAt,_that.bookingId,_that.data,_that.readAt);case _:
+return $default(_that.id,_that.recipientId,_that.type,_that.title,_that.body,_that.createdAt,_that.bookingId,_that.data,_that.readAt,_that.dismissedAt);case _:
   return orElse();
 
 }
@@ -1117,10 +1135,10 @@ return $default(_that.id,_that.recipientId,_that.type,_that.title,_that.body,_th
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String recipientId,  NotificationType type,  String title,  String body,  DateTime createdAt,  String? bookingId,  Map<String, dynamic> data,  DateTime? readAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String recipientId,  NotificationType type,  String title,  String body,  DateTime createdAt,  String? bookingId,  Map<String, dynamic> data,  DateTime? readAt,  DateTime? dismissedAt)  $default,) {final _that = this;
 switch (_that) {
 case _AppNotification():
-return $default(_that.id,_that.recipientId,_that.type,_that.title,_that.body,_that.createdAt,_that.bookingId,_that.data,_that.readAt);case _:
+return $default(_that.id,_that.recipientId,_that.type,_that.title,_that.body,_that.createdAt,_that.bookingId,_that.data,_that.readAt,_that.dismissedAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1137,10 +1155,10 @@ return $default(_that.id,_that.recipientId,_that.type,_that.title,_that.body,_th
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String recipientId,  NotificationType type,  String title,  String body,  DateTime createdAt,  String? bookingId,  Map<String, dynamic> data,  DateTime? readAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String recipientId,  NotificationType type,  String title,  String body,  DateTime createdAt,  String? bookingId,  Map<String, dynamic> data,  DateTime? readAt,  DateTime? dismissedAt)?  $default,) {final _that = this;
 switch (_that) {
 case _AppNotification() when $default != null:
-return $default(_that.id,_that.recipientId,_that.type,_that.title,_that.body,_that.createdAt,_that.bookingId,_that.data,_that.readAt);case _:
+return $default(_that.id,_that.recipientId,_that.type,_that.title,_that.body,_that.createdAt,_that.bookingId,_that.data,_that.readAt,_that.dismissedAt);case _:
   return null;
 
 }
@@ -1152,7 +1170,7 @@ return $default(_that.id,_that.recipientId,_that.type,_that.title,_that.body,_th
 @JsonSerializable()
 
 class _AppNotification extends AppNotification {
-  const _AppNotification({required this.id, required this.recipientId, required this.type, required this.title, required this.body, required this.createdAt, this.bookingId,  Map<String, dynamic> data = const {}, this.readAt}): _data = data,super._();
+  const _AppNotification({required this.id, required this.recipientId, required this.type, required this.title, required this.body, required this.createdAt, this.bookingId,  Map<String, dynamic> data = const {}, this.readAt, this.dismissedAt}): _data = data,super._();
   factory _AppNotification.fromJson(Map<String, dynamic> json) => _$AppNotificationFromJson(json);
 
 @override final  String id;
@@ -1170,6 +1188,8 @@ class _AppNotification extends AppNotification {
 }
 
 @override final  DateTime? readAt;
+/// Disembunyikan pengguna ("hapus"); baris tetap ada.
+@override final  DateTime? dismissedAt;
 
 /// Create a copy of AppNotification
 /// with the given fields replaced by the non-null parameter values.
@@ -1184,18 +1204,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppNotification&&(identical(other.id, id) || other.id == id)&&(identical(other.recipientId, recipientId) || other.recipientId == recipientId)&&(identical(other.type, type) || other.type == type)&&(identical(other.title, title) || other.title == title)&&(identical(other.body, body) || other.body == body)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.bookingId, bookingId) || other.bookingId == bookingId)&&const DeepCollectionEquality().equals(other.data, _data)&&(identical(other.readAt, readAt) || other.readAt == readAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppNotification&&(identical(other.id, id) || other.id == id)&&(identical(other.recipientId, recipientId) || other.recipientId == recipientId)&&(identical(other.type, type) || other.type == type)&&(identical(other.title, title) || other.title == title)&&(identical(other.body, body) || other.body == body)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.bookingId, bookingId) || other.bookingId == bookingId)&&const DeepCollectionEquality().equals(other.data, _data)&&(identical(other.readAt, readAt) || other.readAt == readAt)&&(identical(other.dismissedAt, dismissedAt) || other.dismissedAt == dismissedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,recipientId,type,title,body,createdAt,bookingId,const DeepCollectionEquality().hash(_data),readAt);
+    return Object.hash(runtimeType,id,recipientId,type,title,body,createdAt,bookingId,const DeepCollectionEquality().hash(_data),readAt,dismissedAt);
 }
 
 @override
 String toString() {
-    return 'AppNotification(id: $id, recipientId: $recipientId, type: $type, title: $title, body: $body, createdAt: $createdAt, bookingId: $bookingId, data: $data, readAt: $readAt)';
+    return 'AppNotification(id: $id, recipientId: $recipientId, type: $type, title: $title, body: $body, createdAt: $createdAt, bookingId: $bookingId, data: $data, readAt: $readAt, dismissedAt: $dismissedAt)';
 }
 
 
@@ -1206,7 +1226,7 @@ abstract mixin class _$AppNotificationCopyWith<$Res> implements $AppNotification
   factory _$AppNotificationCopyWith(_AppNotification value, $Res Function(_AppNotification) _then) = __$AppNotificationCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String recipientId, NotificationType type, String title, String body, DateTime createdAt, String? bookingId, Map<String, dynamic> data, DateTime? readAt
+ String id, String recipientId, NotificationType type, String title, String body, DateTime createdAt, String? bookingId, Map<String, dynamic> data, DateTime? readAt, DateTime? dismissedAt
 });
 
 
@@ -1223,7 +1243,7 @@ class __$AppNotificationCopyWithImpl<$Res>
 
 /// Create a copy of AppNotification
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? recipientId = null,Object? type = null,Object? title = null,Object? body = null,Object? createdAt = null,Object? bookingId = freezed,Object? data = null,Object? readAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? recipientId = null,Object? type = null,Object? title = null,Object? body = null,Object? createdAt = null,Object? bookingId = freezed,Object? data = null,Object? readAt = freezed,Object? dismissedAt = freezed,}) {
   return _then(_AppNotification(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,recipientId: null == recipientId ? _self.recipientId : recipientId // ignore: cast_nullable_to_non_nullable
@@ -1234,6 +1254,7 @@ as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: 
 as DateTime,bookingId: freezed == bookingId ? _self.bookingId : bookingId // ignore: cast_nullable_to_non_nullable
 as String?,data: null == data ? _self._data : data // ignore: cast_nullable_to_non_nullable
 as Map<String, dynamic>,readAt: freezed == readAt ? _self.readAt : readAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,dismissedAt: freezed == dismissedAt ? _self.dismissedAt : dismissedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,
   ));
 }

@@ -1,4 +1,4 @@
-import '../../core/di/service_locator.dart';
+import '../../core/photo_store.dart';
 import '../../core/policy/booking_policy.dart';
 
 import 'package:flutter/material.dart';
@@ -67,7 +67,7 @@ class _VerifikasiPageState extends State<VerifikasiPage> {
     final aktif = _aktif(daftar);
     final menunggu = store.verifikasiMenunggu;
     final jumlahMenunggu = menunggu.length;
-    final sekarang = appNow();
+    final sekarang = store.sekarang;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
       child: Column(
@@ -451,7 +451,7 @@ class _Pencocokan extends StatelessWidget {
             '−${rupiah(b.discount)}',
             valueColor: AdminColors.success,
           ),
-        RincianRow('Biaya layanan', rupiah(BookingPolicy.serviceFee)),
+        RincianRow('Biaya layanan', rupiah(b.booking.serviceFee)),
         RincianRow('Kode unik', '−${rupiah(b.uniqueCode)}'),
         const Divider(height: 16),
         RincianRow('Total', rupiah(b.total), strong: true),
@@ -516,7 +516,8 @@ class _KotakNominal extends StatelessWidget {
   }
 }
 
-/// Tiruan bukti transfer. Nanti diganti gambar asli dari Supabase Storage.
+/// Bukti transfer asli dari Storage; bila berkas tak bisa dibaca, tampilkan
+/// rangkuman data transfer.
 class _BuktiTransfer extends StatelessWidget {
   const _BuktiTransfer({required this.v});
   final Verifikasi v;
@@ -540,7 +541,7 @@ class _BuktiTransfer extends StatelessWidget {
                     padding: const EdgeInsets.all(24),
                     child: SizedBox(
                       width: 340,
-                      child: _Struk(v: v, besar: true),
+                      child: _GambarBukti(v: v, besar: true),
                     ),
                   ),
                 ),
@@ -550,13 +551,27 @@ class _BuktiTransfer extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-        _Struk(v: v),
-        const SizedBox(height: 6),
-        Text(
-          'Contoh tampilan. Gambar asli dimuat dari Storage.',
-          style: AdminText.caption,
-        ),
+        _GambarBukti(v: v),
       ],
+    );
+  }
+}
+
+class _GambarBukti extends StatelessWidget {
+  const _GambarBukti({required this.v, this.besar = false});
+  final Verifikasi v;
+  final bool besar;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: AdminRadii.tileAll,
+      child: Image(
+        image: photoProvider(v.payment.proofPath),
+        fit: BoxFit.contain,
+        height: besar ? 520 : 260,
+        errorBuilder: (_, _, _) => _Struk(v: v, besar: besar),
+      ),
     );
   }
 }
