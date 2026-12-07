@@ -12,6 +12,7 @@ import 'pages/beranda_page.dart';
 import 'pages/booking_page.dart';
 import 'pages/chat_page.dart';
 import 'pages/login_page.dart';
+import 'pages/payment_settings_page.dart';
 import 'pages/pencairan_page.dart';
 import 'pages/refund_page.dart';
 import 'pages/tempat_page.dart';
@@ -72,6 +73,10 @@ GoRouter buatRouter(AuthService auth) => GoRouter(
           path: '/booking',
           pageBuilder: (_, s) =>
               _halaman(s, BookingPage(kodeAwal: s.uri.queryParameters['kode'])),
+        ),
+        GoRoute(
+          path: '/pengaturan/pembayaran',
+          pageBuilder: (_, s) => _halaman(s, const PaymentSettingsPage()),
         ),
         GoRoute(
           path: '/chat',

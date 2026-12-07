@@ -29,45 +29,37 @@ cd rapatin
 
 ## Menjalankan aplikasi (Flutter)
 
-Butuh Flutter 3.47+, Android SDK, dan NDK `30.0.16248370` (pasang lewat Android Studio → SDK Manager → SDK Tools → NDK).
+Butuh Flutter 3.47+. Web dikembangkan lebih dulu; native (Android) menyusul.
 
 ```bash
 flutter pub get
-flutter run
+flutter run -d chrome                          # aplikasi penyewa & mitra
+flutter run -d chrome -t lib/main_admin.dart   # dashboard admin
 ```
 
-Struktur kode:
+Data contoh berasal dari backend in-memory (`USE_DUMMY=true`, bawaan). Akun demo: `docs/demo-accounts.md`. Konfigurasi build lewat `--dart-define-from-file=.env.json` (lihat `.env.json.example`); tidak ada rahasia di kode.
 
-- `lib/core/theme/`: token warna, spasi, radius, dan text style dari Design System Figma.
-- `lib/widgets/`: komponen bersama (kartu, chip, badge status, slip reservasi, bottom nav).
-- `lib/features/auth/`: splash, pilih peran, login, daftar, lupa password, profil organisasi.
-- `lib/features/penyewa/`: beranda, cari, detail tempat, pilih slot, checkout, QRIS, status booking.
-- `lib/features/mitra/`: beranda, booking masuk, jadwal, kelola tempat, promo, pendapatan, laporan.
-- `lib/data/`: model dan data contoh (nanti diganti Supabase).
+```bash
+dart run build_runner build --delete-conflicting-outputs   # kode freezed/json
+flutter analyze && flutter test
+./scripts/test_sql.sh      # migrasi + seed + pgTAP di Postgres Docker sekali pakai
+./scripts/build_web.sh     # build/web_app dan build/web_admin (+ noindex untuk admin)
+```
+
+## Struktur
+
+- `lib/domain/`: model `freezed` + enum (penamaan Inggris, JSON snake_case).
+- `lib/core/policy/`: aturan bisnis murni (`BookingPolicy`, `BookingRules`, `BusinessClock`); `lib/core/qris/`: kodek QRIS dan pembaca gambar QR.
+- `lib/data/repositories/`: interface repository; `lib/data/dummy/`: backend in-memory + data contoh (sumber `supabase/seed.sql`).
+- `lib/core/config`, `lib/core/di`: konfigurasi build dan `get_it`.
+- `lib/features/`, `lib/widgets/`, `lib/admin/`: UI penyewa, mitra, dan admin. Sedang dimigrasikan ke repository baru (lihat bagian status).
+- `supabase/`: skema, RPC, RLS, cron, storage, seed, dan tes pgTAP. Belum tersambung ke app; lihat `supabase/README.md`.
+- `docs/`: `booking-rules.md`, `tech-stack.md`, `notifications.md`, `system-arch.md`, `erd_rapatin_v3.dbml`, `demo-accounts.md`.
+
+## Status migrasi
+
+Selesai dan teruji: aturan bisnis, kodek QRIS, backend in-memory, paket SQL (184 assertion pgTAP), halaman **Pengaturan pembayaran** admin, QR dinamis di layar pembayaran, dan penguncian checkout bila QRIS belum ada. Menyusul: layar penyewa/mitra/admin yang lama dipindah ke repository dan penamaan Inggris; integrasi Supabase; fitur khusus native (`docs/tech-stack.md`).
 
 ## Dashboard admin (web)
 
-Dashboard admin ada di project yang sama, dengan entrypoint terpisah (`lib/main_admin.dart`). Kodenya tidak ikut masuk ke APK Android.
-
-```bash
-flutter run -d chrome -t lib/main_admin.dart          # mode pengembangan
-flutter build web -t lib/main_admin.dart -o build/admin_web   # build statis
-```
-
-Isi `lib/admin/`:
-
-- `admin_theme.dart`: token visual dashboard. Semua warna diambil dari `AppColors`, jadi sewarna dengan app (aksen cokelat kopi `#6F4E37`).
-- `admin_data.dart`: model (verifikasi bayar, verifikasi tempat, refund, pencairan, chat) dan `batasPembatalan`. Nama status mengikuti ERD.
-- `data/admin_repository.dart`: antarmuka `AdminRepository` (muat data + aksi admin). Sekarang dipakai `DummyAdminRepository` (data contoh di memori, termasuk tiruan RPC dan pg_cron). Di tahap 2 cukup menambah implementasi Supabase lalu memasangnya di `AdminApp`.
-- `data/auth_service.dart`: antarmuka `AuthService`. Sekarang `DummyAuthService`; akun demonya tertulis di halaman masuk. Sesi demo hanya di memori, jadi memuat ulang halaman berarti masuk lagi.
-- `admin_store.dart`: `AdminStore` (Provider) menyimpan hasil repository, status memuat/gagal, dan angka turunan (pendapatan, label status). Dibaca dengan `context.watch<AdminStore>()`.
-- `admin_shell.dart`: sidebar, profil + tombol keluar, dan tampilan memuat/gagal. `admin_app.dart`: routing `go_router` (URL hash, mis. `/#/verifikasi`); halaman selain `/login` butuh masuk.
-- `pages/`: Masuk, Beranda (antrian tugas), Verifikasi bayar, Verifikasi tempat, Refund, Pencairan mitra, Semua booking, Chat bantuan.
-
-Logika uang (pendapatan Rapatin, batas pembatalan, refund, pencairan, job pg_cron) diuji di `test/admin_logic_test.dart` (`flutter test`).
-
-Model dan rumus biaya (`Booking.total`, `bersih`, fee) diambil dari `lib/data/models.dart`, jadi angkanya selalu sama dengan app.
-
-Perubahan skema untuk dashboard (kolom baru, `log_admin`, `is_admin()`, RLS admin, kebijakan Storage bukti bayar) ada di `supabase/migrations/`. Baca catatan di bagian atas file sebelum menjalankannya, karena migrasi itu mengaktifkan RLS.
-
-Layar Detail booking punya panel **Simulasi demo** untuk memajukan status (mitra menerima, admin verifikasi, dan seterusnya) saat presentasi, karena backend belum tersambung.
+Entrypoint terpisah `lib/main_admin.dart` (tidak ikut APK). URL memakai hash (`/#/verifikasi`) sehingga bisa dihosting statis. Halaman: Beranda, Verifikasi bayar, Verifikasi tempat, Refund, Pencairan mitra, Semua booking, Pengaturan pembayaran (QRIS + rekening transfer keluar), Chat bantuan.

@@ -63,6 +63,12 @@ final _menu = <_Menu>[
     LucideIcons300.calendarDays,
     LucideIcons500.calendarDays,
   ),
+  const _Menu(
+    '/pengaturan/pembayaran',
+    'Pengaturan pembayaran',
+    LucideIcons300.qrCode,
+    LucideIcons500.qrCode,
+  ),
   _Menu(
     '/chat',
     'Chat bantuan',

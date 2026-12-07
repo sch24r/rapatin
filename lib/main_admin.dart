@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'admin/admin_app.dart';
+import 'core/di/service_locator.dart';
 
 /// Entrypoint dashboard admin (web).
 ///
@@ -9,4 +10,8 @@ import 'admin/admin_app.dart';
 ///
 /// URL memakai hash (`/#/verifikasi`) supaya bisa di-hosting statis tanpa
 /// aturan rewrite server.
-void main() => runApp(const AdminApp());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  setupLocator();
+  runApp(const AdminApp());
+}

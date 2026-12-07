@@ -1,0 +1,52 @@
+# Aturan booking Rapatin
+
+Sumber kebenaran aturan bisnis. Angka ada di `lib/core/policy/booking_policy.dart` dan `platform_settings` (SQL); ubah di ketiga tempat ini bersamaan.
+
+## Aturan
+
+Zona waktu semua aturan: Asia/Jakarta; semua waktu disimpan `timestamptz` (`starts_at`, `ends_at`).
+
+| Aturan | Nilai |
+|---|---|
+| Lead time minimum | Booking harus mulai ≥ 3 jam dari sekarang (agar respons 60 mnt + bayar 30 mnt masuk akal). |
+| Slot | Mulai/selesai kelipatan 30 menit; durasi min 1 jam, maks `rooms.max_duration_hours`; harga = tarif/jam × durasi; jeda 30 menit antar booking per ruang (di constraint). |
+| Respons mitra | 60 menit **jam buka kafe** (`business_deadline`); di luar jam buka/hari libur tidak dihitung, lanjut saat buka. Lewat/ diam → `expired` + notifikasi. Tolak wajib alasan enum `full` / `closed` / `event`. Pengingat ke mitra di menit ke-50. |
+| Diterima mitra | `awaiting_payment`, slot dikunci (masuk exclusion constraint), kode unik 3 digit dibuat (mengurangi total; unik di antara booking belum lunas lewat partial unique index `total_amount`). Kode booking `RPT-` + 4 digit (unik). |
+| Batas bayar | 120 menit sejak diterima; **30 menit** bila acara jatuh di hari yang sama dengan booking dibuat; tak melebihi `starts_at`. Lewat → `expired`, slot dibuka. |
+| Bukti dikirim | `awaiting_verification`; sisa waktu bayar dibekukan (`payment_paused_remaining`). Target verifikasi admin 30 menit pada jam kerja admin 08.00–20.00 WIB (ditampilkan ke penyewa). |
+| Bukti bermasalah | Admin tolak → jendela unggah ulang 30 menit; maks 2 unggah ulang (kegagalan ke-3 → `expired`). Duplikat bukti ditolak otomatis lewat `proof_hash` SHA-256 unik pada pembayaran tidak ditolak (1 struk tak bisa dipakai 2 booking). |
+| Lunas | `paid`: keluar Kode Booking + kuitansi; **kontak kafe terbuka** (`venue_contacts`, RLS hanya mitra pemilik, admin, penyewa dengan booking `paid`+). Sebelum lunas kontak tak pernah dikirim ke klien. |
+| Pembatalan penyewa | Sebelum lunas (`pending_confirmation`/`awaiting_*`): bebas, tanpa biaya, slot dibuka. Setelah lunas: batas batal = `starts_at − 48 jam`. Sebelum batas → refund = `total_amount − service_fee` (Rp3.000 tak kembali; ditulis jelas di venue, checkout, detail), ke rekening atas nama sama, selesai ≤ 48 jam. Setelah batas → dana hangus (hak mitra). Booking yang dilunasi setelah batas → tak bisa refund (peringatan di checkout bila acara < 48 jam). **Menggantikan** rumus lama `min(lunas+48j, mulai−24j)`. |
+| Mitra batal sepihak (setelah lunas, sebelum mulai) | Refund 100% `total_amount`; payout `cancelled`; Rapatin tak menarik fee; baris `partner_penalties` (alasan `partner_cancel`). Mitra batal sebelum lunas: tanpa uang, tanpa penalti. |
+| Force majeure | Aksi admin (per booking atau massal per tempat+tanggal): refund 100%, tanpa penalti, alasan wajib. |
+| Reschedule | Maks 1× per booking; hanya saat `paid` dan sebelum batas batal jadwal lama; ruang & durasi sama, slot tujuan harus kosong (+jeda); mitra setuju dalam 60 mnt jam buka (diam/tolak → jadwal lama tetap, kuota 1× tidak terpakai); setelah disetujui batas batal = `starts_at` baru − 48 jam. Tabel `reschedule_requests`; pindah slot atomik di RPC. |
+| Check-in | Mitra/kasir input kode booking → `checked_in_at` (RPC `check_in_booking`). Boleh dari 30 menit sebelum mulai. |
+| No-show | Toleransi 30 menit sejak `starts_at`; tanpa check-in → `no_show` (pg_cron), dana hangus ke mitra, notifikasi kedua pihak. |
+| Selesai | pg_cron: `completed` saat `ends_at` lewat (booking yang check-in atau tidak punya sengketa blokir). |
+| Sengketa | Tombol "Laporkan Masalah" aktif dari `starts_at` s/d `ends_at + 24 jam`; wajib 1–5 foto (bucket `dispute-evidence`); 1 sengketa per booking per pelapor. **Penyewa** → dana mitra ditahan, mitra diberi 24 jam menanggapi (teks + foto), admin memutuskan ≤ 48 jam sejak laporan (diam → keputusan dari bukti penyewa). Hasil: `release` (payout ke mitra) · `full_refund` (100% `total_amount`, payout batal) · `partial_refund` (nominal admin, diambil dari bagian bersih mitra: `payout_net = max(0, net − R)`, `R ≤ net`). Menang bagi penyewa → 1 penalti mitra (`dispute_upheld`); 3 penalti → peringatan di admin (tanpa suspend otomatis). **Mitra** yang melapor (mis. kerusakan) → dicatat, admin memberi `noted`/`warning`; tak ada uang bergerak. |
+| Payout | Baris `payouts` dibuat saat lunas: `held` → `ready` pada `ends_at + 24 jam` bila tak ada sengketa terbuka (jendela sengketa berakhir di detik yang sama; RPC memeriksa) → `paid` oleh admin **≤ 24 jam sejak `ready`** → atau `cancelled`. Dengan sengketa `release`/`partial`: `ready` sejak keputusan. Fee mitra Rp20.000 flat. Snapshot rekening mitra disalin ke payout. |
+| Pendapatan Rapatin | selesai/no-show/batal lewat batas: `service_fee + 20.000 − unique_code`; penyewa batal ≤ H-2: `service_fee`; mitra batal/force majeure/full refund: 0. |
+| Pengingat | Mitra: 2 jam sebelum mulai (pasang tanda Reserved) + banner di dashboard. Penyewa: H-1 (mis. 24 jam sebelum). Baris `notifications` dari pg_cron. |
+| Transparansi | `venues.house_rules`, `price_includes_tax`, kebijakan min order (tak bisa diuangkan), larangan kafe — tampil di detail tempat dan checkout dengan centang persetujuan wajib. |
+| Cron | Interval 1 menit; semua job idempoten dan menandai `admin_logs`/`notifications`. |
+
+### Inventaris refund (hasil audit kode) dan resolusinya
+- *Berlaku sekarang*: A1 refund = total − 3.000 (`admin_data.dart:96`, teks di 5 tempat) · A2 jendela `min(lunas+48j, mulai−24j)` · A3 SLA 48 jam · A4 refund selesai membatalkan payout · A5 hanya penyewa, hanya setelah lunas → **dipertahankan** (A1, A3, A4), **diganti** (A2 → H-2), diperluas (A5).
+- *Baru*: bebas batal pra-lunas, mitra batal (100%), force majeure (100%), sengketa (release/full/partial), no-show & batal lewat batas (hangus), reschedule.
+- *Konflik → resolusi*: C1 jangkar batas → H-2 dari `starts_at`; C2 potongan → Rp3.000 non-refundable; C3 "100%" → termasuk biaya layanan untuk mitra batal/force majeure/full refund; C4 SLA refund → 48 jam kalender (teks "1–3 hari kerja" **tidak dipakai**, ditulis "maks 2 hari"); C5 payout → H+1 siap, ≤24 jam transfer (usulan "C2" di kode ditutup); C6 reschedule → lihat tabel.
+- Semua teks lama (`payment_screens:509`, `penyewa_shell:1228-1231`, `venue_screens:238`, FAQ `bantuan_screens:34-50`, `mitra_uang_screens:129`, `mitra_onboarding:283`, `laporan_pdf:211`) diganti dari **satu** sumber `BookingPolicy.copy`.
+
+### Field rekening
+| Peran | Konteks | Field |
+|---|---|---|
+| Penyewa | Kirim bukti bayar | `payments.sender_bank` (ada) + **`sender_account_name`** (baru, wajib) |
+| Penyewa | Refund (form batal) | `cancellations.refund_bank`, `refund_account_number`, `refund_account_name` |
+| Mitra | Pencairan | profil: `bank_name`, `bank_account_number`, `bank_account_name` (kini benar-benar tersimpan & tervalidasi); disalin snapshot ke `payouts.recipient_bank/_account_number/_account_name` |
+| Admin | Transfer keluar (payout & refund) | `platform_settings.disbursement_bank` + `disbursement_account_name` (default); snapshot per transfer di `payouts.sent_from_bank/_account_name` dan `cancellations.sent_from_bank/_account_name` + `transfer_reference` |
+
+## Penamaan Inggris
+Tabel: `profiles, organizations, venues, venue_contacts, rooms, menu_items, promos, promo_rooms, slot_blocks, bookings, payments, cancellations, reschedule_requests, disputes, payouts, partner_penalties, ratings, notifications, support_threads, support_messages, admin_logs, payment_settings, platform_settings`.
+Kolom contoh: `tanggal+jam → starts_at/ends_at`, `kode → code`, `kode_unik → unique_code`, `jumlah_orang → guest_count`, `sewa_ruang → room_fee`, `total_min_order → min_order_total`, `diskon → discount`, `biaya_layanan → service_fee`, `total_bayar → total_amount`, `batas_bayar → payment_deadline`, `bukti_url → proof_path`, `blokir_slot → slot_blocks`, `pencairan → payouts`, `pembatalan → cancellations`.
+Enum booking: `pending_confirmation, awaiting_payment, awaiting_verification, paid, completed, rejected, expired, cancelled, no_show` (refund tetap di `cancellations.status`: `processing, done`; label "Refund diproses/selesai" diturunkan seperti `AdminStore.labelStatus`). Payment: `pending, valid, rejected`. Payout: `held, ready, paid, cancelled`. Dispute: `open, resolved` + `outcome` (`release, full_refund, partial_refund, noted, warning`). Dart: `fieldRename: snake`.
+
+Transisi sah (state machine, satu tabel di `BookingRules.canTransition` dan dijaga RPC): `pending_confirmation → awaiting_payment | rejected | expired | cancelled` · `awaiting_payment → awaiting_verification | expired | cancelled` · `awaiting_verification → paid | awaiting_payment (bukti ditolak) | expired | cancelled` · `paid → completed | no_show | cancelled` · terminal: `rejected, expired, cancelled, completed, no_show`.
