@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -42,14 +41,18 @@ String teksTempat(Venue v) {
 /// Buka aplikasi WhatsApp dengan teks siap kirim. Bila WhatsApp tidak
 /// terpasang, buka lembar bagikan bawaan HP (bukan browser).
 Future<void> bagikanKeWhatsApp(BuildContext context, String teks) async {
-  final uri = Uri(
-    scheme: 'whatsapp',
-    host: 'send',
-    queryParameters: {'text': teks},
-  );
+  // Skema whatsapp:// tidak jalan di browser; pakai tautan wa.me.
+  final uri = kIsWeb
+      ? Uri.https('wa.me', '/', {'text': teks})
+      : Uri(scheme: 'whatsapp', host: 'send', queryParameters: {'text': teks});
   var terbuka = false;
   try {
-    terbuka = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    terbuka = await launchUrl(
+      uri,
+      mode: kIsWeb
+          ? LaunchMode.platformDefault
+          : LaunchMode.externalApplication,
+    );
   } catch (_) {
     terbuka = false;
   }
