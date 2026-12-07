@@ -24,5 +24,6 @@ class AppConfig {
   final String supabaseUrl;
   final String supabasePublishableKey;
 
-  bool get hasSupabase => supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
+  bool get hasSupabase =>
+      supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
 }

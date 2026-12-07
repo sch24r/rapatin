@@ -1,3 +1,5 @@
+export 'clock_text.dart';
+
 import 'package:flutter/services.dart';
 
 /// Format angka ke Rupiah: 1027573 -> "Rp1.027.573".
@@ -105,3 +107,10 @@ String salamWaktu(DateTime t) {
   if (h >= 15 && h < 18) return 'Selamat sore';
   return 'Selamat malam';
 }
+
+/// "19.00–22.00"
+String jamRentang(DateTime start, DateTime end) =>
+    '${jamMenit(start)}–${jamMenit(end)}';
+
+/// Rating satu desimal dengan koma: 4,8.
+String ratingText(double r) => r.toStringAsFixed(1).replaceAll('.', ',');

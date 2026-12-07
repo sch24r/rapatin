@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
+import '../../core/policy/booking_policy.dart';
+import '../../data/repositories/repositories.dart'
+    show SupportMessage, SupportThread;
 import '../admin_data.dart';
 import '../admin_store.dart';
 import '../admin_theme.dart';
@@ -19,13 +23,13 @@ class ChatPage extends StatefulWidget {
 }
 
 class _ChatPageState extends State<ChatPage> {
-  Percakapan? _pilih;
+  SupportThread? _pilih;
 
   /// Yang perlu dibalas di atas, lalu yang terbaru.
-  List<Percakapan> _daftar(AdminStore s) => [...s.chat]
+  List<SupportThread> _daftar(AdminStore s) => [...s.chat]
     ..sort((a, b) {
-      if (a.perluDibalas != b.perluDibalas) return a.perluDibalas ? -1 : 1;
-      return b.terakhir.waktu.compareTo(a.terakhir.waktu);
+      if (a.needsReply != b.needsReply) return a.needsReply ? -1 : 1;
+      return b.messages.last.createdAt.compareTo(a.messages.last.createdAt);
     });
 
   @override
@@ -36,7 +40,7 @@ class _ChatPageState extends State<ChatPage> {
     _pilih = _daftar(context.read<AdminStore>()).firstOrNull;
   }
 
-  void _buka(Percakapan c) => setState(() => _pilih = c);
+  void _buka(SupportThread c) => setState(() => _pilih = c);
 
   @override
   Widget build(BuildContext context) {
@@ -76,7 +80,7 @@ class _ChatPageState extends State<ChatPage> {
                         child: KosongState(
                           icon: LucideIcons300.messagesSquare,
                           judul: 'Belum ada chat',
-                          pesan: 'Pesan dari penyewa dan mitra muncul di sini.',
+                          pesan: 'SupportMessage dari penyewa dan mitra muncul di sini.',
                         ),
                       )
                     : _RuangChat(key: ObjectKey(aktif), c: aktif);
@@ -108,7 +112,7 @@ class _ChatPageState extends State<ChatPage> {
 
 class _ItemInbox extends StatelessWidget {
   const _ItemInbox({required this.c, required this.aktif, required this.onTap});
-  final Percakapan c;
+  final SupportThread c;
   final bool aktif;
   final VoidCallback onTap;
 
@@ -127,7 +131,7 @@ class _ItemInbox extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Inisial(c.nama, size: 40, dark: c.peran == 'Mitra'),
+              Inisial(c.userName, size: 40, dark: c.peranLabel == 'Mitra'),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -137,20 +141,20 @@ class _ItemInbox extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            c.nama,
+                            c.userName,
                             style: AdminText.tableStrong,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         Text(
-                          waktuLalu(c.terakhir.waktu),
+                          waktuLalu(c.messages.last.createdAt),
                           style: AdminText.caption.copyWith(fontSize: 11),
                         ),
                       ],
                     ),
                     Text(
-                      '${c.peran} · ${c.subjek}',
+                      '${c.peranLabel} · ${c.subject}',
                       style: AdminText.caption,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -160,8 +164,8 @@ class _ItemInbox extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            '${c.terakhir.dariAdmin ? 'Kamu: ' : ''}${c.terakhir.teks}',
-                            style: c.belumDibaca > 0
+                            '${c.messages.last.fromAdmin ? 'Kamu: ' : ''}${c.messages.last.body}',
+                            style: c.unread > 0
                                 ? AdminText.table.copyWith(
                                     fontWeight: FontWeight.w600,
                                   )
@@ -172,7 +176,7 @@ class _ItemInbox extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        if (c.belumDibaca > 0) ...[
+                        if (c.unread > 0) ...[
                           const SizedBox(width: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(
@@ -184,7 +188,7 @@ class _ItemInbox extends StatelessWidget {
                               borderRadius: AdminRadii.pillAll,
                             ),
                             child: Text(
-                              '${c.belumDibaca}',
+                              '${c.unread}',
                               style: AdminText.label.copyWith(
                                 color: AdminColors.onInk,
                                 fontSize: 11,
@@ -207,7 +211,7 @@ class _ItemInbox extends StatelessWidget {
 
 class _RuangChat extends StatefulWidget {
   const _RuangChat({super.key, required this.c});
-  final Percakapan c;
+  final SupportThread c;
 
   @override
   State<_RuangChat> createState() => _RuangChatState();
@@ -217,10 +221,10 @@ class _RuangChatState extends State<_RuangChat> {
   final _ctrl = TextEditingController();
   final _scroll = ScrollController();
 
-  static const _template = [
-    'Bukti bayarmu sedang kami cek, paling lama 1×24 jam ya.',
+  static final _template = [
+    'Bukti bayarmu sedang kami cek, target ${BookingPolicy.adminVerifyTargetMinutes} menit pada jam kerja ${BookingPolicy.adminHoursLabel}.',
     'Pembayaran sudah terverifikasi, booking-mu sekarang Lunas.',
-    'Dana akan diteruskan paling lama 2×24 jam setelah masa pembatalan berakhir.',
+    'Dana mitra diteruskan paling lama ${BookingPolicy.payoutAdminSlaHours} jam sejak siap dicairkan (24 jam setelah acara selesai).',
     'Refund sudah kami transfer, silakan cek mutasi rekeningmu.',
   ];
 
@@ -270,7 +274,7 @@ class _RuangChatState extends State<_RuangChat> {
     final store = context.watch<AdminStore>();
     final kode = c.kodeBooking;
     final adaBooking =
-        kode != null && store.bookings.any((b) => b.kode == kode);
+        kode != null && store.bookings.any((b) => b.code == kode);
     return Panel(
       padding: EdgeInsets.zero,
       child: Column(
@@ -279,15 +283,15 @@ class _RuangChatState extends State<_RuangChat> {
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
             child: Row(
               children: [
-                Inisial(c.nama, size: 40, dark: c.peran == 'Mitra'),
+                Inisial(c.userName, size: 40, dark: c.peranLabel == 'Mitra'),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(c.nama, style: AdminText.panelTitle),
+                      Text(c.userName, style: AdminText.panelTitle),
                       Text(
-                        '${c.peran} · ${c.subjek}',
+                        '${c.peranLabel} · ${c.subject}',
                         style: AdminText.caption,
                       ),
                     ],
@@ -306,7 +310,7 @@ class _RuangChatState extends State<_RuangChat> {
                   ),
                   const SizedBox(width: 8),
                 ],
-                if (c.perluDibalas)
+                if (c.needsReply)
                   const Pill(
                     'Perlu dibalas',
                     fg: AdminColors.warning,
@@ -326,8 +330,8 @@ class _RuangChatState extends State<_RuangChat> {
             child: ListView.builder(
               controller: _scroll,
               padding: const EdgeInsets.all(20),
-              itemCount: c.pesan.length,
-              itemBuilder: (context, i) => _Gelembung(p: c.pesan[i]),
+              itemCount: c.messages.length,
+              itemBuilder: (context, i) => _Gelembung(p: c.messages[i]),
             ),
           ),
           const Divider(),
@@ -365,7 +369,7 @@ class _RuangChatState extends State<_RuangChat> {
                         textInputAction: TextInputAction.send,
                         onSubmitted: (_) => _kirim(),
                         decoration: InputDecoration(
-                          hintText: 'Balas ${c.nama}…',
+                          hintText: 'Balas ${c.userName}…',
                         ),
                       ),
                     ),
@@ -393,11 +397,11 @@ class _RuangChatState extends State<_RuangChat> {
 
 class _Gelembung extends StatelessWidget {
   const _Gelembung({required this.p});
-  final Pesan p;
+  final SupportMessage p;
 
   @override
   Widget build(BuildContext context) {
-    final admin = p.dariAdmin;
+    final admin = p.fromAdmin;
     return Align(
       alignment: admin ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
@@ -420,14 +424,14 @@ class _Gelembung extends StatelessWidget {
                 : CrossAxisAlignment.start,
             children: [
               Text(
-                p.teks,
+                p.body,
                 style: AdminText.body.copyWith(
                   color: admin ? AdminColors.onInk : AdminColors.text,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
-                '${tanggalPendek(p.waktu)} · ${jamMenit(p.waktu)}',
+                '${tanggalPendek(p.createdAt)} · ${jamMenit(p.createdAt)}',
                 style: AdminText.caption.copyWith(
                   fontSize: 11,
                   color: admin ? AdminColors.barSoft : AdminColors.muted,

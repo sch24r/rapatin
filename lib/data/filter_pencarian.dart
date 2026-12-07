@@ -1,5 +1,5 @@
-import 'dummy_data.dart';
-import 'models.dart';
+import '../domain/enums.dart';
+import '../domain/venue.dart';
 
 /// Rentang waktu rapat di sheet Filter. [selesai] eksklusif.
 enum WaktuRapat {
@@ -41,11 +41,12 @@ class FilterPencarian {
   final WaktuRapat? waktu;
   final int minOrderMin;
   final int minOrderMaks;
-  final Set<Fasilitas> fasilitas;
+  final Set<Facility> fasilitas;
 
-  static final awal = FilterPencarian(
+  /// Filter awal: 3 hari dari [now], 25 orang, malam.
+  factory FilterPencarian.awal(DateTime now) => FilterPencarian(
     orang: 25,
-    tanggal: tanggalAcara,
+    tanggal: DateTime(now.year, now.month, now.day + 3),
     waktu: WaktuRapat.malam,
   );
 
@@ -62,7 +63,7 @@ class FilterPencarian {
     bool hapusWaktu = false,
     int? minOrderMin,
     int? minOrderMaks,
-    Set<Fasilitas>? fasilitas,
+    Set<Facility>? fasilitas,
   }) => FilterPencarian(
     orang: orang ?? this.orang,
     tanggal: tanggal ?? this.tanggal,
@@ -74,24 +75,26 @@ class FilterPencarian {
 
   /// Ruang yang muat untuk [orang] dan min. order-nya masuk budget.
   bool _ruangCocok(Room r) =>
-      r.aktif &&
-      orang >= r.kapasitasMin &&
-      orang <= r.kapasitasMaks &&
-      r.minOrderPerOrang >= minOrderMin &&
-      r.minOrderPerOrang <= minOrderMaks;
+      r.isActive &&
+      orang >= r.capacityMin &&
+      orang <= r.capacityMax &&
+      r.minOrderPerPerson >= minOrderMin &&
+      r.minOrderPerPerson <= minOrderMaks;
 
   bool _buka(Venue v) {
-    if (v.hariLibur.contains(tanggal.weekday)) return false;
+    if (v.closedWeekdays.contains(tanggal.weekday)) return false;
     final w = waktu;
     if (w == null) return true;
-    final mulai = w.mulai > v.jamBukaMulai ? w.mulai : v.jamBukaMulai;
-    final selesai = w.selesai < v.jamBukaTutup ? w.selesai : v.jamBukaTutup;
+    final bukaJam = v.openMinute / 60;
+    final tutupJam = v.closeMinute / 60;
+    final mulai = w.mulai > bukaJam ? w.mulai : bukaJam;
+    final selesai = w.selesai < tutupJam ? w.selesai : tutupJam;
     return selesai - mulai >= minimalJam;
   }
 
   bool cocok(Venue v) =>
       _buka(v) &&
-      fasilitas.every(v.fasilitas.contains) &&
+      fasilitas.every(v.facilities.contains) &&
       v.rooms.any(_ruangCocok);
 
   List<Venue> saring(Iterable<Venue> venues) => venues.where(cocok).toList();

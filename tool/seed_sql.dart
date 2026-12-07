@@ -76,7 +76,9 @@ String _insert(
   for (var i = 0; i < rowsA.length; i++) {
     final a = rowsA[i];
     final b = rowsB[i];
-    final keys = a.keys.where((k) => !drop.contains(k) && a[k] != null).toList();
+    final keys = a.keys
+        .where((k) => !drop.contains(k) && a[k] != null)
+        .toList();
     out.writeln(
       'insert into public.$table (${keys.join(', ')}) values '
       '(${keys.map((k) => _value(k, a[k], b[k])).join(', ')});',
@@ -85,21 +87,35 @@ String _insert(
   return out.toString();
 }
 
-List<Map<String, dynamic>> _json<T>(Iterable<T> items, Map<String, dynamic> Function(T) f) =>
-    items.map(f).toList();
+List<Map<String, dynamic>> _json<T>(
+  Iterable<T> items,
+  Map<String, dynamic> Function(T) f,
+) => items.map(f).toList();
 
 String buildSeedSql() {
   final a = _load(_genNowA);
   final b = _load(_genNowB);
   final o = StringBuffer()
-    ..writeln('-- =====================================================================')
-    ..writeln('-- DIBANGKITKAN dari lib/data/dummy/seed_data.dart oleh `dart run tool/gen_seed.dart`.')
-    ..writeln('-- Jangan diedit manual. Akun demo: lihat docs/demo-accounts.md.')
-    ..writeln('-- Waktu relatif terhadap saat seed dijalankan (supabase db reset).')
-    ..writeln('-- =====================================================================')
+    ..writeln(
+      '-- =====================================================================',
+    )
+    ..writeln(
+      '-- DIBANGKITKAN dari lib/data/dummy/seed_data.dart oleh `dart run tool/gen_seed.dart`.',
+    )
+    ..writeln(
+      '-- Jangan diedit manual. Akun demo: lihat docs/demo-accounts.md.',
+    )
+    ..writeln(
+      '-- Waktu relatif terhadap saat seed dijalankan (supabase db reset).',
+    )
+    ..writeln(
+      '-- =====================================================================',
+    )
     ..writeln()
     ..writeln('create temp table seed_anchor as select')
-    ..writeln("  now() as n, (date_trunc('day', now() at time zone 'Asia/Jakarta') at time zone 'Asia/Jakarta') as d;")
+    ..writeln(
+      "  now() as n, (date_trunc('day', now() at time zone 'Asia/Jakarta') at time zone 'Asia/Jakarta') as d;",
+    )
     ..writeln();
 
   // Akun: auth.users memicu trigger handle_new_user → profiles.
@@ -107,7 +123,10 @@ String buildSeedSql() {
   for (final id in a.profiles.keys) {
     final p = a.profiles[id]!;
     final pb = b.profiles[id]!;
-    final created = _ts(p.createdAt!.toIso8601String(), pb.createdAt!.toIso8601String());
+    final created = _ts(
+      p.createdAt!.toIso8601String(),
+      pb.createdAt!.toIso8601String(),
+    );
     final meta = jsonEncode({
       'name': p.name,
       'role': p.role.name == 'partner' ? 'partner' : 'renter',
@@ -151,37 +170,110 @@ String buildSeedSql() {
   );
   o.writeln();
 
-  Map<String, dynamic> j(dynamic m) => (m.toJson() as Map).cast<String, dynamic>();
+  Map<String, dynamic> j(dynamic m) =>
+      (m.toJson() as Map).cast<String, dynamic>();
 
   o.writeln('-- Organisasi');
-  o.write(_insert('organizations', _json(a.organizations.values, j), _json(b.organizations.values, j)));
+  o.write(
+    _insert(
+      'organizations',
+      _json(a.organizations.values, j),
+      _json(b.organizations.values, j),
+    ),
+  );
   o.writeln('\n-- Tempat');
   const nested = {'rooms', 'menu', 'promos'};
-  o.write(_insert('venues', _json(a.venues.values, j), _json(b.venues.values, j), drop: nested));
-  o.write(_insert('venue_contacts', _json(a.contacts.values, j), _json(b.contacts.values, j)));
+  o.write(
+    _insert(
+      'venues',
+      _json(a.venues.values, j),
+      _json(b.venues.values, j),
+      drop: nested,
+    ),
+  );
+  o.write(
+    _insert(
+      'venue_contacts',
+      _json(a.contacts.values, j),
+      _json(b.contacts.values, j),
+    ),
+  );
   final roomsA = [for (final v in a.venues.values) ...v.rooms];
   final roomsB = [for (final v in b.venues.values) ...v.rooms];
   o.write(_insert('rooms', _json(roomsA, j), _json(roomsB, j)));
-  o.write(_insert('menu_items', _json([for (final v in a.venues.values) ...v.menu], j),
-      _json([for (final v in b.venues.values) ...v.menu], j)));
+  o.write(
+    _insert(
+      'menu_items',
+      _json([for (final v in a.venues.values) ...v.menu], j),
+      _json([for (final v in b.venues.values) ...v.menu], j),
+    ),
+  );
   final promosA = [for (final v in a.venues.values) ...v.promos];
   final promosB = [for (final v in b.venues.values) ...v.promos];
-  o.write(_insert('promos', _json(promosA, j), _json(promosB, j), drop: {'room_ids'}));
+  o.write(
+    _insert('promos', _json(promosA, j), _json(promosB, j), drop: {'room_ids'}),
+  );
   for (final p in promosA) {
     for (final r in p.roomIds) {
-      o.writeln('insert into public.promo_rooms (promo_id, room_id) values (${_q(p.id)}, ${_q(r)});');
+      o.writeln(
+        'insert into public.promo_rooms (promo_id, room_id) values (${_q(p.id)}, ${_q(r)});',
+      );
     }
   }
   o.writeln('\n-- Booking & uang');
-  o.write(_insert('bookings', _json(a.bookings.values, j), _json(b.bookings.values, j)));
-  o.write(_insert('payments', _json(a.payments.values, j), _json(b.payments.values, j)));
-  o.write(_insert('cancellations', _json(a.cancellations.values, j), _json(b.cancellations.values, j)));
-  o.write(_insert('payouts', _json(a.payouts.values, j), _json(b.payouts.values, j)));
-  o.write(_insert('reschedule_requests', _json(a.reschedules.values, j), _json(b.reschedules.values, j)));
-  o.write(_insert('disputes', _json(a.disputes.values, j), _json(b.disputes.values, j)));
-  o.write(_insert('partner_penalties', _json(a.penalties.values, j), _json(b.penalties.values, j)));
+  o.write(
+    _insert(
+      'bookings',
+      _json(a.bookings.values, j),
+      _json(b.bookings.values, j),
+    ),
+  );
+  o.write(
+    _insert(
+      'payments',
+      _json(a.payments.values, j),
+      _json(b.payments.values, j),
+    ),
+  );
+  o.write(
+    _insert(
+      'cancellations',
+      _json(a.cancellations.values, j),
+      _json(b.cancellations.values, j),
+    ),
+  );
+  o.write(
+    _insert('payouts', _json(a.payouts.values, j), _json(b.payouts.values, j)),
+  );
+  o.write(
+    _insert(
+      'reschedule_requests',
+      _json(a.reschedules.values, j),
+      _json(b.reschedules.values, j),
+    ),
+  );
+  o.write(
+    _insert(
+      'disputes',
+      _json(a.disputes.values, j),
+      _json(b.disputes.values, j),
+    ),
+  );
+  o.write(
+    _insert(
+      'partner_penalties',
+      _json(a.penalties.values, j),
+      _json(b.penalties.values, j),
+    ),
+  );
   o.writeln('\n-- Notifikasi');
-  o.write(_insert('notifications', _json(a.notifications.values, j), _json(b.notifications.values, j)));
+  o.write(
+    _insert(
+      'notifications',
+      _json(a.notifications.values, j),
+      _json(b.notifications.values, j),
+    ),
+  );
   o.writeln();
   o.writeln('-- Kode booking berikutnya tidak bentrok dengan seed.');
   o.writeln("select setval('public.booking_code_seq', 600);");

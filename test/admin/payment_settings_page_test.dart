@@ -26,7 +26,9 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('tanpa QRIS: status belum ada, tempel teks valid lalu simpan', (t) async {
+  testWidgets('tanpa QRIS: status belum ada, tempel teks valid lalu simpan', (
+    t,
+  ) async {
     await boot(withQris: false);
     await pump(t);
     expect(find.text('Belum ada'), findsOneWidget);

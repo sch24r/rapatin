@@ -146,21 +146,21 @@ void main() {
 
   group('refund', () {
     final starts = DateTime(2026, 12, 12, 10);
-    test('batas tepat H-2 masih refund', () {
+    test('batas tepat H-1 masih refund', () {
       final d = BookingRules.renterCancel(
         status: BookingStatus.paid,
         price: priceA,
-        now: DateTime(2026, 12, 10, 10),
+        now: DateTime(2026, 12, 11, 10),
         startsAt: starts,
       );
       expect(d.kind, RefundKind.renterStandard);
       expect(d.amount, priceA.total - 3000);
     });
-    test('1 menit lewat H-2 hangus', () {
+    test('1 menit lewat H-1 hangus', () {
       final d = BookingRules.renterCancel(
         status: BookingStatus.paid,
         price: priceA,
-        now: DateTime(2026, 12, 10, 10, 1),
+        now: DateTime(2026, 12, 11, 10, 1),
         startsAt: starts,
       );
       expect(d.refunds, isFalse);
@@ -176,7 +176,10 @@ void main() {
     });
     test('mitra batal / force majeure 100%', () {
       expect(
-        BookingRules.fullRefund(status: BookingStatus.paid, price: priceA).amount,
+        BookingRules.fullRefund(
+          status: BookingStatus.paid,
+          price: priceA,
+        ).amount,
         priceA.total,
       );
     });
@@ -197,10 +200,22 @@ void main() {
     test('jendela laporan', () {
       final s = DateTime(2026, 12, 12, 10);
       final e = DateTime(2026, 12, 12, 12);
-      expect(BookingRules.isDisputeWindowOpen(DateTime(2026, 12, 12, 9), s, e), isFalse);
-      expect(BookingRules.isDisputeWindowOpen(DateTime(2026, 12, 12, 10), s, e), isTrue);
-      expect(BookingRules.isDisputeWindowOpen(DateTime(2026, 12, 13, 12), s, e), isTrue);
-      expect(BookingRules.isDisputeWindowOpen(DateTime(2026, 12, 13, 12, 1), s, e), isFalse);
+      expect(
+        BookingRules.isDisputeWindowOpen(DateTime(2026, 12, 12, 9), s, e),
+        isFalse,
+      );
+      expect(
+        BookingRules.isDisputeWindowOpen(DateTime(2026, 12, 12, 10), s, e),
+        isTrue,
+      );
+      expect(
+        BookingRules.isDisputeWindowOpen(DateTime(2026, 12, 13, 12), s, e),
+        isTrue,
+      );
+      expect(
+        BookingRules.isDisputeWindowOpen(DateTime(2026, 12, 13, 12, 1), s, e),
+        isFalse,
+      );
     });
     test('pembagian dana', () {
       final full = BookingRules.splitDispute(
@@ -226,8 +241,10 @@ void main() {
     test('payout siap H+1, SLA admin 24 jam', () {
       final e = DateTime(2026, 12, 12, 12);
       expect(BookingRules.payoutReadyAt(e), DateTime(2026, 12, 13, 12));
-      expect(BookingRules.payoutAdminDeadline(BookingRules.payoutReadyAt(e)),
-          DateTime(2026, 12, 14, 12));
+      expect(
+        BookingRules.payoutAdminDeadline(BookingRules.payoutReadyAt(e)),
+        DateTime(2026, 12, 14, 12),
+      );
     });
     test('no-show 30 menit & pengingat', () {
       final s = DateTime(2026, 12, 12, 10);
@@ -240,11 +257,14 @@ void main() {
   group('pendapatan Rapatin', () {
     test('selesai = fee layanan + fee mitra − kode unik', () {
       expect(
-        BookingRules.rapatinRevenue(status: BookingStatus.completed, price: priceA),
+        BookingRules.rapatinRevenue(
+          status: BookingStatus.completed,
+          price: priceA,
+        ),
         3000 + 20000 - 427,
       );
     });
-    test('batal ≤ H-2 hanya biaya layanan; mitra batal 0', () {
+    test('batal ≤ H-1 hanya biaya layanan; mitra batal 0', () {
       expect(
         BookingRules.rapatinRevenue(
           status: BookingStatus.cancelled,
@@ -285,7 +305,7 @@ void main() {
   });
 
   test('copy kebijakan memuat angka policy', () {
-    expect(BookingPolicy.copy.cancelPolicy, contains('H-2'));
+    expect(BookingPolicy.copy.cancelPolicy, contains('H-1'));
     expect(BookingPolicy.copy.refundPolicy, contains('2 hari'));
   });
 }

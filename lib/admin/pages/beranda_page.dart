@@ -2,12 +2,15 @@ import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/di/service_locator.dart';
 import '../../core/format.dart';
-import '../../data/models.dart';
+import '../../core/policy/booking_policy.dart';
+import '../../domain/enums.dart';
 import '../admin_data.dart';
 import '../admin_store.dart';
 import '../admin_theme.dart';
@@ -27,7 +30,7 @@ class BerandaPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AdminStore>();
-    final now = DateTime.now();
+    final now = appNow();
     final tugas =
         s.verifikasiMenunggu.length +
         s.tempatMenunggu.length +
@@ -83,7 +86,7 @@ class _QuickStats extends StatelessWidget {
   final AdminStore store;
 
   bool _adaTerlambat(Iterable<DateTime> tenggat) =>
-      tenggat.any((t) => t.isBefore(DateTime.now()));
+      tenggat.any((t) => t.isBefore(appNow()));
 
   @override
   Widget build(BuildContext context) {
@@ -442,7 +445,8 @@ class _PanelAntrian extends StatelessWidget {
         children: [
           PanelHeader(
             title: 'Antrian verifikasi',
-            subtitle: 'Tenggat 1×24 jam sejak bukti diunggah',
+            subtitle:
+                'Target ${BookingPolicy.adminVerifyTargetMinutes} menit pada jam kerja',
             trailing: LinkButton(
               label: 'Semua',
               onPressed: () => context.go('/verifikasi'),
@@ -485,7 +489,7 @@ class _BarisAntrian extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text(v.booking.kode, style: AdminText.mono),
+                    Text(v.booking.code, style: AdminText.mono),
                     if (!v.cocok) ...[
                       const SizedBox(width: 6),
                       const Tooltip(
@@ -540,17 +544,19 @@ class _PanelBookingTerbaru extends StatelessWidget {
       store.sekarang.day,
     );
     const batal = {
-      BookingStatus.dibatalkan,
-      BookingStatus.ditolak,
-      BookingStatus.kedaluwarsa,
+      BookingStatus.cancelled,
+      BookingStatus.rejected,
+      BookingStatus.expired,
     };
     final daftar =
         store.bookings
-            .where((b) => !b.tanggal.isBefore(now) && !batal.contains(b.status))
+            .where(
+              (b) => !b.startsAt.isBefore(now) && !batal.contains(b.status),
+            )
             .toList()
           ..sort((a, b) {
-            final t = a.tanggal.compareTo(b.tanggal);
-            return t != 0 ? t : a.jamMulai.compareTo(b.jamMulai);
+            final t = a.startsAt.compareTo(b.startsAt);
+            return t != 0 ? t : a.startsAt.compareTo(b.startsAt);
           });
 
     return Panel(
@@ -574,11 +580,11 @@ class _PanelBookingTerbaru extends StatelessWidget {
                 for (final b in daftar.take(6))
                   TabelBaris(
                     kolom: _kolom,
-                    onTap: () => context.go('/booking?kode=${b.kode}'),
+                    onTap: () => context.go('/booking?kode=${b.code}'),
                     sel: [
-                      Text(b.kode, style: AdminText.mono),
-                      SelDuaBaris(b.acara, b.organisasi),
-                      SelDuaBaris(b.venue.nama, b.room.nama),
+                      Text(b.code, style: AdminText.mono),
+                      SelDuaBaris(b.eventName, b.organizationName),
+                      SelDuaBaris(b.venue.name, b.room.name),
                       Text(jadwalBooking(b), style: AdminText.table),
                       Text(rupiah(b.total), style: AdminText.tableStrong),
                       Pill.label(store.labelStatus(b)),

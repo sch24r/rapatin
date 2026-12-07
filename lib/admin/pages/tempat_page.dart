@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+
+import '../../core/validators.dart';
+
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
+import '../../core/photo_store.dart';
+import '../../domain/enums.dart';
 import '../admin_data.dart';
 import '../admin_store.dart';
 import '../admin_theme.dart';
@@ -26,7 +31,7 @@ class _TempatPageState extends State<TempatPage> {
 
   List<PengajuanTempat> _daftar(AdminStore s) => _filter == _Filter.menunggu
       ? s.tempatMenunggu
-      : (s.tempat.where((t) => t.status != StatusTempat.menunggu).toList()
+      : (s.tempat.where((t) => t.status != VerificationStatus.pending).toList()
           ..sort((a, b) => b.diverifikasiAt!.compareTo(a.diverifikasiAt!)));
 
   PengajuanTempat? _aktif(List<PengajuanTempat> d) {
@@ -170,20 +175,20 @@ class _TempatPageState extends State<TempatPage> {
 }
 
 Widget _pilStatus(PengajuanTempat t) => switch (t.status) {
-  StatusTempat.menunggu => SlaPill(tenggat: t.tenggat),
-  StatusTempat.terverifikasi => const Pill(
+  VerificationStatus.pending => SlaPill(tenggat: t.tenggat),
+  VerificationStatus.verified => const Pill(
     'Terverifikasi',
     fg: AdminColors.success,
     bg: AdminColors.successSoft,
   ),
-  StatusTempat.ditolak => const Pill(
+  VerificationStatus.rejected => const Pill(
     'Ditolak',
     fg: AdminColors.danger,
     bg: AdminColors.dangerSoft,
   ),
 };
 
-String _jam(int j) => '${(j % 24).toString().padLeft(2, '0')}.00';
+String _jam(int j) => jamDariMenit(j * 60);
 
 class _ItemDaftar extends StatelessWidget {
   const _ItemDaftar({required this.t});
@@ -246,7 +251,7 @@ class _Detail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final menunggu = t.status == StatusTempat.menunggu;
+    final menunggu = t.status == VerificationStatus.pending;
     final p = t.pengelola;
     return PanelDetail(
       kepala: Column(
@@ -270,7 +275,7 @@ class _Detail extends StatelessWidget {
       ),
       isi: [
         const SizedBox(height: 20),
-        if (t.status == StatusTempat.terverifikasi)
+        if (t.status == VerificationStatus.verified)
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
             child: PitaHasil(
@@ -280,7 +285,7 @@ class _Detail extends StatelessWidget {
                   'Disetujui ${tanggalJam(t.diverifikasiAt!)}. Sudah tampil di aplikasi penyewa.',
             ),
           ),
-        if (t.status == StatusTempat.ditolak)
+        if (t.status == VerificationStatus.rejected)
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
             child: PitaHasil(
@@ -501,8 +506,8 @@ class _Foto extends StatelessWidget {
   final BoxFit fit;
 
   @override
-  Widget build(BuildContext context) => Image.asset(
-    path,
+  Widget build(BuildContext context) => Image(
+    image: photoProvider(path),
     fit: fit,
     errorBuilder: (_, _, _) => Container(
       color: AdminColors.subtle,
@@ -600,7 +605,7 @@ class _DialogTolakState extends State<_DialogTolak> {
                 decoration: const InputDecoration(
                   hintText: 'Jelaskan apa yang perlu diperbaiki mitra',
                 ),
-                validator: (v) => (v == null || v.trim().length < 10)
+                validator: (v) => !Validators.reasonOk(v ?? '')
                     ? 'Alasan wajib diisi (minimal 10 karakter)'
                     : null,
               ),

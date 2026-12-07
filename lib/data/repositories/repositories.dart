@@ -1,5 +1,4 @@
-
-import 'package:flutter/foundation.dart';
+import 'dart:typed_data';
 
 import '../../domain/account.dart';
 import '../../domain/bank_account.dart';
@@ -11,7 +10,12 @@ import '../../domain/venue.dart';
 /// meniru RPC & cron). Implementasi Supabase menyusul tanpa mengubah UI.
 /// Setiap metode ke backend melempar `RuleViolation` bila aturan dilanggar.
 
-abstract interface class AuthRepository implements Listenable {
+abstract interface class AuthRepository {
+  /// Pendengar perubahan sesi (masuk/keluar/ubah profil). Sengaja bukan
+  /// `Listenable` Flutter supaya lapisan data bisa dipakai tool Dart murni.
+  void addListener(void Function() listener);
+  void removeListener(void Function() listener);
+
   Profile? get currentUser;
 
   /// Teks bantuan di halaman masuk (akun demo). Null di produksi.
@@ -112,21 +116,48 @@ abstract interface class BookingRepository {
 
   // Penyewa
   Future<BookingView> create(NewBooking booking);
-  Future<BookingView> cancel(String bookingId, {String? reason, BankAccount? refundAccount});
+  Future<BookingView> cancel(
+    String bookingId, {
+    String? reason,
+    BankAccount? refundAccount,
+  });
   Future<BookingView> submitProof(String bookingId, PaymentProofInput input);
-  Future<BookingView> submitRefundAccount(String bookingId, BankAccount account);
+  Future<BookingView> submitRefundAccount(
+    String bookingId,
+    BankAccount account,
+  );
   Future<BookingView> requestReschedule(String bookingId, DateTime newStartsAt);
-  Future<void> rate(String bookingId, int value, List<String> labels, String? comment);
+  Future<void> rate(
+    String bookingId,
+    int value,
+    List<String> labels,
+    String? comment,
+  );
 
   // Mitra
-  Future<BookingView> respond(String bookingId, {required bool accept, RejectReason? reason});
+  Future<BookingView> respond(
+    String bookingId, {
+    required bool accept,
+    RejectReason? reason,
+  });
   Future<BookingView> cancelAsPartner(String bookingId, String reason);
-  Future<BookingView> respondReschedule(String requestId, {required bool approve});
+  Future<BookingView> respondReschedule(
+    String requestId, {
+    required bool approve,
+  });
   Future<BookingView> checkIn(String code);
 
   // Sengketa (penyewa & mitra)
-  Future<BookingView> openDispute(String bookingId, String description, List<String> evidencePaths);
-  Future<BookingView> respondDispute(String disputeId, String response, List<String> evidencePaths);
+  Future<BookingView> openDispute(
+    String bookingId,
+    String description,
+    List<String> evidencePaths,
+  );
+  Future<BookingView> respondDispute(
+    String disputeId,
+    String response,
+    List<String> evidencePaths,
+  );
 }
 
 abstract interface class PayoutRepository {
@@ -153,11 +184,32 @@ abstract interface class AdminRepository {
   Stream<void> get changes;
   Future<AdminSnapshot> load();
 
-  Future<void> verifyPayment(String paymentId, {required bool accept, String? rejectReason});
-  Future<void> completeRefund(String cancellationId, {required String reference, required BankAccount sentFrom});
-  Future<void> markPayoutsPaid(List<String> payoutIds, {required String reference, required BankAccount sentFrom});
-  Future<void> verifyVenue(String venueId, {required bool approve, String? note});
-  Future<void> resolveDispute(String disputeId, DisputeOutcome outcome, {int? partialRefund, String? note});
+  Future<void> verifyPayment(
+    String paymentId, {
+    required bool accept,
+    String? rejectReason,
+  });
+  Future<void> completeRefund(
+    String cancellationId, {
+    required String reference,
+    required BankAccount sentFrom,
+  });
+  Future<void> markPayoutsPaid(
+    List<String> payoutIds, {
+    required String reference,
+    required BankAccount sentFrom,
+  });
+  Future<void> verifyVenue(
+    String venueId, {
+    required bool approve,
+    String? note,
+  });
+  Future<void> resolveDispute(
+    String disputeId,
+    DisputeOutcome outcome, {
+    int? partialRefund,
+    String? note,
+  });
   Future<void> forceMajeure(String bookingId, String reason);
   Future<void> cancelBooking(String bookingId, String reason);
 
@@ -182,6 +234,7 @@ class AdminSnapshot {
     required this.logs,
     required this.penaltyCounts,
     required this.threads,
+    this.partners = const {},
   });
 
   final DateTime now;
@@ -192,6 +245,9 @@ class AdminSnapshot {
   final List<AdminLog> logs;
   final Map<String, int> penaltyCounts;
   final List<SupportThread> threads;
+
+  /// Profil mitra menurut id (untuk antrian verifikasi tempat).
+  final Map<String, Profile> partners;
 }
 
 class SupportMessage {

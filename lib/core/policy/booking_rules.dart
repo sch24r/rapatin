@@ -125,22 +125,20 @@ abstract final class BookingRules {
   }
 
   /// Batas unggah ulang setelah bukti ditolak.
-  static DateTime reuploadDeadline(DateTime rejectedAt) =>
-      rejectedAt.add(const Duration(minutes: BookingPolicy.reuploadWindowMinutes));
+  static DateTime reuploadDeadline(DateTime rejectedAt) => rejectedAt.add(
+    const Duration(minutes: BookingPolicy.reuploadWindowMinutes),
+  );
 
   /// Target verifikasi admin: 30 menit jam kerja admin.
-  static DateTime adminVerifyTarget(DateTime uploadedAt) =>
-      adminHours.addBusinessMinutes(
-        uploadedAt,
-        BookingPolicy.adminVerifyTargetMinutes,
-      );
+  static DateTime adminVerifyTarget(DateTime uploadedAt) => adminHours
+      .addBusinessMinutes(uploadedAt, BookingPolicy.adminVerifyTargetMinutes);
 
   static const adminHours = BusinessHours(
     openMinute: BookingPolicy.adminOpenMinute,
     closeMinute: BookingPolicy.adminCloseMinute,
   );
 
-  /// Batas pembatalan (H-2): 48 jam sebelum acara.
+  /// Batas pembatalan (H-1): 24 jam sebelum acara.
   static DateTime cancelDeadline(DateTime startsAt) => startsAt.subtract(
     const Duration(hours: BookingPolicy.cancelDeadlineHours),
   );
@@ -148,9 +146,8 @@ abstract final class BookingRules {
   static bool canRenterCancelWithRefund(DateTime now, DateTime startsAt) =>
       !now.isAfter(cancelDeadline(startsAt));
 
-  static DateTime refundDeadline(DateTime requestedAt) => requestedAt.add(
-    const Duration(hours: BookingPolicy.refundSlaHours),
-  );
+  static DateTime refundDeadline(DateTime requestedAt) =>
+      requestedAt.add(const Duration(hours: BookingPolicy.refundSlaHours));
 
   static DateTime noShowAt(DateTime startsAt) => startsAt.add(
     const Duration(minutes: BookingPolicy.noShowToleranceMinutes),
@@ -195,13 +192,11 @@ abstract final class BookingRules {
   );
 
   /// Dana mitra siap dicairkan: H+1 setelah acara selesai.
-  static DateTime payoutReadyAt(DateTime endsAt) => endsAt.add(
-    const Duration(hours: BookingPolicy.payoutReadyAfterEndHours),
-  );
+  static DateTime payoutReadyAt(DateTime endsAt) =>
+      endsAt.add(const Duration(hours: BookingPolicy.payoutReadyAfterEndHours));
 
-  static DateTime payoutAdminDeadline(DateTime readyAt) => readyAt.add(
-    const Duration(hours: BookingPolicy.payoutAdminSlaHours),
-  );
+  static DateTime payoutAdminDeadline(DateTime readyAt) =>
+      readyAt.add(const Duration(hours: BookingPolicy.payoutAdminSlaHours));
 
   /// Pembagian dana setelah sengketa. [partialRefund] diambil dari bagian
   /// bersih mitra: payout = max(0, net − R), R ≤ net.
@@ -226,7 +221,7 @@ abstract final class BookingRules {
   // ----- Refund -----
 
   /// Refund pembatalan oleh penyewa. Sebelum lunas tidak ada uang yang
-  /// dibayar, jadi tidak ada refund. Setelah lunas: sebelum H-2 → total −
+  /// dibayar, jadi tidak ada refund. Setelah lunas: sebelum H-1 → total −
   /// biaya layanan; sesudahnya → hangus.
   static RefundDecision renterCancel({
     required BookingStatus status,
@@ -271,7 +266,9 @@ abstract final class BookingRules {
                   BookingPolicy.partnerFee -
                   price.uniqueCode;
       case BookingStatus.cancelled:
-        if (refund == RefundKind.renterStandard) return BookingPolicy.serviceFee;
+        if (refund == RefundKind.renterStandard) {
+          return BookingPolicy.serviceFee;
+        }
         if (refund == RefundKind.full) return 0;
         // batal lewat batas: dana hangus ke mitra, Rapatin tetap dapat fee
         return cancelledAfterDeadline

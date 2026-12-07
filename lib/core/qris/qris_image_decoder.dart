@@ -15,7 +15,10 @@ String? decodeQrFromImage(Uint8List bytes) {
         : img.copyResize(image, height: maxSide);
   }
   final rgba = image.convert(numChannels: 4);
-  final pixels = rgba.getBytes(order: img.ChannelOrder.abgr).buffer.asInt32List();
+  final pixels = rgba
+      .getBytes(order: img.ChannelOrder.abgr)
+      .buffer
+      .asInt32List();
   final source = RGBLuminanceSource(rgba.width, rgba.height, pixels);
   for (final binarizer in <Binarizer Function(LuminanceSource)>[
     HybridBinarizer.new,

@@ -15,8 +15,7 @@ class Tlv {
   final String tag;
   final String value;
 
-  String encode() =>
-      '$tag${value.length.toString().padLeft(2, '0')}$value';
+  String encode() => '$tag${value.length.toString().padLeft(2, '0')}$value';
 }
 
 /// Info ringkas untuk preview di admin.
@@ -52,7 +51,9 @@ abstract final class QrisCodec {
     final out = <Tlv>[];
     var i = 0;
     while (i < emv.length) {
-      if (i + 4 > emv.length) throw const QrisException('Format QRIS terpotong.');
+      if (i + 4 > emv.length) {
+        throw const QrisException('Format QRIS terpotong.');
+      }
       final tag = emv.substring(i, i + 2);
       final len = int.tryParse(emv.substring(i + 2, i + 4));
       if (len == null || !RegExp(r'^\d{2}$').hasMatch(tag)) {
@@ -69,7 +70,8 @@ abstract final class QrisCodec {
 
   /// Buang spasi tepi dan baris baru hasil copy-paste; spasi di dalam nilai
   /// (mis. nama merchant) dipertahankan.
-  static String _clean(String s) => s.replaceAll(RegExp(r'[\r\n\t]'), '').trim();
+  static String _clean(String s) =>
+      s.replaceAll(RegExp(r'[\r\n\t]'), '').trim();
 
   /// Mengembalikan pesan galat, atau null bila QRIS statis yang valid.
   static String? validateStatic(String raw) {

@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'core/theme/app_theme.dart';
-import 'data/models.dart';
+import 'domain/enums.dart';
+import 'domain/venue.dart';
+import 'features/shared/notifications.dart';
 import 'features/auth/auth_screens.dart';
 import 'features/auth/splash_screen.dart';
 import 'features/bantuan/bantuan_screens.dart';
@@ -39,7 +41,6 @@ abstract final class Routes {
   static const pilihSlot = '/tempat/slot';
   static const checkout = '/checkout';
   static const pembayaran = '/pembayaran';
-  static const buktiDitolak = '/pembayaran/ditolak';
   static const detailBooking = '/booking';
   static const kuitansi = '/booking/kuitansi';
   static const notifikasi = '/notifikasi';
@@ -117,7 +118,7 @@ class RapatinApp extends StatelessWidget {
         value: SystemUiOverlayStyle.dark.copyWith(
           statusBarColor: Colors.transparent,
         ),
-        child: child!,
+        child: _WebFrame(child: child!),
       ),
       initialRoute: Routes.splash,
       onGenerateRoute: _route,
@@ -137,29 +138,12 @@ class RapatinApp extends StatelessWidget {
       Routes.detailTempat => DetailTempatScreen(venue: arg as Venue),
       Routes.favorit => const FavoritScreen(),
       Routes.pilihSlot => PilihSlotScreen(venue: arg as Venue),
-      Routes.checkout => CheckoutScreen(booking: arg as Booking),
-      // Argumen: Booking, atau (Booking, batas bayar).
-      Routes.pembayaran => switch (arg) {
-        (Booking b, DateTime batas) => PembayaranScreen(
-          booking: b,
-          batasBayar: batas,
-        ),
-        _ => PembayaranScreen(booking: arg as Booking),
-      },
-      Routes.buktiDitolak => switch (arg) {
-        (Booking b, DateTime batas) => BuktiDitolakScreen(
-          booking: b,
-          batasBayar: batas,
-        ),
-        _ => BuktiDitolakScreen(booking: arg as Booking),
-      },
-      Routes.detailBooking => DetailBookingScreen(booking: arg as Booking),
-      Routes.kuitansi => switch (arg) {
-        (Booking b, DateTime lunas) => KuitansiScreen(booking: b, lunas: lunas),
-        _ => const PilihPeranScreen(),
-      },
-      Routes.notifikasi => const NotifikasiScreen(),
-      Routes.rating => RatingScreen(booking: arg as Booking),
+      Routes.checkout => CheckoutScreen(draft: arg as BookingDraft),
+      Routes.pembayaran => PembayaranScreen(bookingId: arg as String),
+      Routes.detailBooking => DetailBookingScreen(bookingId: arg as String),
+      Routes.kuitansi => KuitansiScreen(bookingId: arg as String),
+      Routes.notifikasi => const NotificationsScreen(role: UserRole.renter),
+      Routes.rating => RatingScreen(bookingId: arg as String),
       Routes.editProfil => const EditProfilScreen(),
       Routes.bantuan => BantuanScreen(
         peran: arg is Peran ? arg : Peran.penyewa,
@@ -168,12 +152,16 @@ class RapatinApp extends StatelessWidget {
         peran: arg is Peran ? arg : Peran.penyewa,
       ),
       Routes.mitraRegister => const MitraRegisterScreen(),
-      Routes.mitraDataTempat => const MitraDataTempatScreen(),
+      Routes.mitraDataTempat => MitraDataTempatScreen(
+        initialName: arg is String ? arg : null,
+      ),
       Routes.mitra => MitraShell(initialTab: arg is int ? arg : 0),
       Routes.mitraDetailBooking => MitraDetailBookingScreen(
-        booking: arg as Booking,
+        bookingId: arg as String,
       ),
-      Routes.mitraNotifikasi => const MitraNotifikasiScreen(),
+      Routes.mitraNotifikasi => const NotificationsScreen(
+        role: UserRole.partner,
+      ),
       Routes.mitraEditRuang => EditRuangScreen(room: arg as Room?),
       Routes.mitraPromo => const PromoScreen(),
       Routes.mitraMenuPaket => const MitraMenuPaketScreen(),
@@ -185,5 +173,34 @@ class RapatinApp extends StatelessWidget {
       _ => const PilihPeranScreen(),
     };
     return MaterialPageRoute(builder: (_) => page, settings: s);
+  }
+}
+
+/// Di web layar lebar, tampilan HP dipusatkan dalam bingkai ±430 px.
+class _WebFrame extends StatelessWidget {
+  const _WebFrame({required this.child});
+  final Widget child;
+  static const maxWidth = 430.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.sizeOf(context).width;
+    if (w <= maxWidth + 40) return child;
+    return ColoredBox(
+      color: const Color(0xFFE9E6DF),
+      child: Center(
+        child: ClipRect(
+          child: SizedBox(
+            width: maxWidth,
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                size: Size(maxWidth, MediaQuery.sizeOf(context).height),
+              ),
+              child: child,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

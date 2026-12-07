@@ -5,7 +5,9 @@ import 'package:lucide_icons_flutter/lucide_icons_500.dart';
 import '../core/format.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_text.dart';
-import '../data/models.dart';
+import '../domain/booking.dart';
+import '../domain/venue.dart';
+import 'status_style.dart';
 import 'common.dart';
 
 /// Kartu tempat dengan foto besar (promo jam sepi, hasil cari).
@@ -36,17 +38,17 @@ class VenueCard extends StatelessWidget {
             Stack(
               children: [
                 Photo(
-                  v.foto,
+                  v.coverPhoto,
                   height: photoHeight,
                   width: double.infinity,
                   radius: 0,
-                  label: 'Foto ${v.nama}',
+                  label: 'Foto ${v.name}',
                 ),
-                if (v.promo != null)
+                if (v.promoLabel != null)
                   Positioned(
                     left: 12,
                     top: 12,
-                    child: PromoBadge(v.promo!, compact: true),
+                    child: PromoBadge(v.promoLabel!, compact: true),
                   ),
               ],
             ),
@@ -59,7 +61,7 @@ class VenueCard extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          v.nama,
+                          v.name,
                           style: AppText.h3,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -72,10 +74,7 @@ class VenueCard extends StatelessWidget {
                         color: AppColors.accent,
                       ),
                       const SizedBox(width: 3),
-                      Text(
-                        v.rating.toStringAsFixed(1).replaceAll('.', ','),
-                        style: AppText.label,
-                      ),
+                      Text(ratingText(v.rating), style: AppText.label),
                     ],
                   ),
                   const SizedBox(height: 4),
@@ -84,7 +83,7 @@ class VenueCard extends StatelessWidget {
                     runSpacing: 2,
                     children: [
                       IconLine(LucideIcons300.mapPin, v.area),
-                      IconLine(LucideIcons300.users, 'Maks ${v.kapasitasMaks}'),
+                      IconLine(LucideIcons300.users, 'Maks ${v.maxCapacity}'),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -96,7 +95,7 @@ class VenueCard extends StatelessWidget {
                             children: [
                               TextSpan(text: 'Min. ', style: AppText.caption),
                               TextSpan(
-                                text: '${rupiahShort(v.minOrderTermurah)}/org',
+                                text: '${rupiahShort(v.cheapestMinOrder)}/org',
                                 style: AppText.label.tint(AppColors.primary),
                               ),
                             ],
@@ -104,7 +103,7 @@ class VenueCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        v.slotKosong,
+                        v.openLabel,
                         style: AppText.label.tint(AppColors.success),
                       ),
                     ],
@@ -127,9 +126,9 @@ class RoomRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sewa = room.sewaPerJam == 0
+    final sewa = room.hourlyRate == 0
         ? 'Gratis sewa'
-        : '${rupiahShort(room.sewaPerJam)}/jam';
+        : '${rupiahShort(room.hourlyRate)}/jam';
     return AppCard(
       onTap: onTap,
       padding: const EdgeInsets.all(12),
@@ -137,25 +136,20 @@ class RoomRow extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            child: Image(
-              image: room.foto,
-              width: 64,
-              height: 64,
-              fit: BoxFit.cover,
-            ),
+            child: Photo(room.photo ?? '', width: 64, height: 64, radius: 0),
           ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Ruang ${room.nama}', style: AppText.h3),
+                Text('Ruang ${room.name}', style: AppText.h3),
                 Text(
-                  'Kapasitas ${room.kapasitas}',
+                  'Kapasitas ${room.capacityLabel}',
                   style: AppText.caption.copyWith(fontSize: 13),
                 ),
                 Text(
-                  '$sewa · min. ${rupiahShort(room.minOrderPerOrang)}/org',
+                  '$sewa · min. ${rupiahShort(room.minOrderPerPerson)}/org',
                   style: AppText.label.tint(AppColors.primary),
                 ),
               ],
@@ -175,7 +169,7 @@ class RoomRow extends StatelessWidget {
 /// Kartu menu/paket.
 class MenuCard extends StatelessWidget {
   const MenuCard({super.key, required this.menu});
-  final MenuPaket menu;
+  final MenuItem menu;
 
   @override
   Widget build(BuildContext context) {
@@ -186,37 +180,29 @@ class MenuCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (menu.fotoPilihan case final bytes?)
-              Image.memory(
-                bytes,
-                height: 100,
-                width: double.infinity,
-                fit: BoxFit.cover,
-                semanticLabel: menu.nama,
-              )
-            else if (menu.foto.isNotEmpty)
+            if (menu.photo != null && menu.photo!.isNotEmpty)
               Photo(
-                menu.foto,
+                menu.photo!,
                 height: 100,
                 width: double.infinity,
                 radius: 0,
-                label: menu.nama,
+                label: menu.name,
               ),
             Padding(
               padding: const EdgeInsets.all(12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(menu.nama, style: AppText.bodyMedium.semi),
+                  Text(menu.name, style: AppText.bodyMedium.semi),
                   Text(
-                    menu.deskripsi,
+                    menu.description ?? '',
                     style: AppText.caption,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    rupiah(menu.harga),
+                    rupiah(menu.price),
                     style: AppText.bodyMedium.semi.tint(AppColors.primary),
                   ),
                 ],
@@ -315,13 +301,14 @@ class BookingCard extends StatelessWidget {
     this.onTap,
     this.action,
   });
-  final Booking booking;
+  final BookingView booking;
   final VoidCallback? onTap;
   final Widget? action;
 
   @override
   Widget build(BuildContext context) {
     final b = booking;
+    final bk = b.booking;
     return AppCard(
       onTap: onTap,
       child: Column(
@@ -329,33 +316,33 @@ class BookingCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(b.kode, style: AppText.monoLabel)),
-              StatusBadge(b.status),
+              Expanded(child: Text(b.code, style: AppText.monoLabel)),
+              StatusBadge(StatusStyle.ofView(b)),
             ],
           ),
           const SizedBox(height: 12),
           Row(
             children: [
-              Photo(b.venue.foto, width: 56, height: 56, radius: 12),
+              Photo(b.venue.coverPhoto, width: 56, height: 56, radius: 12),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${b.venue.nama} · ${b.room.nama}',
+                      '${b.venue.name} · ${b.room.name}',
                       style: AppText.h3,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
-                      b.acara,
+                      bk.eventName,
                       style: AppText.caption.copyWith(fontSize: 13),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
-                      '${tanggalPendek(b.tanggal)} · ${jam(b.jamMulai)}–${jam(b.jamSelesai)} · ${b.orang} org',
+                      '${tanggalPendek(bk.startsAt)} · ${jamRentang(bk.startsAt, bk.endsAt)} · ${bk.guestCount} org',
                       style: AppText.label.tint(AppColors.primary),
                     ),
                   ],
@@ -384,7 +371,7 @@ class BookingMasukCard extends StatelessWidget {
     this.onTolak,
     this.onTerima,
   });
-  final Booking booking;
+  final BookingView booking;
   final VoidCallback? onTap;
   final VoidCallback? onTolak;
   final VoidCallback? onTerima;
@@ -392,6 +379,7 @@ class BookingMasukCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final b = booking;
+    final bk = b.booking;
     final aksi = onTolak != null && onTerima != null;
     return AppCard(
       onTap: onTap,
@@ -400,22 +388,22 @@ class BookingMasukCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              StatusBadge(b.status),
+              StatusBadge(StatusStyle.ofView(b)),
               const Spacer(),
               // Mitra melihat bagian yang ia terima, bukan total yang dibayar
               // penyewa (yang ikut memuat biaya layanan dan kode unik).
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(rupiah(b.bersih), style: AppText.bodyMedium.semi),
+                  Text(rupiah(bk.price.net), style: AppText.bodyMedium.semi),
                   Text('kamu terima', style: AppText.caption),
                 ],
               ),
             ],
           ),
           const SizedBox(height: 12),
-          Text(b.organisasi, style: AppText.h2),
-          Text(b.acara, style: AppText.caption.copyWith(fontSize: 13)),
+          Text(b.organizationName, style: AppText.h2),
+          Text(bk.eventName, style: AppText.caption.copyWith(fontSize: 13)),
           const SizedBox(height: 10),
           Wrap(
             spacing: 14,
@@ -423,19 +411,19 @@ class BookingMasukCard extends StatelessWidget {
             children: [
               IconLine(
                 LucideIcons300.users,
-                '${b.orang} orang',
+                '${bk.guestCount} orang',
                 color: AppColors.text,
                 style: AppText.label,
               ),
               IconLine(
                 LucideIcons300.calendar,
-                tanggalPendek(b.tanggal),
+                tanggalPendek(bk.startsAt),
                 color: AppColors.text,
                 style: AppText.label,
               ),
               IconLine(
                 LucideIcons300.clock,
-                '${jam(b.jamMulai)}–${jam(b.jamSelesai)}',
+                jamRentang(bk.startsAt, bk.endsAt),
                 color: AppColors.text,
                 style: AppText.label,
               ),
@@ -445,7 +433,7 @@ class BookingMasukCard extends StatelessWidget {
           const Divider(),
           const SizedBox(height: 10),
           Text(
-            'Ruang ${b.room.nama} · ${b.kode}',
+            'Ruang ${b.room.name} · ${b.code}',
             style: AppText.caption.copyWith(fontSize: 13),
           ),
           if (aksi) ...[

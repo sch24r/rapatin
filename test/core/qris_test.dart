@@ -88,15 +88,17 @@ void main() {
   });
 
   test('nominal nol atau negatif ditolak', () {
-    expect(() => QrisCodec.toDynamic(sampleStatic(), 0), throwsA(isA<QrisException>()));
+    expect(
+      () => QrisCodec.toDynamic(sampleStatic(), 0),
+      throwsA(isA<QrisException>()),
+    );
   });
 
   test('decode QR dari gambar PNG', () {
     final text = sampleStatic();
-    final qr = QrImage(QrCode.fromData(
-      data: text,
-      errorCorrectLevel: QrErrorCorrectLevel.M,
-    ));
+    final qr = QrImage(
+      QrCode.fromData(data: text, errorCorrectLevel: QrErrorCorrectLevel.M),
+    );
     const scale = 6, quiet = 4;
     final size = (qr.moduleCount + quiet * 2) * scale;
     final image = img.Image(width: size, height: size);

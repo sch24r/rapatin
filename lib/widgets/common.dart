@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
+
+import 'toast.dart';
+
+import 'dialogs.dart';
+
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../app.dart';
+import '../core/photo_store.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_text.dart';
-import '../data/models.dart';
+import '../domain/enums.dart';
+import 'status_style.dart';
 
 /// Tombol bulat putih (back, share, favorit) seperti di Figma.
 class CircleIconButton extends StatelessWidget {
@@ -271,7 +278,7 @@ class SectionHeader extends StatelessWidget {
 /// Badge status booking (10 varian).
 class StatusBadge extends StatelessWidget {
   const StatusBadge(this.status, {super.key});
-  final BookingStatus status;
+  final StatusStyle status;
 
   @override
   Widget build(BuildContext context) {
@@ -381,15 +388,15 @@ class PillChip extends StatelessWidget {
 /// Chip fasilitas (latar primary-soft, tidak bisa diklik).
 class FacilityChip extends StatelessWidget {
   const FacilityChip(this.fasilitas, {super.key});
-  final Fasilitas fasilitas;
+  final Facility fasilitas;
 
-  static IconData iconOf(Fasilitas f) => switch (f) {
-    Fasilitas.privat => LucideIcons300.lock,
-    Fasilitas.proyektor => LucideIcons300.projector,
-    Fasilitas.colokan => LucideIcons300.plug,
-    Fasilitas.wifi => LucideIcons300.wifi,
-    Fasilitas.whiteboard => LucideIcons300.presentation,
-    Fasilitas.ac => LucideIcons300.snowflake,
+  static IconData iconOf(Facility f) => switch (f) {
+    Facility.privateRoom => LucideIcons300.lock,
+    Facility.projector => LucideIcons300.projector,
+    Facility.powerOutlet => LucideIcons300.plug,
+    Facility.wifi => LucideIcons300.wifi,
+    Facility.whiteboard => LucideIcons300.presentation,
+    Facility.airConditioner => LucideIcons300.snowflake,
   };
 
   @override
@@ -464,13 +471,12 @@ class Photo extends StatelessWidget {
   Widget build(BuildContext context) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: Image.asset(
-        asset,
+      child: Image(
+        image: ResizeImage.resizeIfNeeded(720, null, photoProvider(asset)),
         width: width,
         height: height,
         fit: BoxFit.cover,
         semanticLabel: label,
-        cacheWidth: 720,
         errorBuilder: (_, _, _) => Container(
           width: width,
           height: height,
@@ -686,10 +692,14 @@ class PasswordField extends StatefulWidget {
     this.label = 'Kata sandi',
     this.initialValue,
     this.errorText,
+    this.controller,
+    this.onChanged,
   });
   final String label;
   final String? initialValue;
   final String? errorText;
+  final TextEditingController? controller;
+  final ValueChanged<String>? onChanged;
 
   @override
   State<PasswordField> createState() => _PasswordFieldState();
@@ -704,6 +714,8 @@ class _PasswordFieldState extends State<PasswordField> {
       label: widget.label,
       hint: 'Minimal 8 karakter',
       initialValue: widget.initialValue,
+      controller: widget.controller,
+      onChanged: widget.onChanged,
       icon: LucideIcons300.lock,
       obscure: _hidden,
       errorText: widget.errorText,
@@ -789,58 +801,75 @@ class _QtyStepperState extends State<QtyStepper> {
 
   @override
   Widget build(BuildContext context) {
-    Widget btn(IconData i, String tip, VoidCallback? f) =>
-        IconButton.filledTonal(
-          tooltip: tip,
-          onPressed: f,
-          style: IconButton.styleFrom(
-            backgroundColor: AppColors.primarySoft,
-            foregroundColor: AppColors.primary,
-            disabledBackgroundColor: AppColors.neutralSoft,
-            minimumSize: const Size(44, 44),
-            shape: RoundedRectangleBorder(borderRadius: Radii.mdAll),
-          ),
-          icon: Icon(i, size: 20),
-        );
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        btn(
-          LucideIcons300.minus,
-          'Kurangi',
-          widget.value > widget.min
-              ? () => widget.onChanged(widget.value - 1)
-              : null,
+    Widget btn(IconData i, String tip, VoidCallback? f) => SizedBox.square(
+      dimension: 40,
+      child: IconButton(
+        tooltip: tip,
+        onPressed: f,
+        padding: EdgeInsets.zero,
+        style: IconButton.styleFrom(
+          backgroundColor: AppColors.card,
+          foregroundColor: AppColors.primary,
+          disabledBackgroundColor: Colors.transparent,
+          disabledForegroundColor: AppColors.textMuted.withValues(alpha: 0.5),
+          minimumSize: const Size.square(40),
+          maximumSize: const Size.square(40),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: const CircleBorder(),
         ),
-        SizedBox(
-          width: 96,
-          child: TextField(
-            controller: _controller,
-            focusNode: _focusNode,
-            textAlign: TextAlign.center,
-            keyboardType: TextInputType.number,
-            textInputAction: TextInputAction.done,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            style: AppText.h3,
-            decoration: InputDecoration(
-              isDense: true,
-              border: InputBorder.none,
-              contentPadding: EdgeInsets.zero,
-              suffixText: widget.suffix.isEmpty ? null : widget.suffix,
-              suffixStyle: AppText.h3,
+        icon: Icon(i, size: 20),
+      ),
+    );
+    // Satu kapsul: tombol − dan + berada di dalam, angka di tengah.
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppColors.primarySoft,
+        borderRadius: Radii.pillAll,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          btn(
+            LucideIcons300.minus,
+            'Kurangi',
+            widget.value > widget.min
+                ? () => widget.onChanged(widget.value - 1)
+                : null,
+          ),
+          SizedBox(
+            width: 104,
+            child: TextField(
+              controller: _controller,
+              focusNode: _focusNode,
+              textAlign: TextAlign.center,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.done,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              style: AppText.h3,
+              decoration: InputDecoration(
+                isDense: true,
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                contentPadding: EdgeInsets.zero,
+                suffixText: widget.suffix.isEmpty ? null : ' ${widget.suffix}',
+                suffixStyle: AppText.body.muted,
+              ),
+              onSubmitted: _commit,
+              onTapOutside: (_) => _focusNode.unfocus(),
             ),
-            onSubmitted: _commit,
-            onTapOutside: (_) => _focusNode.unfocus(),
           ),
-        ),
-        btn(
-          LucideIcons300.plus,
-          'Tambah',
-          widget.value < widget.max
-              ? () => widget.onChanged(widget.value + 1)
-              : null,
-        ),
-      ],
+          btn(
+            LucideIcons300.plus,
+            'Tambah',
+            widget.value < widget.max
+                ? () => widget.onChanged(widget.value + 1)
+                : null,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1024,31 +1053,13 @@ class IconLine extends StatelessWidget {
 
 /// Dialog "Buang perubahan?" saat keluar dari form yang belum disimpan.
 /// Mengembalikan true bila user memilih membuang perubahan.
-Future<bool> konfirmasiBuangPerubahan(BuildContext context) async {
-  final buang = await showDialog<bool>(
-    context: context,
-    builder: (c) => AlertDialog(
-      backgroundColor: AppColors.card,
-      title: Text('Buang perubahan?', style: AppText.h2),
-      content: Text(
-        'Perubahan profil yang belum disimpan akan hilang.',
-        style: AppText.body.muted,
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(c, false),
-          child: const Text('Lanjut edit'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(c, true),
-          style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-          child: const Text('Buang'),
-        ),
-      ],
-    ),
-  );
-  return buang ?? false;
-}
+Future<bool> konfirmasiBuangPerubahan(BuildContext context) => confirmDialog(
+  context,
+  title: 'Buang perubahan?',
+  message: 'Perubahan profil yang belum disimpan akan hilang.',
+  confirmLabel: 'Buang',
+  destructive: true,
+);
 
 /// Tombol back Android di shell bertab: dari tab lain kembali ke Beranda;
 /// di Beranda harus ditekan dua kali (dalam 2 detik) untuk keluar.
@@ -1083,14 +1094,11 @@ class _ShellBackHandlerState extends State<ShellBackHandler> {
       return;
     }
     _terakhir = now;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Tekan sekali lagi untuk keluar'),
-          duration: Duration(seconds: 2),
-        ),
-      );
+    showToast(
+      context,
+      'Tekan sekali lagi untuk keluar',
+      duration: const Duration(seconds: 2),
+    );
   }
 
   @override

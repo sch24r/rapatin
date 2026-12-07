@@ -12,5 +12,12 @@ Mobile: Flutter + MVVM feature-first (`provider`, `get_it`, `go_router`, `freeze
 | `flutter_local_notifications` untuk pengingat | Hanya jadwal lokal native; sumber kebenaran = tabel `notifications` + pg_cron. Tidak jalan di web. |
 | `flutter_secure_storage` | Native saja (di web = localStorage, tidak lebih aman). |
 | `gal`, `flutter_image_compress` | Native saja, dibungkus interface `ImageSaver`/`ImageProcessor` (web: unduh/`share_plus`, batas 5 MB). |
-| Navigasi | Penyewa/mitra pindah ke `go_router` (URL + refresh aman di web). |
+| Navigasi | Penyewa/mitra rencananya `go_router` (URL + refresh aman di web). Ditunda ke tahap integrasi Supabase; sementara `Navigator` bernama. Admin sudah `go_router`. |
 | Hosting | 2 proyek Cloudflare Pages: admin (`_headers` noindex) & web penyewa/mitra. |
+
+## Hanya native (F9, belum diimplementasi)
+Dikerjakan setelah integrasi Supabase, masing-masing di balik interface supaya web tetap jalan:
+- `ImageSaver` (simpan QR/kuitansi ke galeri, `gal`; web: unduh).
+- `ImageProcessor` (kompres foto, `flutter_image_compress`; web: batas 5 MB).
+- `LocalReminderScheduler` (`flutter_local_notifications` + `timezone` untuk `event_reminder_*`; web: no-op).
+- `flutter_secure_storage` untuk sesi, dan deep link ke detail booking.

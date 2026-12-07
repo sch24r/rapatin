@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+
+import '../../widgets/toast.dart';
+
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../core/di/service_locator.dart';
+import '../../widgets/bank_dropdown.dart';
 import '../../core/errors.dart';
 import '../../core/qris/qris_codec.dart';
 import '../../core/qris/qris_image_decoder.dart';
@@ -26,9 +30,8 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
   String? _loadError;
 
   final _emv = TextEditingController();
-  final _bank = TextEditingController();
+  String? _bank;
   final _accountName = TextEditingController();
-  final _accountNumber = TextEditingController();
 
   // Hasil dekode/validasi yang menunggu konfirmasi simpan.
   ({String emv, String name, String? nmid})? _pending;
@@ -45,9 +48,7 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
   @override
   void dispose() {
     _emv.dispose();
-    _bank.dispose();
     _accountName.dispose();
-    _accountNumber.dispose();
     super.dispose();
   }
 
@@ -59,10 +60,9 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
         _settings = s;
         _loadError = null;
         final d = s.disbursementAccount;
-        if (d != null && _bank.text.isEmpty) {
-          _bank.text = d.bank;
+        if (d != null && _bank == null) {
+          _bank = d.bank;
           _accountName.text = d.accountName;
-          _accountNumber.text = d.accountNumber ?? '';
         }
       });
     } catch (e) {
@@ -70,9 +70,7 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
     }
   }
 
-  void _toast(String msg) => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(msg)));
+  void _toast(String msg) => showToast(context, msg);
 
   Future<void> _run(Future<void> Function() action, String done) async {
     setState(() => _busy = true);
@@ -149,16 +147,15 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
   }
 
   Future<void> _saveDisbursement() async {
-    final bank = _bank.text.trim();
+    final bank = _bank;
     final name = _accountName.text.trim();
-    final number = _accountNumber.text.trim();
-    if (bank.isEmpty || name.isEmpty || number.length < 5) {
-      _toast('Lengkapi bank, nama pemilik, dan nomor rekening.');
+    if (bank == null || name.isEmpty) {
+      _toast('Pilih bank dan isi nama pemilik rekening.');
       return;
     }
     await _run(
       () => deps.admin.setDisbursementAccount(
-        BankAccount(bank: bank, accountName: name, accountNumber: number),
+        BankAccount(bank: bank, accountName: name),
       ),
       'Rekening transfer keluar disimpan',
     );
@@ -172,8 +169,7 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
       children: [
         const PageHeader(
           title: 'Pengaturan pembayaran',
-          subtitle:
-              'Satu QRIS untuk semua pembayaran penyewa, dan rekening Rapatin untuk refund serta pencairan.',
+          subtitle: 'Satu QRIS untuk semua pembayaran penyewa, dan rekening Rapatin untuk refund serta pencairan.',
         ),
         if (_loadError != null)
           Panel(child: Text(_loadError!, style: AdminText.body))
@@ -244,7 +240,10 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
     ),
   );
 
-  Widget _qrisForm(({String emv, String name, String? nmid})? pending, bool has) {
+  Widget _qrisForm(
+    ({String emv, String name, String? nmid})? pending,
+    bool has,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -360,28 +359,23 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
       children: [
         const PanelHeader(
           title: 'Rekening transfer keluar',
-          subtitle:
-              'Dicatat sebagai akun pengirim pada setiap refund dan pencairan mitra.',
+          subtitle: 'Dicatat sebagai akun pengirim pada setiap refund dan pencairan mitra.',
         ),
         const SizedBox(height: 16),
         SizedBox(
           width: 420,
           child: Column(
             children: [
-              TextField(
-                controller: _bank,
-                decoration: const InputDecoration(labelText: 'Bank'),
+              BankDropdown(
+                value: _bank,
+                onChanged: (b) => setState(() => _bank = b),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: _accountName,
-                decoration: const InputDecoration(labelText: 'Nama pemilik rekening'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _accountNumber,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Nomor rekening'),
+                decoration: const InputDecoration(
+                  labelText: 'Nama pemilik rekening',
+                ),
               ),
               const SizedBox(height: 14),
               Align(

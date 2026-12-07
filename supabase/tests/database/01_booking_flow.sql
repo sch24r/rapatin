@@ -69,7 +69,7 @@ select throws_ok(format($q$select tests.call(%L, $x$select public.verify_payment
 select tests.verify((select v::uuid from ctx where k='pay1'));
 select is((select status::text from public.bookings where id=(select v::uuid from ctx where k='b1')), 'paid', 'verifikasi → lunas');
 select is((select cancel_deadline from public.bookings where id=(select v::uuid from ctx where k='b1')),
-          (select starts_at - interval '48 hours' from public.bookings where id=(select v::uuid from ctx where k='b1')), 'batas batal = H-2');
+          (select starts_at - interval '24 hours' from public.bookings where id=(select v::uuid from ctx where k='b1')), 'batas batal = H-1');
 select is((select status::text from public.payouts where booking_id=(select v::uuid from ctx where k='b1')), 'held', 'payout dibuat ditahan');
 select is((select recipient_account_name from public.payouts where booking_id=(select v::uuid from ctx where k='b1')), 'Mamed Santoso', 'snapshot nama rekening mitra');
 select throws_ok(format($q$select tests.verify(%L)$q$, (select v from ctx where k='pay1')), 'already_processed', 'verifikasi dua kali ditolak');
@@ -84,10 +84,10 @@ select tests.verify(tests.pay((select v::uuid from ctx where k='b3'), 'r2'), fal
 select tests.verify(tests.pay((select v::uuid from ctx where k='b3'), 'r3'), false);
 select is((select status::text from public.bookings where id=(select v::uuid from ctx where k='b3')), 'expired', 'penolakan ke-3 → kedaluwarsa');
 
--- Pembatalan: lunas ≥ H-2 → refund total − 3000
+-- Pembatalan: lunas ≥ H-1 → refund total − 3000
 select throws_ok(format($q$select tests.call(%L, $x$select public.cancel_booking(%L, 'x')$x$)$q$, tests.renter(1), (select v from ctx where k='b1')),
   'refund_account_required', 'rekening refund wajib');
-select lives_ok(format($q$select tests.call(%L, $x$select public.cancel_booking(%L, 'Acara batal', 'BCA', '8830012345', 'Alden Pratama')$x$)$q$, tests.renter(1), (select v from ctx where k='b1')), 'batal ≥ H-2');
+select lives_ok(format($q$select tests.call(%L, $x$select public.cancel_booking(%L, 'Acara batal', 'BCA', '8830012345', 'Alden Pratama')$x$)$q$, tests.renter(1), (select v from ctx where k='b1')), 'batal ≥ H-1');
 select is((select refund_amount from public.cancellations where booking_id=(select v::uuid from ctx where k='b1')),
   (select total_amount - 3000 from public.bookings where id=(select v::uuid from ctx where k='b1')), 'refund = total − Rp3.000');
 select is((select status::text from public.payouts where booking_id=(select v::uuid from ctx where k='b1')), 'cancelled', 'payout dibatalkan');
@@ -102,10 +102,10 @@ insert into ctx select 'b4', tests.new_booking(1, 13, 10)::text;
 select lives_ok(format($q$select tests.call(%L, $x$select public.cancel_booking(%L)$x$)$q$, tests.renter(1), (select v from ctx where k='b4')), 'batal sebelum lunas bebas');
 select is((select count(*)::int from public.cancellations where booking_id=(select v::uuid from ctx where k='b4')), 0, 'tanpa baris refund');
 
--- Lewat H-2: tanpa refund, payout tetap
+-- Lewat H-1: tanpa refund, payout tetap
 insert into ctx select 'b5', tests.paid_booking(14, 10, 'late-1')::text;
-update public.bookings set starts_at = now() + interval '24 hours', ends_at = now() + interval '26 hours' where id = (select v::uuid from ctx where k='b5');
-select lives_ok(format($q$select tests.call(%L, $x$select public.cancel_booking(%L)$x$)$q$, tests.renter(1), (select v from ctx where k='b5')), 'batal lewat H-2 tetap bisa');
+update public.bookings set starts_at = now() + interval '23 hours', ends_at = now() + interval '25 hours' where id = (select v::uuid from ctx where k='b5');
+select lives_ok(format($q$select tests.call(%L, $x$select public.cancel_booking(%L)$x$)$q$, tests.renter(1), (select v from ctx where k='b5')), 'batal lewat H-1 tetap bisa');
 select is((select refund_amount from public.cancellations where booking_id=(select v::uuid from ctx where k='b5')), 0, 'dana hangus');
 select isnt((select status::text from public.payouts where booking_id=(select v::uuid from ctx where k='b5')), 'cancelled', 'payout mitra tetap');
 

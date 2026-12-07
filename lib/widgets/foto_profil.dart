@@ -1,4 +1,7 @@
 import 'dart:typed_data';
+
+import 'toast.dart';
+
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -177,9 +180,7 @@ Future<HasilFoto?> pilihFotoProfil(
 Future<Uint8List?> _bacaFoto(BuildContext context, ImageSource sumber) async {
   void pesan(String teks) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(teks)));
+    showToast(context, teks);
   }
 
   try {

@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
-
 import '../../core/errors.dart';
 import '../../core/qris/qris_codec.dart';
 import '../../domain/account.dart';
@@ -15,8 +13,22 @@ import 'ids.dart';
 
 /// Implementasi repository di atas [InMemoryBackend]. Semua peran memakai
 /// backend yang sama, jadi aksi satu peran langsung terlihat peran lain.
-class InMemoryAuthRepository extends ChangeNotifier implements AuthRepository {
+class InMemoryAuthRepository implements AuthRepository {
   InMemoryAuthRepository(this._db, {this.latency = Duration.zero});
+
+  final _listeners = <void Function()>[];
+
+  @override
+  void addListener(void Function() listener) => _listeners.add(listener);
+
+  @override
+  void removeListener(void Function() listener) => _listeners.remove(listener);
+
+  void notifyListeners() {
+    for (final l in [..._listeners]) {
+      l();
+    }
+  }
 
   final InMemoryBackend _db;
   final Duration latency;
@@ -35,13 +47,21 @@ class InMemoryAuthRepository extends ChangeNotifier implements AuthRepository {
   }
 
   @override
-  Future<Profile> signIn({required String email, required String password}) async {
+  Future<Profile> signIn({
+    required String email,
+    required String password,
+  }) async {
     await _wait();
     final e = email.trim().toLowerCase();
     final stored = _db.passwords[e];
-    final p = _db.profiles.values.where((x) => x.email.toLowerCase() == e).firstOrNull;
+    final p = _db.profiles.values
+        .where((x) => x.email.toLowerCase() == e)
+        .firstOrNull;
     if (stored == null || stored != password || p == null) {
-      throw const RuleViolation('invalid_credentials', 'Email atau kata sandi salah.');
+      throw const RuleViolation(
+        'invalid_credentials',
+        'Email atau kata sandi salah.',
+      );
     }
     _user = p;
     notifyListeners();
@@ -66,7 +86,10 @@ class InMemoryAuthRepository extends ChangeNotifier implements AuthRepository {
       throw const RuleViolation('email_taken', 'Email sudah terdaftar.');
     }
     if (password.length < 8) {
-      throw const RuleViolation('weak_password', 'Kata sandi minimal 8 karakter.');
+      throw const RuleViolation(
+        'weak_password',
+        'Kata sandi minimal 8 karakter.',
+      );
     }
     final id = Ids.of('profile', 100 + _db.profiles.length);
     final p = Profile(
@@ -126,7 +149,8 @@ class InMemoryAuthRepository extends ChangeNotifier implements AuthRepository {
 }
 
 String _uid(InMemoryAuthRepository auth) =>
-    auth.currentUser?.id ?? (throw const RuleViolation('unauthenticated', 'Silakan masuk.'));
+    auth.currentUser?.id ??
+    (throw const RuleViolation('unauthenticated', 'Silakan masuk.'));
 
 class InMemoryOrganizationRepository implements OrganizationRepository {
   InMemoryOrganizationRepository(this._db, this._auth);
@@ -139,7 +163,9 @@ class InMemoryOrganizationRepository implements OrganizationRepository {
 
   @override
   Future<Organization> save(Organization o) async {
-    final id = o.id.isEmpty ? Ids.of('organization', 100 + _db.organizations.length) : o.id;
+    final id = o.id.isEmpty
+        ? Ids.of('organization', 100 + _db.organizations.length)
+        : o.id;
     final u = o.copyWith(id: id, ownerId: _uid(_auth));
     _db.organizations[id] = u;
     _db.notify();
@@ -157,6 +183,7 @@ class InMemoryVenueRepository implements VenueRepository {
   InMemoryVenueRepository(this._db, this._auth);
   final InMemoryBackend _db;
   final InMemoryAuthRepository _auth;
+  var _seq = 0;
 
   @override
   Stream<void> get changes => _db.changes;
@@ -180,12 +207,41 @@ class InMemoryVenueRepository implements VenueRepository {
       throw const RuleViolation('forbidden', 'Hanya mitra.');
     }
     final existing = _db.venues[venue.id];
-    final id = venue.id.isEmpty ? Ids.of('venue', 100 + _db.venues.length) : venue.id;
+    final id = venue.id.isEmpty
+        ? Ids.of('venue', 100 + _db.venues.length)
+        : venue.id;
     var u = venue.copyWith(id: id, partnerId: uid);
+    // ID kosong = baris baru (di Supabase diberi `gen_random_uuid()`).
+    u = u.copyWith(
+      rooms: [
+        for (final r in u.rooms)
+          r.id.isEmpty
+              ? r.copyWith(id: Ids.of('room', 1000 + _seq++), venueId: id)
+              : r.copyWith(venueId: id),
+      ],
+      menu: [
+        for (final m in u.menu)
+          m.id.isEmpty
+              ? m.copyWith(id: Ids.of('menu', 1000 + _seq++), venueId: id)
+              : m.copyWith(venueId: id),
+      ],
+      promos: [
+        for (final p in u.promos)
+          p.id.isEmpty
+              ? p.copyWith(id: Ids.of('promo', 1000 + _seq++), venueId: id)
+              : p.copyWith(venueId: id),
+      ],
+    );
     if (existing == null) {
-      u = u.copyWith(verification: VerificationStatus.pending, createdAt: _db.clockNow);
+      u = u.copyWith(
+        verification: VerificationStatus.pending,
+        createdAt: _db.clockNow,
+      );
     } else if (existing.verification == VerificationStatus.rejected) {
-      u = u.copyWith(verification: VerificationStatus.pending, verificationNote: null);
+      u = u.copyWith(
+        verification: VerificationStatus.pending,
+        verificationNote: null,
+      );
     } else {
       // Mitra tidak bisa mengubah kolom verifikasi.
       u = u.copyWith(
@@ -220,7 +276,11 @@ class InMemoryVenueRepository implements VenueRepository {
     return out;
   }
 
-  Iterable<BusySlot> _blockSlots(SlotBlock bl, DateTime from, DateTime to) sync* {
+  Iterable<BusySlot> _blockSlots(
+    SlotBlock bl,
+    DateTime from,
+    DateTime to,
+  ) sync* {
     if (!bl.weeklyRepeat) {
       if (bl.startsAt.isBefore(to) && from.isBefore(bl.endsAt)) {
         yield BusySlot(bl.startsAt, bl.endsAt);
@@ -229,8 +289,20 @@ class InMemoryVenueRepository implements VenueRepository {
     }
     if (from.weekday == bl.startsAt.weekday) {
       yield BusySlot(
-        DateTime(from.year, from.month, from.day, bl.startsAt.hour, bl.startsAt.minute),
-        DateTime(from.year, from.month, from.day, bl.endsAt.hour, bl.endsAt.minute),
+        DateTime(
+          from.year,
+          from.month,
+          from.day,
+          bl.startsAt.hour,
+          bl.startsAt.minute,
+        ),
+        DateTime(
+          from.year,
+          from.month,
+          from.day,
+          bl.endsAt.hour,
+          bl.endsAt.minute,
+        ),
       );
     }
   }
@@ -297,7 +369,10 @@ class InMemoryBookingRepository implements BookingRepository {
   Future<List<BookingView>> forPartner() async {
     _db.tick();
     final uid = _uid(_auth);
-    final mine = _db.venues.values.where((v) => v.partnerId == uid).map((v) => v.id).toSet();
+    final mine = _db.venues.values
+        .where((v) => v.partnerId == uid)
+        .map((v) => v.id)
+        .toSet();
     return _sorted(_db.bookings.values.where((b) => mine.contains(b.venueId)));
   }
 
@@ -324,7 +399,11 @@ class InMemoryBookingRepository implements BookingRepository {
   }
 
   @override
-  Future<BookingView> cancel(String bookingId, {String? reason, BankAccount? refundAccount}) async {
+  Future<BookingView> cancel(
+    String bookingId, {
+    String? reason,
+    BankAccount? refundAccount,
+  }) async {
     _db.cancelBooking(
       actorId: _uid(_auth),
       bookingId: bookingId,
@@ -348,41 +427,83 @@ class InMemoryBookingRepository implements BookingRepository {
   }
 
   @override
-  Future<BookingView> submitRefundAccount(String bookingId, BankAccount account) async {
-    _db.submitRefundAccount(renterId: _uid(_auth), bookingId: bookingId, account: account);
+  Future<BookingView> submitRefundAccount(
+    String bookingId,
+    BankAccount account,
+  ) async {
+    _db.submitRefundAccount(
+      renterId: _uid(_auth),
+      bookingId: bookingId,
+      account: account,
+    );
     return _view(bookingId);
   }
 
   @override
-  Future<BookingView> requestReschedule(String bookingId, DateTime newStartsAt) async {
-    _db.requestReschedule(renterId: _uid(_auth), bookingId: bookingId, newStartsAt: newStartsAt);
+  Future<BookingView> requestReschedule(
+    String bookingId,
+    DateTime newStartsAt,
+  ) async {
+    _db.requestReschedule(
+      renterId: _uid(_auth),
+      bookingId: bookingId,
+      newStartsAt: newStartsAt,
+    );
     return _view(bookingId);
   }
 
   @override
-  Future<void> rate(String bookingId, int value, List<String> labels, String? comment) async {
+  Future<void> rate(
+    String bookingId,
+    int value,
+    List<String> labels,
+    String? comment,
+  ) async {
     final b = _db.booking(bookingId);
     if (b.renterId != _uid(_auth) || b.status != BookingStatus.completed) {
-      throw const RuleViolation('forbidden', 'Rating hanya untuk booking selesai milikmu.');
+      throw const RuleViolation(
+        'forbidden',
+        'Rating hanya untuk booking selesai milikmu.',
+      );
     }
     _db.notify();
   }
 
   @override
-  Future<BookingView> respond(String bookingId, {required bool accept, RejectReason? reason}) async {
-    _db.respondBooking(partnerId: _uid(_auth), bookingId: bookingId, accept: accept, reason: reason);
+  Future<BookingView> respond(
+    String bookingId, {
+    required bool accept,
+    RejectReason? reason,
+  }) async {
+    _db.respondBooking(
+      partnerId: _uid(_auth),
+      bookingId: bookingId,
+      accept: accept,
+      reason: reason,
+    );
     return _view(bookingId);
   }
 
   @override
   Future<BookingView> cancelAsPartner(String bookingId, String reason) async {
-    _db.cancelBooking(actorId: _uid(_auth), bookingId: bookingId, reason: reason);
+    _db.cancelBooking(
+      actorId: _uid(_auth),
+      bookingId: bookingId,
+      reason: reason,
+    );
     return _view(bookingId);
   }
 
   @override
-  Future<BookingView> respondReschedule(String requestId, {required bool approve}) async {
-    final r = _db.respondReschedule(partnerId: _uid(_auth), requestId: requestId, approve: approve);
+  Future<BookingView> respondReschedule(
+    String requestId, {
+    required bool approve,
+  }) async {
+    final r = _db.respondReschedule(
+      partnerId: _uid(_auth),
+      requestId: requestId,
+      approve: approve,
+    );
     return _view(r.bookingId);
   }
 
@@ -393,7 +514,11 @@ class InMemoryBookingRepository implements BookingRepository {
   }
 
   @override
-  Future<BookingView> openDispute(String bookingId, String description, List<String> evidencePaths) async {
+  Future<BookingView> openDispute(
+    String bookingId,
+    String description,
+    List<String> evidencePaths,
+  ) async {
     _db.openDispute(
       reporterId: _uid(_auth),
       bookingId: bookingId,
@@ -404,7 +529,11 @@ class InMemoryBookingRepository implements BookingRepository {
   }
 
   @override
-  Future<BookingView> respondDispute(String disputeId, String response, List<String> evidencePaths) async {
+  Future<BookingView> respondDispute(
+    String disputeId,
+    String response,
+    List<String> evidencePaths,
+  ) async {
     final d = _db.respondDispute(
       partnerId: _uid(_auth),
       disputeId: disputeId,
@@ -489,8 +618,9 @@ class InMemoryAdminRepository implements AdminRepository {
   Future<AdminSnapshot> load() async {
     _db.tick();
     final role = UserRole.admin;
-    final bookings = _db.bookings.values.map((b) => _db.view(b, as_: role)).toList()
-      ..sort((a, b) => b.booking.createdAt.compareTo(a.booking.createdAt));
+    final bookings =
+        _db.bookings.values.map((b) => _db.view(b, as_: role)).toList()
+          ..sort((a, b) => b.booking.createdAt.compareTo(a.booking.createdAt));
     final counts = <String, int>{};
     for (final p in _db.penalties.values) {
       counts[p.partnerId] = (counts[p.partnerId] ?? 0) + 1;
@@ -501,34 +631,80 @@ class InMemoryAdminRepository implements AdminRepository {
       venues: _db.venues.values.toList(),
       payoutsList: _db.payouts.values.toList(),
       settings: _db.settings,
-      logs: _db.adminLogs.values.toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
+      logs: _db.adminLogs.values.toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
       penaltyCounts: counts,
       threads: _db.supportThreads.values.toList(),
+      partners: {
+        for (final p in _db.profiles.values)
+          if (p.role == UserRole.partner) p.id: p,
+      },
     );
   }
 
   @override
-  Future<void> verifyPayment(String paymentId, {required bool accept, String? rejectReason}) async {
-    _db.verifyPayment(adminId: _admin, paymentId: paymentId, accept: accept, rejectReason: rejectReason);
+  Future<void> verifyPayment(
+    String paymentId, {
+    required bool accept,
+    String? rejectReason,
+  }) async {
+    _db.verifyPayment(
+      adminId: _admin,
+      paymentId: paymentId,
+      accept: accept,
+      rejectReason: rejectReason,
+    );
   }
 
   @override
-  Future<void> completeRefund(String cancellationId, {required String reference, required BankAccount sentFrom}) async {
-    _db.completeRefund(adminId: _admin, cancellationId: cancellationId, reference: reference, sentFrom: sentFrom);
+  Future<void> completeRefund(
+    String cancellationId, {
+    required String reference,
+    required BankAccount sentFrom,
+  }) async {
+    _db.completeRefund(
+      adminId: _admin,
+      cancellationId: cancellationId,
+      reference: reference,
+      sentFrom: sentFrom,
+    );
   }
 
   @override
-  Future<void> markPayoutsPaid(List<String> payoutIds, {required String reference, required BankAccount sentFrom}) async {
-    _db.markPayoutsPaid(adminId: _admin, payoutIds: payoutIds, reference: reference, sentFrom: sentFrom);
+  Future<void> markPayoutsPaid(
+    List<String> payoutIds, {
+    required String reference,
+    required BankAccount sentFrom,
+  }) async {
+    _db.markPayoutsPaid(
+      adminId: _admin,
+      payoutIds: payoutIds,
+      reference: reference,
+      sentFrom: sentFrom,
+    );
   }
 
   @override
-  Future<void> verifyVenue(String venueId, {required bool approve, String? note}) async {
-    _db.verifyVenue(adminId: _admin, venueId: venueId, approve: approve, note: note);
+  Future<void> verifyVenue(
+    String venueId, {
+    required bool approve,
+    String? note,
+  }) async {
+    _db.verifyVenue(
+      adminId: _admin,
+      venueId: venueId,
+      approve: approve,
+      note: note,
+    );
   }
 
   @override
-  Future<void> resolveDispute(String disputeId, DisputeOutcome outcome, {int? partialRefund, String? note}) async {
+  Future<void> resolveDispute(
+    String disputeId,
+    DisputeOutcome outcome, {
+    int? partialRefund,
+    String? note,
+  }) async {
     _db.resolveDispute(
       adminId: _admin,
       disputeId: disputeId,
@@ -540,7 +716,12 @@ class InMemoryAdminRepository implements AdminRepository {
 
   @override
   Future<void> forceMajeure(String bookingId, String reason) async {
-    _db.cancelBooking(actorId: _admin, bookingId: bookingId, reason: reason, forceMajeure: true);
+    _db.cancelBooking(
+      actorId: _admin,
+      bookingId: bookingId,
+      reason: reason,
+      forceMajeure: true,
+    );
   }
 
   @override
@@ -553,7 +734,12 @@ class InMemoryAdminRepository implements AdminRepository {
     // Validasi yang sama dengan RPC `set_qris` (QrisCodec == qris_validate_static).
     try {
       final q = QrisCodec.prepareStatic(emv);
-      _db.setQris(adminId: _admin, emv: q.emv, merchantName: q.name, nmid: q.nmid);
+      _db.setQris(
+        adminId: _admin,
+        emv: q.emv,
+        merchantName: q.name,
+        nmid: q.nmid,
+      );
     } on QrisException catch (e) {
       throw RuleViolation('invalid_qris', e.message);
     }
@@ -571,5 +757,6 @@ class InMemoryAdminRepository implements AdminRepository {
       _db.sendSupportMessage(adminId: _admin, threadId: threadId, body: body);
 
   @override
-  Future<void> markThreadRead(String threadId) async => _db.markThreadRead(threadId);
+  Future<void> markThreadRead(String threadId) async =>
+      _db.markThreadRead(threadId);
 }

@@ -5,7 +5,7 @@ Diagram ini menggambarkan target (setelah integrasi Supabase). Saat ini lapisan 
 ```mermaid
 flowchart TB
     subgraph Clients["Klien Flutter (web lebih dulu, native menyusul)"]
-        APP["Aplikasi Penyewa & Mitra<br/>(go_router, frame HP ±430 px di web)"]
+        APP["Aplikasi Penyewa & Mitra<br/>(Navigator bernama, frame HP ±430 px di web)"]
         ADM["Dashboard Admin<br/>(Flutter web, noindex)"]
     end
 

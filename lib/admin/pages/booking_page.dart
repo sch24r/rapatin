@@ -1,3 +1,6 @@
+import '../../core/policy/booking_policy.dart';
+import '../../core/validators.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -5,7 +8,8 @@ import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
-import '../../data/models.dart';
+import '../../domain/booking.dart';
+import '../../domain/enums.dart';
 import '../admin_data.dart';
 import '../admin_store.dart';
 import '../admin_theme.dart';
@@ -22,30 +26,30 @@ enum _Grup {
   final String label;
 
   static const _berjalan = {
-    BookingStatus.menungguKonfirmasi,
-    BookingStatus.menungguPembayaran,
-    BookingStatus.lunas,
+    BookingStatus.pendingConfirmation,
+    BookingStatus.awaitingPayment,
+    BookingStatus.paid,
   };
 
-  /// Booking yang dibatalkan setelah lunas dikelompokkan menurut status
+  /// BookingView yang dibatalkan setelah lunas dikelompokkan menurut status
   /// refund-nya (`pembatalan.status`), bukan status booking.
-  bool cocok(AdminStore s, Booking b) {
-    final refund = b.status == BookingStatus.dibatalkan
-        ? s.refundUntuk(b.kode)
+  bool cocok(AdminStore s, BookingView b) {
+    final refund = b.status == BookingStatus.cancelled
+        ? s.refundUntuk(b.code)
         : null;
     return switch (this) {
       semua => true,
       perluAdmin =>
-        b.status == BookingStatus.menungguVerifikasi ||
-            refund?.status == StatusRefund.diproses,
+        b.status == BookingStatus.awaitingVerification ||
+            refund?.status == RefundStatus.processing,
       berjalan => _berjalan.contains(b.status),
       selesai =>
-        b.status == BookingStatus.selesai ||
-            refund?.status == StatusRefund.selesai,
+        b.status == BookingStatus.completed ||
+            refund?.status == RefundStatus.done,
       gagal =>
-        b.status == BookingStatus.ditolak ||
-            b.status == BookingStatus.kedaluwarsa ||
-            (b.status == BookingStatus.dibatalkan && refund == null),
+        b.status == BookingStatus.rejected ||
+            b.status == BookingStatus.expired ||
+            (b.status == BookingStatus.cancelled && refund == null),
     };
   }
 }
@@ -101,7 +105,7 @@ class _BookingPageState extends State<BookingPage> {
         final b = context
             .read<AdminStore>()
             .bookings
-            .where((b) => b.kode == kode)
+            .where((b) => b.code == kode)
             .firstOrNull;
         if (b != null && mounted) _buka(b);
       });
@@ -115,23 +119,23 @@ class _BookingPageState extends State<BookingPage> {
     super.dispose();
   }
 
-  List<Booking> _hasil(AdminStore s) {
+  List<BookingView> _hasil(AdminStore s) {
     final q = _cari.toLowerCase();
     return s.bookings
         .where((b) => _grup.cocok(s, b))
         .where(
           (b) =>
               q.isEmpty ||
-              b.kode.toLowerCase().contains(q) ||
-              b.acara.toLowerCase().contains(q) ||
-              b.organisasi.toLowerCase().contains(q) ||
-              b.venue.nama.toLowerCase().contains(q),
+              b.code.toLowerCase().contains(q) ||
+              b.eventName.toLowerCase().contains(q) ||
+              b.organizationName.toLowerCase().contains(q) ||
+              b.venue.name.toLowerCase().contains(q),
         )
         .toList()
-      ..sort((a, b) => b.tanggal.compareTo(a.tanggal));
+      ..sort((a, b) => b.startsAt.compareTo(a.startsAt));
   }
 
-  Future<void> _buka(Booking b) async {
+  Future<void> _buka(BookingView b) async {
     await showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
@@ -139,7 +143,7 @@ class _BookingPageState extends State<BookingPage> {
       barrierColor: Colors.black26,
       pageBuilder: (ctx, _, _) => Align(
         alignment: Alignment.centerRight,
-        child: _DetailBooking(kode: b.kode),
+        child: _DetailBooking(kode: b.code),
       ),
       transitionDuration: const Duration(milliseconds: 220),
       transitionBuilder: (ctx, anim, _, child) => SlideTransition(
@@ -277,18 +281,21 @@ class _BookingPageState extends State<BookingPage> {
                                   onTap: () => _buka(b),
                                   sel: lengkap
                                       ? [
-                                          Text(b.kode, style: AdminText.mono),
-                                          SelDuaBaris(b.acara, b.organisasi),
+                                          Text(b.code, style: AdminText.mono),
                                           SelDuaBaris(
-                                            b.venue.nama,
-                                            b.room.nama,
+                                            b.eventName,
+                                            b.organizationName,
                                           ),
                                           SelDuaBaris(
-                                            tanggalPendek(b.tanggal),
+                                            b.venue.name,
+                                            b.room.name,
+                                          ),
+                                          SelDuaBaris(
+                                            tanggalPendek(b.startsAt),
                                             jamBooking(b),
                                           ),
                                           Text(
-                                            '${b.orang}',
+                                            '${b.guestCount}',
                                             style: AdminText.table,
                                           ),
                                           Text(
@@ -298,14 +305,14 @@ class _BookingPageState extends State<BookingPage> {
                                           Pill.label(store.labelStatus(b)),
                                         ]
                                       : [
-                                          Text(b.kode, style: AdminText.mono),
+                                          Text(b.code, style: AdminText.mono),
                                           SelDuaBaris(
-                                            b.acara,
-                                            '${b.venue.nama} · ${b.room.nama} · '
-                                            '${b.orang} org',
+                                            b.eventName,
+                                            '${b.venue.name} · ${b.room.name} · '
+                                            '${b.guestCount} org',
                                           ),
                                           SelDuaBaris(
-                                            tanggalPendek(b.tanggal),
+                                            tanggalPendek(b.startsAt),
                                             jamBooking(b),
                                           ),
                                           Column(
@@ -372,14 +379,14 @@ class _BookingPageState extends State<BookingPage> {
 
 /// Keterangan di bawah angka pendapatan; angkanya dari
 /// [AdminStore.pendapatanRapatin].
-String _ketPendapatan(AdminStore s, Booking b) {
-  if (dibayar(b)) {
-    return 'Biaya layanan + fee mitra − kode unik ${rupiah(b.kodeUnik)}';
+String _ketPendapatan(AdminStore s, BookingView b) {
+  if (b.isPaid) {
+    return 'Biaya layanan + fee mitra − kode unik ${rupiah(b.uniqueCode)}';
   }
-  final refund = b.status == BookingStatus.dibatalkan
-      ? s.refundUntuk(b.kode)
+  final refund = b.status == BookingStatus.cancelled
+      ? s.refundUntuk(b.code)
       : null;
-  if (refund?.status == StatusRefund.selesai) {
+  if (refund?.status == RefundStatus.done) {
     return 'Hanya biaya layanan (tidak ikut direfund)';
   }
   if (refund != null) return 'Menunggu refund ditransfer';
@@ -410,13 +417,13 @@ class _DetailBooking extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      b.kode,
+                      b.code,
                       style: AdminText.mono.copyWith(fontSize: 20),
                     ),
                   ),
                   IconButton(
                     tooltip: 'Salin kode',
-                    onPressed: () => salin(context, b.kode),
+                    onPressed: () => salin(context, b.code),
                     icon: const Icon(LucideIcons300.copy, size: 18),
                   ),
                   IconButton(
@@ -432,20 +439,20 @@ class _DetailBooking extends StatelessWidget {
                 child: Pill.label(store.labelStatus(b)),
               ),
               const SizedBox(height: 16),
-              Text(b.acara, style: AdminText.panelTitle),
-              Text(b.organisasi, style: AdminText.caption),
+              Text(b.eventName, style: AdminText.panelTitle),
+              Text(b.organizationName, style: AdminText.caption),
               const SizedBox(height: 20),
               Wrap(
                 spacing: 28,
                 runSpacing: 14,
                 children: [
-                  InfoItem('Tempat', b.venue.nama),
-                  InfoItem('Ruang', b.room.nama),
+                  InfoItem('Tempat', b.venue.name),
+                  InfoItem('Ruang', b.room.name),
                   InfoItem('Jadwal', jadwalBooking(b)),
-                  InfoItem('Peserta', '${b.orang} orang'),
+                  InfoItem('Peserta', '${b.guestCount} orang'),
                 ],
               ),
-              if (b.catatan != null) ...[
+              if (b.booking.notes != null) ...[
                 const SizedBox(height: 16),
                 Container(
                   padding: const EdgeInsets.all(12),
@@ -453,33 +460,50 @@ class _DetailBooking extends StatelessWidget {
                     color: AdminColors.subtle,
                     borderRadius: AdminRadii.controlAll,
                   ),
-                  child: Text('Catatan: ${b.catatan}', style: AdminText.table),
+                  child: Text(
+                    'Catatan: ${b.booking.notes}',
+                    style: AdminText.table,
+                  ),
                 ),
               ],
               const SizedBox(height: 24),
               Text('Dibayar penyewa', style: AdminText.label),
               const SizedBox(height: 4),
-              RincianRow('Sewa ruang (${b.durasi} jam)', rupiah(b.sewa)),
+              RincianRow('Sewa ruang (${b.hours} jam)', rupiah(b.roomFee)),
               RincianRow(
-                'Minimum order (${b.orang} × ${rupiah(b.room.minOrderPerOrang)})',
-                rupiah(b.minOrder),
+                'Minimum order (${b.guestCount} × ${rupiah(b.room.minOrderPerPerson)})',
+                rupiah(b.minOrderTotal),
               ),
-              if (b.diskon > 0)
-                RincianRow('Diskon promo', '−${rupiah(b.diskon)}'),
-              RincianRow('Biaya layanan', rupiah(Booking.biayaLayanan)),
-              RincianRow('Kode unik', '−${rupiah(b.kodeUnik)}'),
+              if (b.discount > 0)
+                RincianRow('Diskon promo', '−${rupiah(b.discount)}'),
+              RincianRow('Biaya layanan', rupiah(BookingPolicy.serviceFee)),
+              RincianRow('Kode unik', '−${rupiah(b.uniqueCode)}'),
               const Divider(height: 16),
               RincianRow('Total', rupiah(b.total), strong: true),
               const SizedBox(height: 20),
-              if (dibayar(b)) ...[
+              if (b.isPaid) ...[
                 Text('Bagian mitra', style: AdminText.label),
                 const SizedBox(height: 4),
-                RincianRow('Pendapatan kotor', rupiah(b.kotor)),
-                RincianRow('Fee Rapatin', '−${rupiah(Booking.feeMitra)}'),
+                RincianRow(
+                  'Pendapatan kotor',
+                  rupiah(
+                    b.payout?.gross ?? b.roomFee + b.minOrderTotal - b.discount,
+                  ),
+                ),
+                RincianRow(
+                  'Fee Rapatin',
+                  '−${rupiah(BookingPolicy.partnerFee)}',
+                ),
                 const Divider(height: 16),
                 RincianRow(
                   'Diteruskan ke mitra',
-                  rupiah(b.bersih),
+                  rupiah(
+                    b.payout?.net ??
+                        b.roomFee +
+                            b.minOrderTotal -
+                            b.discount -
+                            BookingPolicy.partnerFee,
+                  ),
                   strong: true,
                 ),
                 const SizedBox(height: 20),
@@ -513,6 +537,18 @@ class _DetailBooking extends StatelessWidget {
                   ],
                 ),
               ),
+              if (b.status == BookingStatus.paid ||
+                  b.status == BookingStatus.awaitingPayment ||
+                  b.status == BookingStatus.awaitingVerification) ...[
+                const SizedBox(height: 16),
+                GhostButton(
+                  label: b.status == BookingStatus.paid
+                      ? 'Batalkan · force majeure (refund 100%)'
+                      : 'Batalkan booking',
+                  icon: LucideIcons300.ban,
+                  onPressed: () => _batalkan(context, store, b),
+                ),
+              ],
             ],
           ),
         ),
@@ -541,5 +577,77 @@ class _TombolKunci extends StatelessWidget {
         style: AdminText.label.copyWith(color: AdminColors.muted),
       ),
     ),
+  );
+}
+
+/// Admin membatalkan booking. Booking lunas = force majeure (refund 100%,
+/// tanpa penalti mitra); sebelum lunas = batal biasa tanpa biaya.
+Future<void> _batalkan(
+  BuildContext context,
+  AdminStore store,
+  BookingView b,
+) async {
+  final fm = b.status == BookingStatus.paid;
+  final ctrl = TextEditingController();
+  var coba = false;
+  final alasan = await showDialog<String>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setState) => AlertDialog(
+        title: Text(
+          fm ? 'Force majeure ${b.code}?' : 'Batalkan ${b.code}?',
+          style: AdminText.panelTitle,
+        ),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                fm
+                    ? 'Penyewa mendapat refund 100% (${rupiah(b.total)}) dan mitra tidak dikenai penalti.'
+                    : 'Booking dibatalkan tanpa biaya dan slot dibuka kembali.',
+                style: AdminText.body,
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: ctrl,
+                autofocus: true,
+                maxLines: 2,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: 'Alasan (terlihat oleh penyewa dan mitra)',
+                  errorText: coba && !Validators.reasonOk(ctrl.text)
+                      ? Validators.reasonHint
+                      : null,
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          GhostButton(label: 'Batal', onPressed: () => Navigator.pop(ctx)),
+          InkButton(
+            label: fm ? 'Batalkan (force majeure)' : 'Batalkan booking',
+            icon: LucideIcons300.ban,
+            onPressed: () {
+              if (Validators.reasonOk(ctrl.text)) {
+                Navigator.pop(ctx, ctrl.text.trim());
+              } else {
+                setState(() => coba = true);
+              }
+            },
+          ),
+        ],
+      ),
+    ),
+  );
+  ctrl.dispose();
+  if (alasan == null || !context.mounted) return;
+  await jalankanAksi(
+    context,
+    () => fm ? store.forceMajeure(b, alasan) : store.batalkanBooking(b, alasan),
+    sukses: '${b.code} dibatalkan.',
   );
 }

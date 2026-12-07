@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/format.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_text.dart';
-import '../data/models.dart';
+import '../domain/booking.dart';
 
 enum SlipCap {
   terkonfirmasi('TERKONFIRMASI', AppColors.primary),
@@ -26,22 +26,23 @@ class SlipReservasi extends StatelessWidget {
     this.compact = false,
   });
 
-  final Booking booking;
+  final BookingView booking;
   final SlipCap? cap;
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final b = booking;
+    final bk = b.booking;
     final rows = <(String, String)>[
-      ('Panitia', b.organisasi),
-      ('Jumlah', '${b.orang} orang'),
+      ('Panitia', b.organizationName),
+      ('Jumlah', '${bk.guestCount} orang'),
       (
         'Waktu',
-        '${tanggalPendek(b.tanggal)} · ${jam(b.jamMulai)}–${jam(b.jamSelesai)}',
+        '${tanggalPendek(bk.startsAt)} · ${jamRentang(bk.startsAt, bk.endsAt)}',
       ),
-      ('Ruang', b.room.nama),
-      if (!compact) ('Total', rupiah(b.total)),
+      ('Ruang', b.room.name),
+      if (!compact) ('Total', rupiah(bk.totalAmount)),
     ];
     return Container(
       decoration: BoxDecoration(
@@ -62,12 +63,12 @@ class SlipReservasi extends StatelessWidget {
           Row(
             children: [
               Expanded(child: Text('SLIP RESERVASI', style: AppText.monoLabel)),
-              Text('#${b.kode}', style: AppText.monoLabel),
+              Text('#${b.code}', style: AppText.monoLabel),
             ],
           ),
           const SizedBox(height: 10),
           Text(
-            b.venue.nama.toUpperCase(),
+            b.venue.name.toUpperCase(),
             style: AppText.h1.copyWith(letterSpacing: -0.2),
           ),
           const SizedBox(height: 4),
