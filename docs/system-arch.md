@@ -1,55 +1,52 @@
+# Arsitektur sistem
+
+Diagram ini menggambarkan target (setelah integrasi Supabase). Saat ini lapisan data memakai backend in-memory yang menirukan RPC dan `pg_cron` yang sama persis (`lib/data/dummy/`); integrasi Supabase hanya menambah implementasi repository.
+
 ```mermaid
 flowchart TB
-    subgraph MobileUsers["Pengguna Aplikasi Mobile (1 Aplikasi, 2 POV)"]
-        P["Penyewa<br/>(Mahasiswa / PIC Panitia)"]
-        M["Mitra<br/>(Pengelola Kafe / Resto)"]
+    subgraph Clients["Klien Flutter (web lebih dulu, native menyusul)"]
+        APP["Aplikasi Penyewa & Mitra<br/>(go_router, frame HP ±430 px di web)"]
+        ADM["Dashboard Admin<br/>(Flutter web, noindex)"]
     end
 
-    subgraph Mobile["Aplikasi Mobile Rapatin (Flutter - Android)"]
-        UI["Presentation Layer<br/>(POV Penyewa & POV Mitra)"]
-        SM["Application & State Layer<br/>(State Management, Role Routing, Pengingat H-1)"]
-        REPO["Data Layer<br/>(Repository & supabase_flutter SDK)"]
-        UI <--> SM
-        SM <--> REPO
+    subgraph App["Lapisan aplikasi (satu kode)"]
+        VM["ViewModel (ChangeNotifier)"]
+        REPO["Repository (interface)<br/>lib/data/repositories"]
+        RULES["Aturan murni<br/>lib/core/policy · lib/core/qris"]
+        VM --> REPO
+        VM --> RULES
     end
 
-    subgraph AdminClient["Aplikasi Admin Rapatin (Web / App Terpisah)"]
-        ADM["Admin Rapatin"]
-        ADM_UI["Admin Panel UI<br/>(Verifikasi Bayar, Refund, Pencairan Mitra)"]
-        ADM_SDK["Client SDK<br/>(supabase-js / supabase_flutter)"]
-        ADM --> ADM_UI
-        ADM_UI <--> ADM_SDK
+    subgraph Impl["Implementasi repository"]
+        MEM["In-memory backend (USE_DUMMY)<br/>RPC + cron tiruan"]
+        SB["Supabase (fase integrasi)<br/>supabase_flutter"]
     end
 
-    subgraph Supabase["Supabase Cloud (Backend-as-a-Service)"]
-        AUTH["Supabase Auth<br/>(JWT & 3 Role: Penyewa, Mitra, Admin)"]
-        API["PostgREST API<br/>(CRUD Data API)"]
-        RT["Supabase Realtime<br/>(Sinkronisasi Slot & Status)"]
-        DB[("PostgreSQL + RLS<br/>(Tempat, Ruang, Menu, Slot,<br/>Booking, Pembayaran, Pencairan)")]
-        ST[("Supabase Storage<br/>(Foto Tempat, QRIS Statis,<br/>Bukti Pembayaran)")]
-
-        AUTH --> DB
-        API <--> DB
-        RT <--> DB
+    subgraph Supabase["Supabase"]
+        AUTH["Auth (JWT, peran di profiles)"]
+        DB[("Postgres + RLS<br/>RPC security definer, exclusion constraint")]
+        CRON["pg_cron run_scheduled_jobs() tiap menit"]
+        RT["Realtime: notifications, bookings"]
+        ST[("Storage: venue-assets (publik)<br/>payment-proofs, dispute-evidence, payout-proofs (privat)")]
+        DB --- CRON
+        DB --- RT
     end
 
-    subgraph External["Pembayaran & Transfer Manual (Di Luar Sistem)"]
-        PAY["Saluran Pembayaran Eksternal<br/>(QRIS Statis Rapatin & Transfer Bank/E-Wallet)"]
-    end
+    APP --> VM
+    ADM --> VM
+    REPO --> MEM
+    REPO -. "nanti" .-> SB
+    SB --> AUTH
+    SB --> DB
+    SB --> ST
 
-    P --> UI
-    M --> UI
+    EXT["QRIS dinamis per booking<br/>(statis admin → tag 01=12, tag 54, CRC16)"]
+    APP -. "bayar" .-> EXT
+```
 
-    REPO -- "HTTPS (Auth, REST, Storage)" --> AUTH
-    REPO -- "HTTPS (REST + JWT)" --> API
-    REPO -- "WebSocket (WSS)" --> RT
-    REPO -- "HTTPS (Unggah / Unduh)" --> ST
+Prinsip:
 
-    ADM_SDK -- "HTTPS (Auth Admin + JWT)" --> AUTH
-    ADM_SDK -- "HTTPS (Verifikasi & Update Status)" --> API
-    ADM_SDK -- "HTTPS (Tinjau Bukti Bayar)" --> ST
-
-    P -. "Bayar Penuh via QRIS Statis" .-> PAY
-    ADM -. "Cek Mutasi, Refund & Transfer Pencairan" .-> PAY
-    PAY -. "Dana Diteruskan (H+2x24 Jam)" .-> M
-    ```
+- Semua perubahan uang dan status lewat RPC (`supabase/migrations/…03_rpc_booking.sql`, `…04_rpc_admin.sql`); tabel tidak bisa ditulis langsung oleh klien.
+- Satu sumber aturan: `docs/booking-rules.md` ↔ `BookingPolicy` (Dart) ↔ `platform_settings` (SQL).
+- Notifikasi: tabel `notifications` + Realtime; pengingat lewat `pg_cron`. Detail di `docs/notifications.md`.
+- Gambar lama (`gambar_system_arch.png`) menggambarkan rancangan awal dan sudah usang.

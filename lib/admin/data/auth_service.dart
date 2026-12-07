@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../core/di/service_locator.dart';
 import 'admin_repository.dart';
 
 /// Admin yang sedang masuk (baris `profiles` ber-role admin).
@@ -67,6 +68,10 @@ class DummyAuthService extends AuthService {
     if (email.trim().toLowerCase() != emailDemo || sandi != sandiDemo) {
       throw const AdminRepoException('Email atau kata sandi salah.');
     }
+    // Jembatan sementara: halaman baru memakai repo bersama (AppDependencies).
+    if (getIt.isRegistered<AppDependencies>()) {
+      await deps.auth.signIn(email: emailDemo, password: sandiDemo);
+    }
     _pengguna = const AdminUser(
       id: 'admin-demo',
       nama: 'Admin Rapatin',
@@ -77,6 +82,7 @@ class DummyAuthService extends AuthService {
 
   @override
   Future<void> keluar() async {
+    if (getIt.isRegistered<AppDependencies>()) await deps.auth.signOut();
     _pengguna = null;
     notifyListeners();
   }

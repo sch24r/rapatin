@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app.dart';
+import '../../core/di/service_locator.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
@@ -22,6 +23,18 @@ class PilihSlotScreen extends StatefulWidget {
 }
 
 class _PilihSlotScreenState extends State<PilihSlotScreen> {
+  /// null = sedang dicek. Tanpa QRIS, penyewa tidak boleh lanjut ke checkout.
+  bool? _qrisAda;
+
+  @override
+  void initState() {
+    super.initState();
+    deps.settings.paymentSettings().then((s) {
+      if (mounted) setState(() => _qrisAda = s.hasQris);
+    }).catchError((_) {
+      if (mounted) setState(() => _qrisAda = false);
+    });
+  }
   late final _ruangAktif = widget.venue.rooms.where((r) => r.aktif).toList();
   late int _room = _ruangAktif.length > 1 ? 1 : 0;
   DateTime _tanggal = tanggalAcara;
@@ -179,6 +192,14 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
                 ),
             ],
           ),
+          if (_qrisAda == false) ...[
+            const SizedBox(height: Gap.x12),
+            const InfoBanner(
+              tone: BannerTone.danger,
+              message:
+                  'QRIS belum tersedia, jadi pembayaran belum bisa dilakukan. Coba lagi nanti.',
+            ),
+          ],
           if (_pesan != null) ...[
             const SizedBox(height: Gap.x12),
             InfoBanner(tone: BannerTone.danger, message: _pesan!),
@@ -209,7 +230,7 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
             Expanded(
               flex: 2,
               child: FilledButton(
-                onPressed: !adaPilihan
+                onPressed: !adaPilihan || _qrisAda != true
                     ? null
                     : () {
                         final promoJam = [

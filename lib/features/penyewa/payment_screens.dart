@@ -13,7 +13,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../data/models.dart';
 import '../../widgets/common.dart';
-import '../../widgets/slip.dart';
+import '../../widgets/payment_qr.dart';
 import 'booking_flow_screens.dart';
 
 /// Hitung mundur sederhana (format 23:41:08).
@@ -405,7 +405,7 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                         children: [
                           Text('QRIS Rapatin', style: AppText.h2),
                           Text(
-                            'NMID ID1026 0427 1188',
+                            'Nominal ${rupiah(b.total)}',
                             style: AppText.monoLabel,
                           ),
                         ],
@@ -438,7 +438,7 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                       borderRadius: Radii.mdAll,
                       border: Border.all(color: AppColors.border),
                     ),
-                    child: const FakeQr(size: 180),
+                    child: PaymentQr(amount: b.total),
                   ),
                 ),
                 const SizedBox(height: Gap.x12),
