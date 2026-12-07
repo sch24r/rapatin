@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -93,8 +94,8 @@ class PembayaranScreen extends StatefulWidget {
 
 /// Bukti transfer yang dipilih dari kamera atau galeri.
 class _Bukti {
-  const _Bukti(this.file, this.nama, this.ukuran);
-  final File file;
+  const _Bukti(this.bytes, this.nama, this.ukuran);
+  final Uint8List bytes;
   final String nama;
   final int ukuran;
 }
@@ -135,7 +136,7 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
 
   /// Android bisa menutup aplikasi saat kamera terbuka. Ambil lagi fotonya.
   Future<void> _pulihkanPilihan() async {
-    if (!Platform.isAndroid) return;
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     try {
       final lost = await _picker.retrieveLostData();
       final f = lost.file;
@@ -216,7 +217,9 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
       _pesan('Format belum didukung. Pakai JPG atau PNG.');
       return;
     }
-    final ukuran = await f.length();
+    // Pakai bytes (bukan File) supaya jalan juga di Flutter Web.
+    final bytes = await f.readAsBytes();
+    final ukuran = bytes.length;
     if (!mounted) return;
     if (ukuran > _maksUkuran) {
       _pesan('Ukuran ${ukuranFile(ukuran)}, maksimal 5 MB. Pilih gambar lain.');
@@ -225,7 +228,7 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
     // image_picker menamai ulang file hasil kompres (mis. scaled_36.jpg),
     // jadi tampilkan nama yang mudah dikenali.
     final nama = 'bukti_${widget.booking.kode}.${ext == 'jpeg' ? 'jpg' : ext}';
-    setState(() => _bukti = _Bukti(File(f.path), nama, ukuran));
+    setState(() => _bukti = _Bukti(bytes, nama, ukuran));
   }
 
   void _lihatBukti() {
@@ -243,7 +246,7 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
             Flexible(
               child: InteractiveViewer(
                 maxScale: 4,
-                child: Image.file(b.file, fit: BoxFit.contain),
+                child: Image.memory(b.bytes, fit: BoxFit.contain),
               ),
             ),
             Padding(
@@ -651,8 +654,8 @@ class _UploadBox extends StatelessWidget {
                 onTap: onPreview,
                 child: ClipRRect(
                   borderRadius: Radii.smAll,
-                  child: Image.file(
-                    b.file,
+                  child: Image.memory(
+                    b.bytes,
                     width: 56,
                     height: 56,
                     fit: BoxFit.cover,
