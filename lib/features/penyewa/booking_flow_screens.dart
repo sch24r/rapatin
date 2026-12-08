@@ -1,79 +1,202 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app.dart';
+import '../../core/di/service_locator.dart';
 import '../../core/format.dart';
+import '../../core/policy/booking_policy.dart';
+import '../../core/policy/booking_rules.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
-import '../../core/waktu.dart';
-import '../../data/dummy_data.dart';
-import '../../data/models.dart';
+import '../../data/repositories/repositories.dart';
+import '../../domain/booking.dart';
+import '../../domain/venue.dart';
 import '../../widgets/cards.dart';
 import '../../widgets/common.dart';
+import '../../widgets/live.dart';
 import 'penyewa_shell.dart';
+import 'renter_data.dart';
 
-/// 11 · Pilih slot: ruang, tanggal, lalu rentang jam.
-class PilihSlotScreen extends StatefulWidget {
-  const PilihSlotScreen({super.key, required this.venue});
+/// Draf booking dari layar pilih slot ke checkout (belum dikirim ke mitra).
+class BookingDraft {
+  const BookingDraft({
+    required this.venue,
+    required this.room,
+    required this.startsAt,
+    required this.endsAt,
+  });
   final Venue venue;
+  final Room room;
+  final DateTime startsAt;
+  final DateTime endsAt;
+
+  double get hours => endsAt.difference(startsAt).inMinutes / 60;
+
+  /// Perkiraan harga. Kode unik baru dibuat saat mitra menerima.
+  PriceBreakdown estimate(int guests) {
+    final roomFee = (room.hourlyRate * hours).round();
+    var discount = 0;
+    for (final p in venue.promos) {
+      if (p.appliesTo(
+        roomId: room.id,
+        startsAt: startsAt,
+        endsAt: endsAt,
+        guests: guests,
+      )) {
+        discount = (roomFee * p.percent / 100).round();
+        break;
+      }
+    }
+    return PriceBreakdown(
+      roomFee: roomFee,
+      minOrderTotal: room.minOrderPerPerson * guests,
+      discount: discount,
+      uniqueCode: 0,
+    );
+  }
+}
+
+/// 11 · Pilih slot: ruang, tanggal, lalu rentang jam (grid 30 menit).
+class PilihSlotScreen extends StatefulWidget {
+  const PilihSlotScreen({super.key, required this.venue, this.roomId});
+  final Venue venue;
+  final String? roomId;
 
   @override
   State<PilihSlotScreen> createState() => _PilihSlotScreenState();
 }
 
 class _PilihSlotScreenState extends State<PilihSlotScreen> {
-  late final _ruangAktif = widget.venue.rooms.where((r) => r.aktif).toList();
-  late int _room = _ruangAktif.length > 1 ? 1 : 0;
-  DateTime _tanggal = tanggalAcara;
-  int? _mulai = 19;
-  int? _selesai = 21; // eksklusif
+  /// null = sedang dicek. Tanpa QRIS, penyewa tidak boleh lanjut ke checkout.
+  bool? _qrisAda;
+  late final _ruangAktif = widget.venue.rooms.where((r) => r.isActive).toList();
+  late int _room = _indexAwal();
+  late DateTime _tanggal = _tanggalAwal();
+  DateTime? _mulai;
+  DateTime? _selesai; // eksklusif
   String? _pesan;
+  List<BusySlot> _busy = const [];
+  bool _memuat = true;
 
-  static const _jamBuka = 10;
-  static const _jamTutup = 22;
-  static const _terisi = {12, 13};
-  static const _promo = {14, 15, 16};
+  int _indexAwal() {
+    final i = _ruangAktif.indexWhere((r) => r.id == widget.roomId);
+    return i >= 0 ? i : 0;
+  }
+
+  /// Hari terdekat yang masih bisa dipesan (lead time 3 jam).
+  DateTime _tanggalAwal() {
+    final now = appNow();
+    var d = DateUtils.dateOnly(now);
+    for (var i = 0; i < 14; i++) {
+      final cand = d.add(Duration(days: i));
+      if (widget.venue.closedWeekdays.contains(cand.weekday)) continue;
+      final close = cand.add(Duration(minutes: widget.venue.closeMinute));
+      if (close.isAfter(
+        now.add(const Duration(minutes: BookingPolicy.minLeadMinutes + 60)),
+      )) {
+        return cand;
+      }
+    }
+    return d;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    deps.settings
+        .paymentSettings()
+        .then((s) {
+          if (mounted) setState(() => _qrisAda = s.hasQris);
+        })
+        .catchError((_) {
+          if (mounted) setState(() => _qrisAda = false);
+        });
+    _muatBusy();
+  }
 
   Room get room => _ruangAktif[_room];
 
-  void _tapSlot(int h) {
+  Future<void> _muatBusy() async {
+    if (_ruangAktif.isEmpty) return;
+    setState(() => _memuat = true);
+    try {
+      final b = await deps.venues.busySlots(room.id, _tanggal);
+      if (mounted) setState(() => _busy = b);
+    } catch (e) {
+      if (mounted) setState(() => _pesan = 'Gagal memuat slot. Coba lagi.');
+    } finally {
+      if (mounted) setState(() => _memuat = false);
+    }
+  }
+
+  DateTime _at(int minute) => DateTime(
+    _tanggal.year,
+    _tanggal.month,
+    _tanggal.day,
+  ).add(Duration(minutes: minute));
+
+  static const _step = Duration(minutes: BookingPolicy.slotMinutes);
+
+  bool _bentrok(DateTime s, DateTime e) =>
+      _busy.any((b) => BookingRules.slotsConflict(s, e, b.startsAt, b.endsAt));
+
+  bool _terlaluDekat(DateTime s) =>
+      s.difference(appNow()).inMinutes < BookingPolicy.minLeadMinutes;
+
+  bool _tutup() => widget.venue.closedWeekdays.contains(_tanggal.weekday);
+
+  void _tapSlot(DateTime t) {
     setState(() {
       _pesan = null;
-      if (_mulai == null || _selesai != _mulai! + 1 || h < _mulai!) {
-        // Mulai pilihan baru.
-        _mulai = h;
-        _selesai = h + 1;
+      final m = _mulai;
+      final akhirSlot = t.add(_step);
+      if (m == null || _selesai != m.add(_step) || t.isBefore(m)) {
+        _mulai = t;
+        _selesai = akhirSlot;
         return;
       }
-      if (h == _mulai) {
+      if (t == m) {
         _mulai = null;
         _selesai = null;
         return;
       }
-      // Perluas rentang dari slot pertama ke slot yang diketuk.
-      final akhir = h + 1;
-      final kena = [for (var j = _mulai!; j < akhir; j++) j]
-          .any(_terisi.contains);
-      if (kena) {
+      if (_bentrok(m, akhirSlot)) {
         _pesan = 'Rentang ini melewati slot yang sudah terisi. Pilih jam lain.';
-      } else if (akhir - _mulai! > room.maksJam) {
-        _pesan = 'Ruang ${room.nama} maksimal ${room.maksJam} jam per booking.';
+      } else if (akhirSlot.difference(m).inMinutes >
+          room.maxDurationHours * 60) {
+        _pesan =
+            'Ruang ${room.name} maksimal ${room.maxDurationHours} jam per booking.';
       } else {
-        _selesai = akhir;
+        _selesai = akhirSlot;
       }
     });
   }
 
-  SlotState _state(int h) {
-    if (_terisi.contains(h)) return SlotState.terisi;
-    if (_mulai != null && h >= _mulai! && h < _selesai!) {
+  Promo? _promoUntuk(DateTime t) {
+    for (final p in widget.venue.promos) {
+      if (!p.isActive) continue;
+      if (p.roomIds.isNotEmpty && !p.roomIds.contains(room.id)) continue;
+      if (!p.weekdays.contains(t.weekday)) continue;
+      final m = t.hour * 60 + t.minute;
+      if (m >= p.startMinute && m < p.endMinute) return p;
+    }
+    return null;
+  }
+
+  SlotState _state(DateTime t) {
+    final akhir = t.add(_step);
+    if (_terlaluDekat(t) || _bentrok(t, akhir)) return SlotState.terisi;
+    if (_mulai != null && !t.isBefore(_mulai!) && t.isBefore(_selesai!)) {
       return SlotState.dipilih;
     }
-    if (_promo.contains(h) && widget.venue.promo != null) {
-      return SlotState.promo;
-    }
+    if (_promoUntuk(t) != null) return SlotState.promo;
     return SlotState.kosong;
   }
+
+  bool get _durasiCukup =>
+      _mulai != null &&
+      _selesai!.difference(_mulai!).inMinutes >=
+          BookingPolicy.minDurationMinutes;
 
   @override
   Widget build(BuildContext context) {
@@ -85,6 +208,15 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
       );
     }
     final adaPilihan = _mulai != null;
+    final slots = <DateTime>[
+      for (
+        var m = v.openMinute;
+        m + BookingPolicy.slotMinutes <= v.closeMinute;
+        m += BookingPolicy.slotMinutes
+      )
+        _at(m),
+    ];
+    final menit = adaPilihan ? _selesai!.difference(_mulai!).inMinutes : 0;
     return Scaffold(
       appBar: const TopBar(title: 'Pilih slot'),
       body: ListView(
@@ -100,13 +232,17 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
                     padding: const EdgeInsets.only(right: Gap.x8),
                     child: PillChip(
                       label: i == _room
-                          ? '${_ruangAktif[i].nama} · ${_ruangAktif[i].kapasitasMin}–${_ruangAktif[i].kapasitasMaks}'
-                          : _ruangAktif[i].nama,
+                          ? '${_ruangAktif[i].name} · ${_ruangAktif[i].capacityMin}–${_ruangAktif[i].capacityMax}'
+                          : _ruangAktif[i].name,
                       selected: i == _room,
-                      onTap: () => setState(() {
-                        _room = i;
-                        _pesan = null;
-                      }),
+                      onTap: () {
+                        setState(() {
+                          _room = i;
+                          _pesan = null;
+                          _mulai = _selesai = null;
+                        });
+                        _muatBusy();
+                      },
                     ),
                   ),
               ],
@@ -115,7 +251,14 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
           const SizedBox(height: Gap.x12),
           _Kalender(
             selected: _tanggal,
-            onSelect: (d) => setState(() => _tanggal = d),
+            onSelect: (d) {
+              setState(() {
+                _tanggal = d;
+                _mulai = _selesai = null;
+                _pesan = null;
+              });
+              _muatBusy();
+            },
           ),
           const SizedBox(height: Gap.x16),
           Wrap(
@@ -123,7 +266,11 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
             runSpacing: 6,
             children: const [
               _Legend(AppColors.card, AppColors.border, 'Kosong'),
-              _Legend(AppColors.neutralSoft, AppColors.neutralSoft, 'Terisi'),
+              _Legend(
+                AppColors.neutralSoft,
+                AppColors.neutralSoft,
+                'Terisi / tidak tersedia',
+              ),
               _Legend(AppColors.accentSoft, AppColors.accent, 'Promo'),
               _Legend(AppColors.primary, AppColors.primary, 'Dipilih'),
             ],
@@ -148,7 +295,7 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
                     borderRadius: Radii.pillAll,
                   ),
                   child: Text(
-                    '${jam(_mulai!)}–${jam(_selesai!)} · ${_selesai! - _mulai!} jam',
+                    '${jamRentang(_mulai!, _selesai!)} · ${_labelDurasi(menit)}',
                     style: AppText.label,
                   ),
                 ),
@@ -156,29 +303,48 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Ketuk jam mulai, lalu jam terakhir untuk memilih rentang.',
+            'Ketuk jam mulai, lalu jam terakhir. Slot per 30 menit, minimal 1 jam, '
+            'dengan jeda ${BookingPolicy.cleaningBufferMinutes} menit antar booking.',
             style: AppText.caption,
           ),
           const SizedBox(height: Gap.x12),
-          GridView.count(
-            crossAxisCount: 4,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            childAspectRatio: 1.45,
-            children: [
-              for (var h = _jamBuka; h < _jamTutup; h++)
-                SlotTile(
-                  jamLabel: jam(h),
-                  state: _state(h),
-                  promoLabel: _promo.contains(h) && v.promo != null
-                      ? '−10%'
-                      : null,
-                  onTap: () => _tapSlot(h),
-                ),
-            ],
-          ),
+          if (_tutup())
+            const InfoBanner(
+              tone: BannerTone.warning,
+              message: 'Tempat ini tutup di hari tersebut. Pilih tanggal lain.',
+            )
+          else if (_memuat)
+            const Padding(
+              padding: EdgeInsets.all(Gap.x24),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else
+            GridView.count(
+              crossAxisCount: 4,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 1.45,
+              children: [
+                for (final t in slots)
+                  SlotTile(
+                    jamLabel: jamMenit(t),
+                    state: _state(t),
+                    promoLabel: _promoUntuk(t) == null
+                        ? null
+                        : '−${_promoUntuk(t)!.percent}%',
+                    onTap: () => _tapSlot(t),
+                  ),
+              ],
+            ),
+          if (_qrisAda == false) ...[
+            const SizedBox(height: Gap.x12),
+            const InfoBanner(
+              tone: BannerTone.danger,
+              message: 'QRIS belum tersedia, jadi pembayaran belum bisa dilakukan. Coba lagi nanti.',
+            ),
+          ],
           if (_pesan != null) ...[
             const SizedBox(height: Gap.x12),
             InfoBanner(tone: BannerTone.danger, message: _pesan!),
@@ -195,50 +361,37 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
                 children: [
                   Text(
                     adaPilihan
-                        ? '${tanggalPendek(_tanggal)} · ${_selesai! - _mulai!} jam'
+                        ? '${tanggalPendek(_tanggal)} · ${_labelDurasi(menit)}'
                         : 'Belum pilih jam',
                     style: AppText.caption.copyWith(fontSize: 13),
                   ),
                   Text(
-                    adaPilihan ? '${jam(_mulai!)}–${jam(_selesai!)}' : '–',
+                    adaPilihan ? jamRentang(_mulai!, _selesai!) : '–',
                     style: AppText.h2.bold.tint(AppColors.primary),
                   ),
+                  if (adaPilihan && !_durasiCukup)
+                    Text(
+                      'Minimal 1 jam',
+                      style: AppText.label.tint(AppColors.danger),
+                    ),
                 ],
               ),
             ),
             Expanded(
               flex: 2,
               child: FilledButton(
-                onPressed: !adaPilihan
+                onPressed: !_durasiCukup || _qrisAda != true
                     ? null
-                    : () {
-                        final promoJam = [
-                          for (var j = _mulai!; j < _selesai!; j++) j,
-                        ].where(_promo.contains).length;
-                        final diskon = v.promo == null
-                            ? 0
-                            : (room.sewaPerJam * promoJam * 0.1).round();
-                        final draft = Booking(
-                          // Booking baru: kode berikutnya setelah data contoh.
-                          kode: 'RPT-0434',
-                          kodeUnik: 434,
+                    : () => navPush(
+                        context,
+                        Routes.checkout,
+                        arguments: BookingDraft(
                           venue: v,
                           room: room,
-                          organisasi: organisasiAktif.value.nama,
-                          acara: 'Rapat Koordinasi Dies Natalis',
-                          tanggal: _tanggal,
-                          jamMulai: _mulai!,
-                          jamSelesai: _selesai!,
-                          orang: 25,
-                          status: BookingStatus.menungguKonfirmasi,
-                          diskon: diskon,
-                        );
-                        Navigator.pushNamed(
-                          context,
-                          Routes.checkout,
-                          arguments: draft,
-                        );
-                      },
+                          startsAt: _mulai!,
+                          endsAt: _selesai!,
+                        ),
+                      ),
                 child: const Text('Lanjut ke checkout'),
               ),
             ),
@@ -247,6 +400,13 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
       ),
     );
   }
+}
+
+String _labelDurasi(int menit) {
+  final j = menit ~/ 60;
+  final m = menit % 60;
+  if (m == 0) return '$j jam';
+  return j == 0 ? '$m menit' : '$j jam $m menit';
 }
 
 class _Legend extends StatelessWidget {
@@ -287,7 +447,7 @@ class _Kalender extends StatefulWidget {
 
 class _KalenderState extends State<_Kalender> {
   late DateTime _bulan = DateTime(widget.selected.year, widget.selected.month);
-  static final _hariIni = Demo.hariIni;
+  late final DateTime _hariIni = DateUtils.dateOnly(appNow());
 
   @override
   Widget build(BuildContext context) {
@@ -387,14 +547,78 @@ class _KalenderState extends State<_Kalender> {
   }
 }
 
-/// 12 · Checkout.
-class CheckoutScreen extends StatelessWidget {
-  const CheckoutScreen({super.key, required this.booking});
-  final Booking booking;
+/// 12 · Checkout: kirim permintaan ke mitra.
+class CheckoutScreen extends StatefulWidget {
+  const CheckoutScreen({super.key, required this.draft});
+  final BookingDraft draft;
+
+  @override
+  State<CheckoutScreen> createState() => _CheckoutScreenState();
+}
+
+class _CheckoutScreenState extends State<CheckoutScreen> {
+  final _event = TextEditingController();
+  final _notes = TextEditingController();
+  late int _guests = _guestAwal();
+  bool _setuju = false;
+  bool _kirim = false;
+
+  int _guestAwal() {
+    final r = widget.draft.room;
+    final g = renterData.activeOrganization?.groupSize ?? r.capacityMin;
+    return g.clamp(r.capacityMin, r.capacityMax);
+  }
+
+  @override
+  void dispose() {
+    _event.dispose();
+    _notes.dispose();
+    super.dispose();
+  }
+
+  bool get _acaraDekat =>
+      widget.draft.startsAt.difference(appNow()).inHours <
+      BookingPolicy.cancelDeadlineHours;
+
+  Future<void> _submit() async {
+    final org = renterData.activeOrganization;
+    if (org == null) return;
+    final d = widget.draft;
+    setState(() => _kirim = true);
+    BookingView? hasil;
+    final ok = await runAction(context, () async {
+      hasil = await deps.bookings.create(
+        NewBooking(
+          organizationId: org.id,
+          roomId: d.room.id,
+          startsAt: d.startsAt,
+          endsAt: d.endsAt,
+          guestCount: _guests,
+          eventName: _event.text.trim(),
+          notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+          acceptedVenueRules: _setuju,
+        ),
+      );
+    });
+    if (!mounted) return;
+    setState(() => _kirim = false);
+    if (ok && hasil != null) {
+      navGoThen(
+        context,
+        Routes.penyewa,
+        Routes.detailBooking,
+        arguments: hasil!.booking.id,
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final b = booking;
+    final d = widget.draft;
+    final price = d.estimate(_guests);
+    final org = renterData.activeOrganization;
+    final siap =
+        org != null && _event.text.trim().length >= 3 && _setuju && !_kirim;
     return Scaffold(
       appBar: const TopBar(title: 'Checkout'),
       body: ListView(
@@ -402,19 +626,19 @@ class CheckoutScreen extends StatelessWidget {
         children: [
           Row(
             children: [
-              Photo(b.venue.foto, width: 60, height: 60, radius: 12),
+              Photo(d.venue.coverPhoto, width: 60, height: 60, radius: 12),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(b.venue.nama, style: AppText.h3),
+                    Text(d.venue.name, style: AppText.h3),
                     Text(
-                      'Ruang ${b.room.nama} · ${b.orang} orang',
+                      'Ruang ${d.room.name} · ${d.room.capacityLabel}',
                       style: AppText.caption.copyWith(fontSize: 13),
                     ),
                     Text(
-                      '${tanggalPendek(b.tanggal)} · ${jam(b.jamMulai)}–${jam(b.jamSelesai)}',
+                      '${tanggalPendek(d.startsAt)} · ${jamRentang(d.startsAt, d.endsAt)}',
                       style: AppText.label.tint(AppColors.primary),
                     ),
                   ],
@@ -427,12 +651,13 @@ class CheckoutScreen extends StatelessWidget {
           const SizedBox(height: Gap.x20),
           Text('Detail acara', style: AppText.h2),
           const SizedBox(height: Gap.x16),
-          ValueListenableBuilder<Organisasi>(
-            valueListenable: organisasiAktif,
-            builder: (context, org, _) => LabeledField(
-              key: ValueKey(org.nama),
+          ListenableBuilder(
+            listenable: renterData,
+            builder: (context, _) => LabeledField(
+              key: ValueKey(renterData.activeOrganization?.id),
               label: 'Organisasi',
-              initialValue: org.nama,
+              initialValue:
+                  renterData.activeOrganization?.name ?? 'Belum ada organisasi',
               icon: LucideIcons300.building,
               readOnly: true,
               suffix: const Icon(LucideIcons300.chevronDown, size: 20),
@@ -442,20 +667,81 @@ class CheckoutScreen extends StatelessWidget {
           const SizedBox(height: Gap.x16),
           LabeledField(
             label: 'Nama acara',
-            initialValue: b.acara,
+            hint: 'Mis. Rapat koordinasi panitia',
+            controller: _event,
             icon: LucideIcons300.notebookPen,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: Gap.x16),
+          Text('Jumlah orang', style: AppText.label),
+          const SizedBox(height: Gap.x8),
+          QtyStepper(
+            value: _guests,
+            min: d.room.capacityMin,
+            max: d.room.capacityMax,
+            onChanged: (v) => setState(() => _guests = v),
           ),
           const SizedBox(height: Gap.x16),
           LabeledField(
             label: 'Catatan untuk mitra (opsional)',
-            initialValue: 'Butuh proyektor dan 2 colokan tambahan. Datang 15 menit lebih awal.',
+            controller: _notes,
             maxLines: 3,
           ),
           const SizedBox(height: Gap.x20),
-          RincianBiaya(booking: b, label: '${b.kode} · DRAFT'),
+          RincianBiaya(
+            price: price,
+            hours: d.hours,
+            guests: _guests,
+            label: 'PERKIRAAN',
+            estimate: true,
+          ),
           const SizedBox(height: Gap.x16),
-          const InfoBanner(
-            message: 'Mitra mengonfirmasi dulu ketersediaan slot. Setelah diterima, kamu punya 24 jam untuk membayar lewat QRIS Rapatin.',
+          InfoBanner(
+            message:
+                'Mitra mengonfirmasi dulu ketersediaan slot (maks ${BookingPolicy.partnerResponseBusinessMinutes} menit jam buka). '
+                '${BookingPolicy.copy.paymentWindowPolicy} Kode unik dikurangkan dari total saat mitra menerima.',
+          ),
+          if (_acaraDekat) ...[
+            const SizedBox(height: Gap.x12),
+            InfoBanner(
+              tone: BannerTone.warning,
+              message: BookingPolicy.copy.noRefundWarning,
+            ),
+          ],
+          const SizedBox(height: Gap.x16),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Aturan & pembatalan', style: AppText.h3),
+                const SizedBox(height: Gap.x8),
+                if (d.venue.houseRules != null &&
+                    d.venue.houseRules!.isNotEmpty)
+                  Text(d.venue.houseRules!, style: AppText.body),
+                Text(
+                  d.venue.priceIncludesTax
+                      ? 'Harga sudah termasuk pajak.'
+                      : 'Harga belum termasuk pajak bila berlaku.',
+                  style: AppText.caption,
+                ),
+                Text(BookingPolicy.copy.cancelPolicy, style: AppText.caption),
+                Text(
+                  BookingPolicy.copy.lateCancelPolicy,
+                  style: AppText.caption,
+                ),
+                const SizedBox(height: Gap.x8),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: _setuju,
+                  onChanged: (v) => setState(() => _setuju = v ?? false),
+                  title: Text(
+                    'Saya setuju dengan aturan kafe dan kebijakan pembatalan.',
+                    style: AppText.body,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -469,11 +755,11 @@ class CheckoutScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Total dibayar',
+                    'Perkiraan total',
                     style: AppText.caption.copyWith(fontSize: 13),
                   ),
                   Text(
-                    rupiah(b.total),
+                    rupiah(price.total),
                     style: AppText.h3.bold.tint(AppColors.primary),
                   ),
                 ],
@@ -482,16 +768,8 @@ class CheckoutScreen extends StatelessWidget {
             Expanded(
               flex: 2,
               child: FilledButton(
-                onPressed: () => Navigator.pushNamedAndRemoveUntil(
-                  context,
-                  Routes.detailBooking,
-                  ModalRoute.withName(Routes.penyewa),
-                  arguments: b.copyWith(
-                    status: BookingStatus.menungguKonfirmasi,
-                    organisasi: organisasiAktif.value.nama,
-                  ),
-                ),
-                child: const Text('Booking sekarang'),
+                onPressed: siap ? _submit : null,
+                child: Text(_kirim ? 'Mengirim…' : 'Booking sekarang'),
               ),
             ),
           ],
@@ -503,13 +781,40 @@ class CheckoutScreen extends StatelessWidget {
 
 /// Kartu rincian biaya bergaya slip (dipakai di Checkout & Pembayaran).
 class RincianBiaya extends StatelessWidget {
-  const RincianBiaya({super.key, required this.booking, required this.label});
-  final Booking booking;
+  const RincianBiaya({
+    super.key,
+    required this.price,
+    required this.hours,
+    required this.guests,
+    required this.label,
+    this.estimate = false,
+  });
+
+  factory RincianBiaya.forBooking(
+    Booking b, {
+    Key? key,
+    required String label,
+  }) => RincianBiaya(
+    key: key,
+    price: b.price,
+    hours: b.durationHours,
+    guests: b.guestCount,
+    label: label,
+  );
+
+  final PriceBreakdown price;
+  final double hours;
+  final int guests;
   final String label;
+
+  /// Perkiraan: kode unik belum ada.
+  final bool estimate;
 
   @override
   Widget build(BuildContext context) {
-    final b = booking;
+    final j = hours == hours.roundToDouble()
+        ? hours.round().toString()
+        : hours.toStringAsFixed(1).replaceAll('.', ',');
     return Container(
       padding: const EdgeInsets.all(Gap.x16),
       decoration: BoxDecoration(
@@ -526,19 +831,28 @@ class RincianBiaya extends StatelessWidget {
           ),
           const SizedBox(height: Gap.x12),
           PriceRow(
-            'Sewa ruang · ${b.durasi} jam',
-            b.sewa == 0 ? 'Gratis' : rupiah(b.sewa),
+            'Sewa ruang · $j jam',
+            price.roomFee == 0 ? 'Gratis' : rupiah(price.roomFee),
           ),
-          PriceRow('Min. order · ${b.orang} orang', rupiah(b.minOrder)),
-          if (b.diskon > 0)
-            PriceRow('Diskon jam sepi', '−${rupiah(b.diskon)}', discount: true),
-          PriceRow('Biaya layanan', rupiah(Booking.biayaLayanan)),
-          PriceRow('Kode unik', '−${rupiah(b.kodeUnik)}', discount: true),
+          PriceRow('Min. order · $guests orang', rupiah(price.minOrderTotal)),
+          if (price.discount > 0)
+            PriceRow(
+              'Diskon jam sepi',
+              '−${rupiah(price.discount)}',
+              discount: true,
+            ),
+          PriceRow('Biaya layanan', rupiah(price.serviceFee)),
+          if (!estimate && price.uniqueCode > 0)
+            PriceRow(
+              'Kode unik',
+              '−${rupiah(price.uniqueCode)}',
+              discount: true,
+            ),
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
             child: Divider(color: AppColors.paperLine),
           ),
-          PriceRow('Total', rupiah(b.total), total: true),
+          PriceRow('Total', rupiah(price.total), total: true),
         ],
       ),
     );

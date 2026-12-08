@@ -1,11 +1,12 @@
-import 'package:flutter/material.dart';
+import '../../core/errors.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:provider/provider.dart';
 
 import '../admin_theme.dart';
 import '../admin_widgets.dart';
-import '../data/admin_repository.dart';
 import '../data/auth_service.dart';
 
 /// Halaman masuk admin. Tidak ada pendaftaran: akun admin dibuat manual.
@@ -47,7 +48,7 @@ class _LoginPageState extends State<LoginPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _galat = pesanGalat(e);
+        _galat = errorMessage(e);
         _memproses = false;
       });
     }

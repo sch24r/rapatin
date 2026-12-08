@@ -14,6 +14,7 @@ desktop.ini
 # Rahasia
 .env
 .env.*
+!.env.json.example
 
 # Flutter / Dart
 .dart_tool/
@@ -28,3 +29,4 @@ build/
 /android/app/debug
 /android/app/profile
 /android/app/release
+.env.json

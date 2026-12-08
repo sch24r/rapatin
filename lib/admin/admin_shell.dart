@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:lucide_icons_flutter/lucide_icons_500.dart';
@@ -57,11 +57,43 @@ final _menu = <_Menu>[
     LucideIcons500.wallet,
     (s) => s.pencairanMenunggu.length,
   ),
+  _Menu(
+    '/sengketa',
+    'Sengketa',
+    LucideIcons300.shieldAlert,
+    LucideIcons500.shieldAlert,
+    (s) => s.sengketaTerbuka.length,
+  ),
   const _Menu(
     '/booking',
     'Semua booking',
     LucideIcons300.calendarDays,
     LucideIcons500.calendarDays,
+  ),
+  const _Menu(
+    '/force-majeure',
+    'Force majeure',
+    LucideIcons300.cloudLightning,
+    LucideIcons500.cloudLightning,
+  ),
+  const _Menu('/ulasan', 'Ulasan', LucideIcons300.star, LucideIcons500.star),
+  const _Menu(
+    '/pengguna',
+    'Pengguna',
+    LucideIcons300.users,
+    LucideIcons500.users,
+  ),
+  const _Menu(
+    '/log',
+    'Log aktivitas',
+    LucideIcons300.scrollText,
+    LucideIcons500.scrollText,
+  ),
+  const _Menu(
+    '/pengaturan/pembayaran',
+    'Pengaturan pembayaran',
+    LucideIcons300.qrCode,
+    LucideIcons500.qrCode,
   ),
   _Menu(
     '/chat',

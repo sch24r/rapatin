@@ -1,0 +1,36 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  flutter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Kode generate harus mutakhir
+        run: |
+          dart run build_runner build --delete-conflicting-outputs
+          git diff --exit-code -- 'lib/**/*.g.dart' 'lib/**/*.freezed.dart' || (echo "Jalankan build_runner dan commit hasilnya" && exit 1)
+      - name: seed.sql harus mutakhir
+        run: |
+          flutter test tool/gen_seed.dart
+          git diff --exit-code -- supabase/seed.sql supabase/seed_no_qris.sql
+      - run: flutter analyze
+      - run: flutter test
+      - run: ./scripts/build_web.sh demo
+
+  sql:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bangun image Postgres + pgTAP
+        run: |
+          docker build -t rapatin-pg17-pgtap:latest supabase/local
+      - run: ./scripts/test_sql.sh

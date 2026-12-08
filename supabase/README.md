@@ -1,0 +1,47 @@
+# Supabase — paket skema Rapatin
+
+Paket ini teruji di Postgres sekali pakai (pgTAP). App sudah punya implementasi Supabase di `lib/data/supabase/` (lihat bagian *Menyambungkan app*); implementasi itu **belum pernah dijalankan ke proyek Supabase sungguhan** — hanya pemetaan datanya yang diuji (`test/data/supabase_mappers_test.dart`).
+
+| Berkas | Isi |
+|---|---|
+| `migrations/…01_schema.sql` | enum, tabel (Inggris), constraint (exclusion anti double-booking, kode unik, hash bukti) |
+| `…02_helpers.sql` | peran, jam operasional WIB, QRIS (CRC16/TLV), notifikasi, ketersediaan slot |
+| `…03_rpc_booking.sql` | RPC alur booking, pembayaran, pembatalan, reschedule, check-in, sengketa |
+| `…04_rpc_admin.sql` | payout, QRIS (`set_qris`/`clear_qris`), rekening transfer keluar, verifikasi tempat |
+| `…05_cron.sql` | `run_scheduled_jobs()` + jadwal `pg_cron` tiap menit |
+| `…06_rls.sql` | RLS lengkap + pendaftaran akun + izin fungsi |
+| `…07_storage.sql` | bucket `venue-assets`, `payment-proofs`, `dispute-evidence`, `payout-proofs` |
+| `…08_realtime.sql` | publikasi Realtime |
+| `…09_archive.sql` | "hapus" = arsip: kolom `archived_at`/`dismissed_at`/`deleted_at`, RPC `archive_*`, `dismiss_*`, `delete_account`, guard booking berjalan, RLS riwayat; plus `rate_booking`, `send_support_message`/`mark_support_read`, `set_payout_account`, `force_majeure_bulk`, `venue_favorites`, bucket `avatars`, Realtime tambahan |
+| `seed.sql` | **dibangkitkan** (`flutter test tool/gen_seed.dart`); jangan diedit manual |
+| `tests/database/*.sql` | pgTAP: alur RPC, matriks RLS, job & sengketa, QRIS & jam operasional, arsip & hapus akun |
+| `local/support/` | tiruan skema `auth`/`storage` untuk Postgres biasa (hanya pengujian) |
+
+## Menjalankan
+
+```bash
+./scripts/test_sql.sh              # Docker: migrasi + seed + pgTAP di Postgres sekali pakai
+supabase link --project-ref <ref>  # lalu
+supabase db push                   # kirim migrasi ke Supabase Cloud
+```
+
+`pg_cron` harus aktif (Dashboard → Database → Extensions) agar job terjadwal berjalan. Akun admin dibuat lewat seed atau dashboard dengan `app_metadata.role = 'admin'`.
+
+Aturan bisnis: `docs/booking-rules.md`. Angka yang sama ada di `platform_settings` dan `lib/core/policy/booking_policy.dart`.
+
+
+## Menyambungkan app
+
+1. Buat proyek Supabase, `supabase db push`, lalu jalankan `seed.sql` bila perlu data contoh.
+2. Salin `.env.json.example` → `.env.json` (diabaikan git), isi `SUPABASE_URL` dan `SUPABASE_PUBLISHABLE_KEY`. `USE_DUMMY=false` memilih backend Supabase; `DEMO_MODE=false` mematikan panel dev dan petunjuk akun demo.
+3. Jalankan: `flutter run --dart-define-from-file=.env.json` (penyewa/mitra) atau `flutter run -d chrome -t lib/main_admin.dart --dart-define-from-file=.env.json` (admin).
+4. Auth: bila "Confirm email" aktif, pendaftaran menampilkan pesan "Cek emailmu" (tanpa sesi). Akun admin dibuat manual dengan `app_metadata.role = 'admin'`.
+
+Cara kerja di sisi app:
+- `setupBackend()` (`service_locator.dart`) memilih dummy/Supabase, mengambil selisih jam server (`server_now()`), dan memulihkan sesi (`AuthRepository.restore`). Splash langsung ke beranda sesuai peran bila sesi ada.
+- Semua `DateTime` domain = jam dinding WIB. `baris()` mengubah `timestamptz` dari server ke WIB; parameter waktu ke RPC memakai `wibKeIso`.
+- Galat Postgres/Auth dipetakan ke `RuleViolation`/`ConnectionFailure` (`guard`), memakai teks `raise exception '<kode>'`.
+- Berkas: `SupabaseFileStorage` mengunggah ke `<bucket>/<uid>/<acak>.<ext>` dan menyimpan path itu di kolom. Bucket privat dibaca dengan sesi pengguna (RLS Storage).
+- Realtime: `RealtimeSignal` memicu muat ulang per kelompok tabel; tabel harus ada di publikasi (`…08`, `…09`).
+
+`AdminRepository.load()` membaca tiap tabel per halaman 1000 baris (`range`) sampai habis. Snapshot penuh tetap dimuat ke memori; bila data sudah ratusan ribu baris, pindahkan ringkasan dashboard ke RPC agregat.

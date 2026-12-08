@@ -1,58 +1,51 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/validators.dart';
+
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app.dart';
+import '../../core/bagikan.dart';
+import '../../core/di/service_locator.dart';
+import '../../core/evidence_picker.dart';
+import '../../data/repositories/repositories.dart';
 import '../../core/format.dart';
+import '../../core/policy/booking_policy.dart';
+import '../../core/policy/booking_rules.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
-import '../../core/waktu.dart';
-import '../../data/dummy_data.dart';
-import '../../data/models.dart';
+import '../../domain/booking.dart';
+import '../../domain/enums.dart';
+import '../../domain/venue.dart';
 import '../../widgets/cards.dart';
+import '../shared/ulasan.dart';
 import '../../widgets/common.dart';
+import '../../widgets/live.dart';
 import '../../widgets/slip.dart';
-import '../penyewa/status_screens.dart';
-import 'mitra_shell.dart';
+import '../../widgets/status_style.dart';
+import '../penyewa/payment_screens.dart';
+import 'partner_data.dart';
 
-/// Terima booking + snackbar Urungkan (M04b).
-void terimaBooking(BuildContext context, Booking b) {
-  final semula = b.status;
-  ubahStatusMitra(b.kode, BookingStatus.menungguPembayaran);
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text('${b.organisasi} diterima. Menunggu pembayaran.'),
-        action: SnackBarAction(
-          label: 'Urungkan',
-          onPressed: () => ubahStatusMitra(b.kode, semula),
-        ),
-      ),
-    );
-}
+/// Terima booking + snackbar konfirmasi.
+Future<bool> terimaBooking(BuildContext context, BookingView v) => runAction(
+  context,
+  () => deps.bookings.respond(v.booking.id, accept: true),
+  done: '${v.organizationName} diterima. Menunggu pembayaran.',
+);
 
-/// M06 · Sheet alasan tolak, lalu snackbar Urungkan.
-Future<bool> tolakBooking(BuildContext context, Booking b) async {
-  final alasan = await showModalBottomSheet<String>(
+/// M06 · Sheet alasan tolak (3 alasan baku), lalu kirim.
+Future<bool> tolakBooking(BuildContext context, BookingView v) async {
+  final alasan = await showModalBottomSheet<RejectReason>(
     context: context,
     isScrollControlled: true,
     builder: (_) => const _TolakSheet(),
   );
   if (alasan == null || !context.mounted) return false;
-  final semula = b.status;
-  ubahStatusMitra(b.kode, BookingStatus.ditolak);
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text('Booking ${b.kode} ditolak · $alasan'),
-        action: SnackBarAction(
-          label: 'Urungkan',
-          onPressed: () => ubahStatusMitra(b.kode, semula),
-        ),
-      ),
-    );
-  return true;
+  return runAction(
+    context,
+    () => deps.bookings.respond(v.booking.id, accept: false, reason: alasan),
+    done: 'Booking ${v.code} ditolak · ${alasan.label}',
+  );
 }
 
 class _TolakSheet extends StatefulWidget {
@@ -63,13 +56,12 @@ class _TolakSheet extends StatefulWidget {
 }
 
 class _TolakSheetState extends State<_TolakSheet> {
-  static const _opsi = [
-    'Slot sudah terpakai tamu langsung',
-    'Ruang sedang perbaikan',
-    'Jumlah orang melebihi kapasitas',
-    'Alasan lain',
-  ];
-  String? _pilih;
+  static const _opsi = {
+    RejectReason.full: 'Jadwal sudah penuh / terpakai tamu langsung',
+    RejectReason.closed: 'Tempat tutup di jam itu',
+    RejectReason.event: 'Ada acara lain di tempat',
+  };
+  RejectReason? _pilih;
 
   @override
   Widget build(BuildContext context) {
@@ -102,28 +94,20 @@ class _TolakSheetState extends State<_TolakSheet> {
             style: AppText.body.muted,
           ),
           const SizedBox(height: Gap.x12),
-          RadioGroup<String>(
+          RadioGroup<RejectReason>(
             groupValue: _pilih,
             onChanged: (v) => setState(() => _pilih = v),
             child: Column(
               children: [
-                for (final o in _opsi)
-                  RadioListTile<String>(
-                    value: o,
+                for (final e in _opsi.entries)
+                  RadioListTile<RejectReason>(
+                    value: e.key,
                     contentPadding: EdgeInsets.zero,
-                    title: Text(o, style: AppText.body),
+                    title: Text(e.value, style: AppText.body),
                   ),
               ],
             ),
           ),
-          if (_pilih == 'Alasan lain') ...[
-            const LabeledField(
-              label: 'Tulis alasan',
-              hint: 'Contoh: ada acara internal',
-              maxLines: 2,
-            ),
-            const SizedBox(height: Gap.x12),
-          ],
           const SizedBox(height: Gap.x8),
           Row(
             children: [
@@ -135,7 +119,6 @@ class _TolakSheetState extends State<_TolakSheet> {
               ),
               const SizedBox(width: Gap.x8),
               Expanded(
-                flex: 2,
                 child: FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.danger,
@@ -165,15 +148,21 @@ class BookingMasukTab extends StatefulWidget {
 class _BookingMasukTabState extends State<BookingMasukTab> {
   int _filter = 0;
   static const _filters = <(String, Set<BookingStatus>)>[
-    ('Perlu konfirmasi', {BookingStatus.menungguKonfirmasi}),
+    ('Perlu konfirmasi', {BookingStatus.pendingConfirmation}),
     (
       'Menunggu bayar',
-      {BookingStatus.menungguPembayaran, BookingStatus.menungguVerifikasi},
+      {BookingStatus.awaitingPayment, BookingStatus.awaitingVerification},
     ),
-    ('Lunas', {BookingStatus.lunas}),
+    ('Lunas', {BookingStatus.paid}),
     (
       'Selesai',
-      {BookingStatus.selesai, BookingStatus.ditolak, BookingStatus.dibatalkan},
+      {
+        BookingStatus.completed,
+        BookingStatus.noShow,
+        BookingStatus.rejected,
+        BookingStatus.cancelled,
+        BookingStatus.expired,
+      },
     ),
   ];
 
@@ -181,9 +170,10 @@ class _BookingMasukTabState extends State<BookingMasukTab> {
   Widget build(BuildContext context) {
     return SafeArea(
       bottom: false,
-      child: ValueListenableBuilder(
-        valueListenable: mitraBookings,
-        builder: (context, all, _) {
+      child: ListenableBuilder(
+        listenable: partnerData,
+        builder: (context, _) {
+          final all = partnerData.bookings;
           final list = all
               .where((b) => _filters[_filter].$2.contains(b.status))
               .toList();
@@ -236,15 +226,15 @@ class _BookingMasukTabState extends State<BookingMasukTab> {
                   ),
                   child: BookingMasukCard(
                     booking: b,
-                    onTap: () => Navigator.pushNamed(
+                    onTap: () => navPush(
                       context,
                       Routes.mitraDetailBooking,
-                      arguments: b,
+                      arguments: b.booking.id,
                     ),
-                    onTolak: b.status == BookingStatus.menungguKonfirmasi
+                    onTolak: b.status == BookingStatus.pendingConfirmation
                         ? () => tolakBooking(context, b)
                         : null,
-                    onTerima: b.status == BookingStatus.menungguKonfirmasi
+                    onTerima: b.status == BookingStatus.pendingConfirmation
                         ? () => terimaBooking(context, b)
                         : null,
                   ),
@@ -257,215 +247,759 @@ class _BookingMasukTabState extends State<BookingMasukTab> {
   }
 }
 
-/// M05 & M07 · Detail booking untuk mitra (konfirmasi atau lunas).
+/// M05 & M07 · Detail booking untuk mitra.
 class MitraDetailBookingScreen extends StatelessWidget {
-  const MitraDetailBookingScreen({super.key, required this.booking});
-  final Booking booking;
+  const MitraDetailBookingScreen({super.key, required this.bookingId});
+  final String bookingId;
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder(
-      valueListenable: mitraBookings,
-      builder: (context, all, _) {
-        final b = all.firstWhere(
-          (x) => x.kode == booking.kode,
-          orElse: () => booking,
-        );
-        final perlu = b.status == BookingStatus.menungguKonfirmasi;
-        final lunas = b.status == BookingStatus.lunas;
-        return Scaffold(
-          appBar: const TopBar(title: 'Detail booking'),
-          body: ListView(
-            padding: const EdgeInsets.fromLTRB(Gap.x16, 0, Gap.x16, Gap.x24),
-            children: [
-              Row(
+    return Live<BookingView>(
+      load: () => deps.bookings.byId(bookingId),
+      changes: [deps.bookings.changes],
+      builder: (context, v, reload) => _MitraDetail(view: v, reload: reload),
+    );
+  }
+}
+
+class _MitraDetail extends StatelessWidget {
+  const _MitraDetail({required this.view, required this.reload});
+  final BookingView view;
+  final Future<void> Function() reload;
+
+  Booking get b => view.booking;
+
+  Dispute? get _renterDispute {
+    for (final d in view.disputes) {
+      if (d.reporterRole == UserRole.renter) return d;
+    }
+    return null;
+  }
+
+  Dispute? get _myDispute {
+    for (final d in view.disputes) {
+      if (d.reporterRole == UserRole.partner) return d;
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = appNow();
+    final perlu = view.status == BookingStatus.pendingConfirmation;
+    final lunas = view.status == BookingStatus.paid;
+    final price = b.price;
+    final showDev = deps.config.demoMode && deps.backend != null;
+    final reschedule = view.reschedule;
+    final disputeOpen = BookingRules.isDisputeWindowOpen(
+      now,
+      b.startsAt,
+      b.endsAt,
+    );
+    return Scaffold(
+      appBar: const TopBar(title: 'Detail booking'),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(Gap.x16, 0, Gap.x16, Gap.x24),
+        children: [
+          KodeHeader(kode: view.code, status: StatusStyle.ofView(view)),
+          const SizedBox(height: Gap.x16),
+          if (perlu) ...[
+            InfoBanner(
+              tone: BannerTone.warning,
+              title: 'Balas sebelum ${tanggalJam(b.responseDeadline)}',
+              message:
+                  'Batas ${BookingPolicy.partnerResponseBusinessMinutes} menit jam buka. Kalau diam, booking kedaluwarsa dan panitia mencari tempat lain.',
+              trailing: Countdown(
+                start: sisaWaktu(b.responseDeadline),
+                style: AppText.monoCode.copyWith(fontSize: 15),
+              ),
+            ),
+            const SizedBox(height: Gap.x16),
+          ],
+          if (lunas) ...[
+            SlipReservasi(booking: view, cap: SlipCap.lunas, compact: true),
+            const SizedBox(height: Gap.x16),
+          ] else
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Text('Kode ${b.kode}', style: AppText.body.muted),
+                  Text(view.organizationName, style: AppText.h2),
+                  Text(
+                    b.eventName,
+                    style: AppText.caption.copyWith(fontSize: 13),
                   ),
-                  StatusBadge(b.status),
+                  const SizedBox(height: Gap.x12),
+                  const Divider(),
+                  const SizedBox(height: Gap.x8),
+                  _Baris(
+                    LucideIcons300.armchair,
+                    'Ruang',
+                    '${view.room.name} · ${view.room.capacityLabel}',
+                  ),
+                  _Baris(
+                    LucideIcons300.users,
+                    'Jumlah',
+                    '${b.guestCount} orang',
+                  ),
+                  _Baris(
+                    LucideIcons300.calendar,
+                    'Tanggal',
+                    tanggalPendek(b.startsAt),
+                  ),
+                  _Baris(
+                    LucideIcons300.clock,
+                    'Jam',
+                    '${jamRentang(b.startsAt, b.endsAt)} (${_durasi(b)})',
+                  ),
+                  _Baris(LucideIcons300.user, 'PIC', view.renterName),
                 ],
               ),
-              const SizedBox(height: Gap.x16),
-              if (perlu) ...[
-                const InfoBanner(
-                  tone: BannerTone.warning,
-                  title: 'Balas dalam 15 menit',
-                  message:
-                      'Kalau tidak dibalas, panitia bisa mencari tempat lain.',
-                ),
-                const SizedBox(height: Gap.x16),
-              ],
-              if (lunas) ...[
-                SlipReservasi(booking: b, cap: SlipCap.lunas, compact: true),
-                const SizedBox(height: Gap.x16),
-              ] else
-                AppCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(b.organisasi, style: AppText.h2),
-                      Text(
-                        b.acara,
-                        style: AppText.caption.copyWith(fontSize: 13),
-                      ),
-                      const SizedBox(height: Gap.x12),
-                      const Divider(),
-                      const SizedBox(height: Gap.x8),
-                      _Baris(
-                        LucideIcons300.armchair,
-                        'Ruang',
-                        '${b.room.nama} · ${b.room.kapasitas}',
-                      ),
-                      _Baris(
-                        LucideIcons300.users,
-                        'Jumlah',
-                        '${b.orang} orang',
-                      ),
-                      _Baris(
-                        LucideIcons300.calendar,
-                        'Tanggal',
-                        tanggalPendek(b.tanggal),
-                      ),
-                      _Baris(
-                        LucideIcons300.clock,
-                        'Jam',
-                        '${jam(b.jamMulai)}–${jam(b.jamSelesai)} (${b.durasi} jam)',
-                      ),
-                      _Baris(
-                        LucideIcons300.user,
-                        'PIC',
-                        'Alden · 0812 •••• 4407',
-                      ),
-                    ],
+            ),
+          if (b.notes != null && b.notes!.isNotEmpty) ...[
+            const SizedBox(height: Gap.x12),
+            AppCard(
+              color: AppColors.surfaceMuted,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    LucideIcons300.messageCircle,
+                    size: 20,
+                    color: AppColors.primary,
                   ),
-                ),
-              if (b.catatan != null) ...[
-                const SizedBox(height: Gap.x12),
-                AppCard(
-                  color: AppColors.surfaceMuted,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(
-                        LucideIcons300.messageCircle,
-                        size: 20,
-                        color: AppColors.primary,
-                      ),
-                      const SizedBox(width: Gap.x12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Catatan panitia',
-                              style: AppText.label.tint(AppColors.textMuted),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(b.catatan!, style: AppText.body),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: Gap.x16),
-              Container(
-                padding: const EdgeInsets.all(Gap.x16),
-                decoration: BoxDecoration(
-                  color: AppColors.paper,
-                  borderRadius: Radii.lgAll,
-                ),
-                child: Column(
-                  children: [
-                    Row(
+                  const SizedBox(width: Gap.x12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Text(
-                            'PENERIMAAN MITRA',
-                            style: AppText.monoLabel,
-                          ),
+                        Text(
+                          'Catatan panitia',
+                          style: AppText.label.tint(AppColors.textMuted),
                         ),
+                        const SizedBox(height: 2),
+                        Text(b.notes!, style: AppText.body),
                       ],
                     ),
-                    const SizedBox(height: Gap.x8),
-                    PriceRow(
-                      'Sewa ruang · ${b.durasi} jam',
-                      b.sewa == 0 ? 'Gratis' : rupiah(b.sewa),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: Gap.x16),
+          Container(
+            padding: const EdgeInsets.all(Gap.x16),
+            decoration: BoxDecoration(
+              color: AppColors.paper,
+              borderRadius: Radii.lgAll,
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('PENERIMAAN MITRA', style: AppText.monoLabel),
                     ),
-                    PriceRow(
-                      'Min. order · ${b.orang} orang',
-                      rupiah(b.minOrder),
-                    ),
-                    if (b.diskon > 0)
-                      PriceRow(
-                        'Diskon jam sepi',
-                        '−${rupiah(b.diskon)}',
-                        discount: true,
-                      ),
-                    PriceRow('Pendapatan kotor', rupiah(b.kotor)),
-                    PriceRow(
-                      'Fee Rapatin (flat)',
-                      '−${rupiah(Booking.feeMitra)}',
-                      discount: true,
-                    ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 6),
-                      child: Divider(color: AppColors.paperLine),
-                    ),
-                    PriceRow('Kamu terima', rupiah(b.bersih), total: true),
                   ],
                 ),
+                const SizedBox(height: Gap.x8),
+                PriceRow(
+                  'Sewa ruang · ${_durasi(b)}',
+                  b.roomFee == 0 ? 'Gratis' : rupiah(b.roomFee),
+                ),
+                PriceRow(
+                  'Min. order · ${b.guestCount} orang',
+                  rupiah(b.minOrderTotal),
+                ),
+                if (b.discount > 0)
+                  PriceRow(
+                    'Diskon jam sepi',
+                    '−${rupiah(b.discount)}',
+                    discount: true,
+                  ),
+                PriceRow('Pendapatan kotor', rupiah(price.gross)),
+                PriceRow(
+                  'Fee Rapatin (flat)',
+                  '−${rupiah(BookingPolicy.partnerFee)}',
+                  discount: true,
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 6),
+                  child: Divider(color: AppColors.paperLine),
+                ),
+                PriceRow('Kamu terima', rupiah(price.net), total: true),
+              ],
+            ),
+          ),
+          if (lunas) ...[
+            const SizedBox(height: Gap.x16),
+            InfoBanner(
+              tone: BannerTone.success,
+              icon: LucideIcons300.wallet,
+              title: 'Dana cair setelah acara',
+              message: BookingPolicy.copy.payoutPolicy,
+            ),
+            const SizedBox(height: Gap.x12),
+            _lunasAksi(context, now, disputeOpen),
+          ],
+          // Hanya sebelum penyewa mengirim bukti: setelah itu uangnya mungkin
+          // sudah ditransfer dan harus diputuskan admin.
+          if (view.status == BookingStatus.awaitingPayment) ...[
+            const SizedBox(height: Gap.x16),
+            OutlinedButton.icon(
+              onPressed: () => _cancel(context),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.danger,
               ),
-              if (lunas) ...[
-                const SizedBox(height: Gap.x16),
-                InfoBanner(
-                  tone: BannerTone.success,
-                  icon: LucideIcons300.wallet,
-                  title: 'Dana cair setelah masa pembatalan',
+              icon: const Icon(LucideIcons300.calendarX, size: 18),
+              label: const Text('Batalkan booking'),
+            ),
+          ],
+          if (view.status == BookingStatus.completed ||
+              view.status == BookingStatus.noShow) ...[
+            const SizedBox(height: Gap.x16),
+            if (disputeOpen && _myDispute == null) _reportGuestButton(context),
+            if (view.rating case final r?) ...[
+              const SizedBox(height: Gap.x16),
+              Text('Ulasan penyewa', style: AppText.h3),
+              const SizedBox(height: Gap.x8),
+              if (r.hiddenAt != null)
+                const InfoBanner(
+                  tone: BannerTone.warning,
                   message:
-                      'Paling cepat ${tanggalJam(Demo.batasPembatalan(b, Demo.lunasContoh(b)))} '
-                      'ke BCA ••4821. Min. order dibayar penuh di aplikasi, jadi panitia tinggal makan.',
+                      'Ulasan ini disembunyikan admin dari halaman tempat.',
+                ),
+              KartuUlasan(
+                ulasan: VenueReview(
+                  bookingId: b.id,
+                  value: r.value,
+                  labels: r.labels,
+                  comment: r.comment,
+                  reviewerName: r.anonymous
+                      ? maskNama(view.renterName)
+                      : view.renterName,
+                  anonymous: r.anonymous,
+                  reply: r.reply,
+                  repliedAt: r.repliedAt,
+                  createdAt: r.createdAt,
+                ),
+                onBalas: r.hiddenAt != null
+                    ? null
+                    : () async {
+                        final u = VenueReview(
+                          bookingId: b.id,
+                          value: r.value,
+                          comment: r.comment,
+                          reviewerName: r.anonymous
+                              ? maskNama(view.renterName)
+                              : view.renterName,
+                          reply: r.reply,
+                          createdAt: r.createdAt,
+                        );
+                        final teks = await showBalasUlasan(context, u);
+                        if (teks == null || !context.mounted) return;
+                        final ok = await runAction(
+                          context,
+                          () => deps.venues.replyReview(b.id, teks),
+                          done: teks.isEmpty
+                              ? 'Balasan dihapus.'
+                              : 'Balasan terkirim.',
+                        );
+                        if (ok) await reload();
+                      },
+              ),
+            ],
+          ],
+          if (reschedule != null &&
+              reschedule.status == RescheduleStatus.pending) ...[
+            const SizedBox(height: Gap.x16),
+            InfoBanner(
+              tone: BannerTone.warning,
+              icon: LucideIcons300.calendarClock,
+              title: 'Penyewa minta ubah jadwal',
+              message:
+                  '${tanggalJam(reschedule.oldStartsAt)} → ${tanggalJam(reschedule.newStartsAt)}. '
+                  'Jawab sebelum ${tanggalJam(reschedule.responseDeadline)}; kalau diam, jadwal lama tetap.',
+            ),
+            const SizedBox(height: Gap.x8),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => runAction(
+                      context,
+                      () => deps.bookings.respondReschedule(
+                        reschedule.id,
+                        approve: false,
+                      ),
+                      done: 'Permintaan ditolak. Jadwal lama tetap.',
+                    ),
+                    child: const Text('Tolak'),
+                  ),
+                ),
+                const SizedBox(width: Gap.x8),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () => runAction(
+                      context,
+                      () => deps.bookings.respondReschedule(
+                        reschedule.id,
+                        approve: true,
+                      ),
+                      done: 'Jadwal diubah.',
+                    ),
+                    child: const Text('Setujui'),
+                  ),
                 ),
               ],
+            ),
+          ],
+          if (_renterDispute != null) ...[
+            const SizedBox(height: Gap.x16),
+            _DisputeSection(dispute: _renterDispute!, bookingCode: view.code),
+          ],
+          if (_myDispute != null) ...[
+            const SizedBox(height: Gap.x16),
+            InfoBanner(
+              icon: LucideIcons300.triangleAlert,
+              tone: _myDispute!.status == DisputeStatus.resolved
+                  ? BannerTone.success
+                  : BannerTone.warning,
+              title: 'Laporanmu',
+              message: _myDispute!.status == DisputeStatus.resolved
+                  ? 'Dicatat admin: ${_myDispute!.outcome?.label ?? '-'}. Tidak ada dana yang berpindah.'
+                  : 'Laporan tercatat. Admin menindaklanjuti; dana tidak ditahan.',
+            ),
+          ],
+          if (showDev) ...[
+            const SizedBox(height: Gap.x24),
+            _MitraDev(booking: b, onChanged: reload),
+          ],
+        ],
+      ),
+      bottomNavigationBar: perlu
+          ? BottomActionBar(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.danger,
+                      ),
+                      onPressed: () async {
+                        if (await tolakBooking(context, view) &&
+                            context.mounted) {
+                          Navigator.pop(context);
+                        }
+                      },
+                      child: const Text('Tolak'),
+                    ),
+                  ),
+                  const SizedBox(width: Gap.x12),
+                  Expanded(
+                    flex: 2,
+                    child: FilledButton(
+                      onPressed: () async {
+                        if (await terimaBooking(context, view) &&
+                            context.mounted) {
+                          Navigator.pop(context);
+                        }
+                      },
+                      child: const Text('Terima booking'),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : null,
+    );
+  }
+
+  static String _durasi(Booking b) {
+    final m = b.durationMinutes;
+    final j = m ~/ 60;
+    final r = m % 60;
+    return r == 0 ? '$j jam' : '$j jam $r menit';
+  }
+
+  Widget _lunasAksi(BuildContext context, DateTime now, bool disputeOpen) {
+    final opens = BookingRules.checkInOpensAt(b.startsAt);
+    final canCheckIn = !now.isBefore(opens) && b.checkedInAt == null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (b.checkedInAt != null)
+          InfoBanner(
+            tone: BannerTone.success,
+            title: 'Sudah check-in',
+            message: 'Tamu datang pukul ${jamMenit(b.checkedInAt!)}.',
+          )
+        else
+          FilledButton.icon(
+            onPressed: canCheckIn
+                ? () => runAction(
+                    context,
+                    () => deps.bookings.checkIn(view.code),
+                    done: 'Check-in ${view.code} dicatat.',
+                  )
+                : null,
+            icon: const Icon(LucideIcons300.logIn, size: 18),
+            label: Text(
+              canCheckIn
+                  ? 'Check-in tamu'
+                  : 'Check-in dibuka ${tanggalJam(opens)}',
+            ),
+          ),
+        const SizedBox(height: Gap.x8),
+        OutlinedButton.icon(
+          onPressed: () => bagikanTeks(
+            context,
+            teksBooking(view),
+            subjek: 'Slip reservasi ${view.code}',
+          ),
+          icon: const Icon(LucideIcons300.share2, size: 18),
+          label: const Text('Bagikan slip'),
+        ),
+        const SizedBox(height: Gap.x8),
+        OutlinedButton.icon(
+          onPressed: () => _cancel(context),
+          style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+          icon: const Icon(LucideIcons300.calendarX, size: 18),
+          label: const Text('Batalkan sepihak'),
+        ),
+        if (disputeOpen && _myDispute == null) ...[
+          const SizedBox(height: Gap.x8),
+          _reportGuestButton(context),
+        ],
+      ],
+    );
+  }
+
+  Widget _reportGuestButton(BuildContext context) => OutlinedButton.icon(
+    onPressed: () async {
+      final r = await showDialog<({String text, List<EvidenceFile> files})>(
+        context: context,
+        builder: (_) => const _EvidenceDialog(
+          title: 'Laporkan masalah penyewa',
+          hint: 'Mis. kerusakan, tamu melebihi kapasitas (min. 10 karakter)',
+          action: 'Kirim laporan',
+          note: 'Laporan hanya dicatat admin sebagai catatan/peringatan. Tidak ada dana yang ditahan atau dipotong.',
+          minPhotos: BookingPolicy.disputeMinPhotos,
+        ),
+      );
+      if (r == null || !context.mounted) return;
+      await runAction(
+        context,
+        () => deps.bookings.openDispute(b.id, r.text, r.files),
+        done: 'Laporan dicatat.',
+      );
+    },
+    icon: const Icon(LucideIcons300.triangleAlert, size: 18),
+    label: const Text('Laporkan masalah penyewa'),
+  );
+
+  Future<void> _cancel(BuildContext context) async {
+    final sudahLunas = view.status == BookingStatus.paid;
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (_) => _TextDialog(
+        title: 'Batalkan booking ${view.code}?',
+        hint: 'Alasan pembatalan (wajib)',
+        action: 'Ya, batalkan',
+        danger: true,
+        note: sudahLunas
+            ? 'Penyewa menerima refund 100% (${rupiah(b.totalAmount)}). Kamu mendapat penalti dan dana booking ini tidak dicairkan. ${BookingPolicy.copy.partnerCancelPolicy}'
+            : 'Booking ini belum lunas, jadi tidak ada refund dan tidak ada penalti. Slot dibuka kembali dan penyewa diberi tahu.',
+      ),
+    );
+    if (reason == null || !context.mounted) return;
+    await runAction(
+      context,
+      () => deps.bookings.cancelAsPartner(b.id, reason),
+      done: sudahLunas
+          ? 'Booking dibatalkan. Penalti tercatat.'
+          : 'Booking dibatalkan.',
+    );
+  }
+}
+
+class _DisputeSection extends StatelessWidget {
+  const _DisputeSection({required this.dispute, required this.bookingCode});
+  final Dispute dispute;
+  final String bookingCode;
+
+  @override
+  Widget build(BuildContext context) {
+    final resolved = dispute.status == DisputeStatus.resolved;
+    final responded = dispute.partnerResponse != null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InfoBanner(
+          tone: resolved ? BannerTone.success : BannerTone.danger,
+          icon: LucideIcons300.triangleAlert,
+          title: resolved
+              ? 'Sengketa diputuskan'
+              : 'Penyewa melaporkan masalah',
+          message: resolved
+              ? '${dispute.outcome?.label ?? '-'}${dispute.adminNote != null ? '\n${dispute.adminNote}' : ''}'
+              : '"${dispute.description}" · ${dispute.evidencePaths.length} foto. '
+                    'Dana ditahan. ${responded ? 'Tanggapanmu sudah dikirim; admin memutuskan sebelum ${tanggalJam(dispute.adminDeadline)}.' : 'Tanggapi sebelum ${tanggalJam(dispute.partnerDeadline)}.'}',
+        ),
+        if (!resolved && !responded) ...[
+          const SizedBox(height: Gap.x8),
+          FilledButton(
+            onPressed: () async {
+              final r =
+                  await showDialog<({String text, List<EvidenceFile> files})>(
+                    context: context,
+                    builder: (_) => const _EvidenceDialog(
+                      title: 'Tanggapi laporan',
+                      hint: 'Jelaskan versimu (min. 10 karakter)',
+                      action: 'Kirim tanggapan',
+                      note: 'Tanggapan dan bukti dibaca admin sebelum memutuskan.',
+                    ),
+                  );
+              if (r == null || !context.mounted) return;
+              await runAction(
+                context,
+                () => deps.bookings.respondDispute(dispute.id, r.text, r.files),
+                done: 'Tanggapan terkirim.',
+              );
+            },
+            child: const Text('Tanggapi laporan'),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Dialog satu kolom teks (min. 10 karakter) dengan catatan.
+class _TextDialog extends StatefulWidget {
+  const _TextDialog({
+    required this.title,
+    required this.hint,
+    required this.action,
+    this.note,
+    this.danger = false,
+  });
+  final String title;
+  final String hint;
+  final String action;
+  final String? note;
+  final bool danger;
+
+  @override
+  State<_TextDialog> createState() => _TextDialogState();
+}
+
+class _TextDialogState extends State<_TextDialog> {
+  final _c = TextEditingController();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.card,
+      title: Text(widget.title, style: AppText.h2),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (widget.note != null) ...[
+            Text(widget.note!, style: AppText.body.muted),
+            const SizedBox(height: Gap.x12),
+          ],
+          TextField(
+            controller: _c,
+            maxLines: 3,
+            decoration: InputDecoration(hintText: widget.hint),
+            onChanged: (_) => setState(() {}),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        TextButton(
+          onPressed: Validators.reasonOk(_c.text)
+              ? () => Navigator.pop(context, _c.text.trim())
+              : null,
+          style: widget.danger
+              ? TextButton.styleFrom(foregroundColor: AppColors.danger)
+              : null,
+          child: Text(widget.action),
+        ),
+      ],
+    );
+  }
+}
+
+/// Dialog teks (min. 10 karakter) + foto bukti opsional/wajib.
+class _EvidenceDialog extends StatefulWidget {
+  const _EvidenceDialog({
+    required this.title,
+    required this.hint,
+    required this.action,
+    this.note,
+    this.minPhotos = 0,
+  });
+  final String title;
+  final String hint;
+  final String action;
+  final String? note;
+  final int minPhotos;
+
+  @override
+  State<_EvidenceDialog> createState() => _EvidenceDialogState();
+}
+
+class _EvidenceDialogState extends State<_EvidenceDialog> {
+  final _c = TextEditingController();
+  final _files = <EvidenceFile>[];
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Future<void> _tambah() async {
+    if (_files.length >= BookingPolicy.disputeMaxPhotos) return;
+    final f = await pickEvidence(context);
+    if (f != null && mounted) setState(() => _files.add(f));
+  }
+
+  bool get _siap =>
+      Validators.reasonOk(_c.text) && _files.length >= widget.minPhotos;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.card,
+      title: Text(widget.title, style: AppText.h2),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (widget.note != null) ...[
+              Text(widget.note!, style: AppText.body.muted),
+              const SizedBox(height: Gap.x12),
+            ],
+            TextField(
+              controller: _c,
+              maxLines: 3,
+              decoration: InputDecoration(hintText: widget.hint),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: Gap.x12),
+            Text(
+              'Foto bukti (${_files.length}/${BookingPolicy.disputeMaxPhotos})'
+              '${widget.minPhotos > 0 ? ' · minimal ${widget.minPhotos}' : ''}',
+              style: AppText.bodyMedium,
+            ),
+            const SizedBox(height: Gap.x8),
+            Wrap(
+              spacing: Gap.x8,
+              runSpacing: Gap.x8,
+              children: [
+                for (final (i, f) in _files.indexed)
+                  Chip(
+                    label: Text(f.name, overflow: TextOverflow.ellipsis),
+                    onDeleted: () => setState(() => _files.removeAt(i)),
+                  ),
+                if (_files.length < BookingPolicy.disputeMaxPhotos)
+                  ActionChip(
+                    avatar: const Icon(LucideIcons300.imagePlus, size: 16),
+                    label: const Text('Tambah foto'),
+                    onPressed: _tambah,
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        TextButton(
+          onPressed: _siap
+              ? () => Navigator.pop(context, (
+                  text: _c.text.trim(),
+                  files: List.of(_files),
+                ))
+              : null,
+          child: Text(widget.action),
+        ),
+      ],
+    );
+  }
+}
+
+class _MitraDev extends StatelessWidget {
+  const _MitraDev({required this.booking, required this.onChanged});
+  final Booking booking;
+  final Future<void> Function() onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget btn(String label, Duration Function() by) => OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 40),
+        textStyle: AppText.label,
+      ),
+      onPressed: () async {
+        deps.backend!.advance(by());
+        await onChanged();
+      },
+      child: Text(label),
+    );
+    return Container(
+      padding: const EdgeInsets.all(Gap.x12),
+      decoration: BoxDecoration(
+        borderRadius: Radii.mdAll,
+        border: Border.all(color: AppColors.border),
+        color: AppColors.surfaceMuted,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('DEV · JAM ${tanggalJam(appNow())}', style: AppText.monoLabel),
+          const SizedBox(height: Gap.x8),
+          Wrap(
+            spacing: Gap.x8,
+            runSpacing: Gap.x8,
+            children: [
+              btn('+30 menit', () => const Duration(minutes: 30)),
+              btn('+1 jam', () => const Duration(hours: 1)),
+              btn('+1 hari', () => const Duration(days: 1)),
+              btn(
+                'Ke 10 mnt sebelum mulai',
+                () => booking.startsAt
+                    .subtract(const Duration(minutes: 10))
+                    .difference(appNow()),
+              ),
+              btn(
+                'Ke akhir acara +1 mnt',
+                () => booking.endsAt
+                    .add(const Duration(minutes: 1))
+                    .difference(appNow()),
+              ),
             ],
           ),
-          bottomNavigationBar: perlu
-              ? BottomActionBar(
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.danger,
-                          ),
-                          onPressed: () async {
-                            if (await tolakBooking(context, b) &&
-                                context.mounted) {
-                              Navigator.pop(context);
-                            }
-                          },
-                          child: const Text('Tolak'),
-                        ),
-                      ),
-                      const SizedBox(width: Gap.x12),
-                      Expanded(
-                        flex: 2,
-                        child: FilledButton(
-                          onPressed: () {
-                            terimaBooking(context, b);
-                            Navigator.pop(context);
-                          },
-                          child: const Text('Terima booking'),
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              : null,
-        );
-      },
+        ],
+      ),
     );
   }
 }
@@ -499,66 +1033,85 @@ class _Baris extends StatelessWidget {
   }
 }
 
-/// M16 · Notifikasi Mitra.
-class MitraNotifikasiScreen extends StatelessWidget {
-  const MitraNotifikasiScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: const TopBar(title: 'Notifikasi'),
-      body: NotifList(
-        items: notifMitra,
-        onTap: (i) {
-          if (i == 2) {
-            Navigator.pushNamed(context, Routes.mitraPendapatan);
-          } else if (i < 2) {
-            Navigator.pushNamed(
-              context,
-              Routes.mitraDetailBooking,
-              arguments: bookingMitra[i == 0 ? 1 : 2],
-            );
-          }
-        },
-      ),
-    );
-  }
-}
-
-/// M08 · Jadwal per ruang + M09 blokir slot.
+/// M08 · Jadwal per ruang (grid 30 menit) + M09 blokir slot.
 class JadwalTab extends StatefulWidget {
-  const JadwalTab({super.key, required this.rooms});
-  final List<Room> rooms;
+  const JadwalTab({super.key});
 
   @override
   State<JadwalTab> createState() => _JadwalTabState();
 }
 
 class _JadwalTabState extends State<JadwalTab> {
-  DateTime _hari = tanggalAcara;
+  late DateTime _hari = DateUtils.dateOnly(appNow());
 
-  /// (selisih hari dari hari ini, ruang, jam) yang diblokir mitra.
-  final _blokir = <(int, Object, int)>{(3, 'Privat', 12)};
-
-  int get _h => Demo.selisihHari(_hari);
-
-  static const _tamu = 'Tamu';
-
-  // Slot terisi per tanggal dan ruang (jam mulai → label).
-  Map<int, String> _isi(Object ruang) => switch ((_h, ruang)) {
-    (2, 'Privat') => {18: 'UKM Foto', 19: 'UKM Foto'},
-    (2, 'Reguler') => {19: _tamu, 20: _tamu},
-    (3, 'VIP') => {19: 'BEM FT', 20: 'BEM FT'},
-    (3, 'Reguler') => {12: _tamu, 13: _tamu},
-    (4, 'Reguler') => {15: 'HIMA IF', 16: 'HIMA IF'},
-    (5, 'VIP') => {10: 'Himatika', 11: 'Himatika'},
-    (6, 'Privat') => {13: _tamu},
-    _ => {},
-  };
+  /// Isi slot [t, t+30) untuk ruang: nama booking, 'Diblokir', atau null.
+  ({String label, bool rapatin})? _isi(Room r, DateTime t) {
+    final end = t.add(const Duration(minutes: BookingPolicy.slotMinutes));
+    for (final v in partnerData.bookings) {
+      final b = v.booking;
+      if (v.room.id == r.id &&
+          b.status.holdsSlot &&
+          b.startsAt.isBefore(end) &&
+          t.isBefore(b.endsAt)) {
+        return (label: v.organizationName, rapatin: true);
+      }
+    }
+    for (final bl in partnerData.blocks) {
+      if (bl.roomId != r.id) continue;
+      if (bl.weeklyRepeat) {
+        final s = bl.startsAt;
+        if (s.weekday == t.weekday) {
+          final from = t.year * 10000 + t.month * 100 + t.day;
+          final sm = s.hour * 60 + s.minute;
+          final em = bl.endsAt.hour * 60 + bl.endsAt.minute;
+          final tm = t.hour * 60 + t.minute;
+          if (from >= s.year * 10000 + s.month * 100 + s.day &&
+              tm >= sm &&
+              tm < em) {
+            return (label: bl.reason ?? 'Diblokir', rapatin: false);
+          }
+        }
+      } else if (bl.startsAt.isBefore(end) && t.isBefore(bl.endsAt)) {
+        return (label: bl.reason ?? 'Diblokir', rapatin: false);
+      }
+    }
+    return null;
+  }
 
   @override
-  Widget build(BuildContext context) {
-    final hari = List.generate(7, Demo.hari);
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: partnerData,
+    builder: (context, _) => DataGate(
+      loading: partnerData.loading,
+      error: partnerData.error,
+      hasData: partnerData.hasData,
+      onRetry: partnerData.refresh,
+      builder: _content,
+    ),
+  );
+
+  Widget _content(BuildContext context) {
+    final venue = partnerData.venue;
+    if (venue == null) {
+      return const SafeArea(
+        child: EmptyState(
+          icon: LucideIcons300.store,
+          title: 'Belum ada tempat',
+          message: 'Daftarkan tempatmu dulu untuk melihat jadwal.',
+        ),
+      );
+    }
+    final rooms = venue.rooms.where((r) => r.isActive).toList();
+    final today = DateUtils.dateOnly(appNow());
+    final hari = List.generate(7, (i) => today.add(Duration(days: i)));
+    final slots = <DateTime>[
+      for (
+        var m = venue.openMinute;
+        m + BookingPolicy.slotMinutes <= venue.closeMinute;
+        m += BookingPolicy.slotMinutes
+      )
+        _hari.add(Duration(minutes: m)),
+    ];
     return SafeArea(
       bottom: false,
       child: ListView(
@@ -571,9 +1124,9 @@ class _JadwalTabState extends State<JadwalTab> {
                 Expanded(child: Text('Jadwal', style: AppText.h1)),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-                  onPressed: widget.rooms.isEmpty
+                  onPressed: rooms.isEmpty
                       ? null
-                      : () => _blokirSheet(context),
+                      : () => _blokirSheet(context, rooms),
                   icon: const Icon(LucideIcons300.ban, size: 18),
                   label: const Text('Blokir slot'),
                 ),
@@ -630,8 +1183,6 @@ class _JadwalTabState extends State<JadwalTab> {
           const SizedBox(height: Gap.x16),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: Gap.x16),
-            // Legenda satu baris; contoh warnanya berbentuk slot (lebar),
-            // bukan kotak kecil, supaya tidak terbaca sebagai checkbox.
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
@@ -654,75 +1205,111 @@ class _JadwalTabState extends State<JadwalTab> {
               ),
             ),
           ),
-          for (final r in widget.rooms) ...[
+          if (venue.closedWeekdays.contains(_hari.weekday))
+            const Padding(
+              padding: EdgeInsets.all(Gap.x16),
+              child: InfoBanner(
+                tone: BannerTone.warning,
+                message: 'Tempat tutup di hari ini.',
+              ),
+            )
+          else
+            for (final r in rooms) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  Gap.x16,
+                  Gap.x20,
+                  Gap.x16,
+                  Gap.x8,
+                ),
+                child: Text(
+                  'Ruang ${r.name} · ${r.capacityLabel}',
+                  style: AppText.h3,
+                ),
+              ),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: Gap.x16),
+                itemCount: slots.length,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 4,
+                  mainAxisExtent: 56,
+                  mainAxisSpacing: 6,
+                  crossAxisSpacing: 6,
+                ),
+                itemBuilder: (_, i) {
+                  final t = slots[i];
+                  final isi = _isi(r, t);
+                  final rapatin = isi?.rapatin ?? false;
+                  final bg = rapatin
+                      ? AppColors.primarySoft
+                      : (isi != null ? AppColors.neutralSoft : AppColors.card);
+                  final border = rapatin
+                      ? AppColors.primary
+                      : (isi != null
+                            ? AppColors.neutralSoft
+                            : AppColors.border);
+                  return Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    decoration: BoxDecoration(
+                      color: bg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: border),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(jamMenit(t), style: AppText.label),
+                        if (isi != null)
+                          Text(
+                            isi.label,
+                            style: AppText.caption.copyWith(
+                              fontSize: 11,
+                              color: rapatin
+                                  ? AppColors.primary
+                                  : AppColors.textMuted,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
+          if (partnerData.blocks.isNotEmpty) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 Gap.x16,
-                Gap.x20,
+                Gap.x24,
                 Gap.x16,
                 Gap.x8,
               ),
-              child: Text(
-                'Ruang ${r.nama} · ${r.kapasitas}',
-                style: AppText.h3,
-              ),
+              child: Text('Slot diblokir', style: AppText.h3),
             ),
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: Gap.x16),
-              itemCount: 12,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 4,
-                mainAxisExtent: 56,
-                mainAxisSpacing: 6,
-                crossAxisSpacing: 6,
+            for (final bl in partnerData.blocks)
+              ListTile(
+                title: Text(
+                  '${bl.reason ?? 'Diblokir'} · ${bl.weeklyRepeat ? 'tiap ${namaHari[bl.startsAt.weekday - 1]}' : tanggalPendek(bl.startsAt)}',
+                  style: AppText.bodyMedium,
+                ),
+                subtitle: Text(
+                  '${jamRentang(bl.startsAt, bl.endsAt)} · ${venue.rooms.where((r) => r.id == bl.roomId).firstOrNull?.name ?? ''}',
+                  style: AppText.caption,
+                ),
+                trailing: IconButton(
+                  tooltip: 'Buka blokir',
+                  icon: const Icon(LucideIcons300.trash2, size: 18),
+                  onPressed: () => runAction(
+                    context,
+                    () => deps.venues.removeBlock(bl.id),
+                    done: 'Blokir dibuka.',
+                  ),
+                ),
               ),
-              itemBuilder: (_, i) {
-                final h = 10 + i;
-                final isi = _isi(r.idJadwal)[h];
-                final blok = _blokir.contains((_h, r.idJadwal, h));
-                final rapatin = isi != null && isi != _tamu;
-                final bg = rapatin
-                    ? AppColors.primarySoft
-                    : (isi != null || blok
-                          ? AppColors.neutralSoft
-                          : AppColors.card);
-                final border = rapatin
-                    ? AppColors.primary
-                    : (isi != null || blok
-                          ? AppColors.neutralSoft
-                          : AppColors.border);
-                final ket = blok ? 'Diblokir' : isi;
-                return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  decoration: BoxDecoration(
-                    color: bg,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: border),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(jam(h), style: AppText.label),
-                      if (ket != null)
-                        Text(
-                          ket,
-                          style: AppText.caption.copyWith(
-                            fontSize: 11,
-                            color: rapatin
-                                ? AppColors.primary
-                                : AppColors.textMuted,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                    ],
-                  ),
-                );
-              },
-            ),
           ],
         ],
       ),
@@ -746,16 +1333,23 @@ class _JadwalTabState extends State<JadwalTab> {
     ],
   );
 
-  Future<void> _blokirSheet(BuildContext context) async {
-    var ruang = widget.rooms.first;
-    var mulai = 14;
-    var sampai = 16;
+  Future<void> _blokirSheet(BuildContext context, List<Room> rooms) async {
+    var ruang = rooms.first;
+    var mulai = 14 * 60;
+    var sampai = 16 * 60;
+    var tiapPekan = false;
+    final ket = TextEditingController();
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => Padding(
-          padding: const EdgeInsets.fromLTRB(Gap.x20, 0, Gap.x20, Gap.x24),
+          padding: EdgeInsets.fromLTRB(
+            Gap.x20,
+            0,
+            Gap.x20,
+            Gap.x24 + MediaQuery.viewInsetsOf(c).bottom,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -783,35 +1377,48 @@ class _JadwalTabState extends State<JadwalTab> {
               Wrap(
                 spacing: 8,
                 children: [
-                  for (final r in widget.rooms)
+                  for (final r in rooms)
                     PillChip(
-                      label: r.nama,
-                      selected: ruang == r,
+                      label: r.name,
+                      selected: ruang.id == r.id,
                       onTap: () => set(() => ruang = r),
                     ),
                 ],
               ),
               const SizedBox(height: Gap.x16),
               Text(
-                '${tanggalPendek(_hari)} · ${jam(mulai)}–${jam(sampai)}',
+                '${tanggalPendek(_hari)} · ${_hm(mulai)}–${_hm(sampai)}',
                 style: AppText.h3,
               ),
               RangeSlider(
                 values: RangeValues(mulai.toDouble(), sampai.toDouble()),
-                min: 10,
-                max: 22,
-                divisions: 12,
+                min: (partnerData.venue!.openMinute).toDouble(),
+                max: (partnerData.venue!.closeMinute).toDouble(),
+                divisions:
+                    (partnerData.venue!.closeMinute -
+                        partnerData.venue!.openMinute) ~/
+                    30,
                 activeColor: AppColors.primary,
                 inactiveColor: AppColors.primarySoft,
                 onChanged: (v) => set(() {
-                  mulai = v.start.round();
-                  sampai = v.end.round() == mulai ? mulai + 1 : v.end.round();
+                  mulai = (v.start / 30).round() * 30;
+                  sampai = (v.end / 30).round() * 30;
+                  if (sampai <= mulai) sampai = mulai + 30;
                 }),
               ),
-              const SizedBox(height: Gap.x8),
-              const LabeledField(
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  'Ulangi tiap ${namaHari[_hari.weekday - 1]}',
+                  style: AppText.body,
+                ),
+                value: tiapPekan,
+                onChanged: (v) => set(() => tiapPekan = v),
+              ),
+              LabeledField(
                 label: 'Keterangan (opsional)',
                 hint: 'Contoh: arisan keluarga',
+                controller: ket,
               ),
               const SizedBox(height: Gap.x20),
               Row(
@@ -824,7 +1431,6 @@ class _JadwalTabState extends State<JadwalTab> {
                   ),
                   const SizedBox(width: Gap.x8),
                   Expanded(
-                    flex: 2,
                     child: FilledButton(
                       onPressed: () => Navigator.pop(c, true),
                       child: const Text('Blokir slot'),
@@ -837,21 +1443,25 @@ class _JadwalTabState extends State<JadwalTab> {
         ),
       ),
     );
-    if (ok == true && mounted) {
-      setState(() {
-        for (var h = mulai; h < sampai; h++) {
-          _blokir.add((_h, ruang.idJadwal, h));
-        }
-      });
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Ruang ${ruang.nama} ${jam(mulai)}–${jam(sampai)} diblokir',
-            ),
+    final alasan = ket.text.trim();
+    ket.dispose();
+    if (ok == true && context.mounted) {
+      await runAction(
+        context,
+        () => deps.venues.addBlock(
+          SlotBlock(
+            id: '',
+            roomId: ruang.id,
+            startsAt: _hari.add(Duration(minutes: mulai)),
+            endsAt: _hari.add(Duration(minutes: sampai)),
+            reason: alasan.isEmpty ? null : alasan,
+            weeklyRepeat: tiapPekan,
           ),
-        );
-      }
+        ),
+        done: 'Ruang ${ruang.name} ${_hm(mulai)}–${_hm(sampai)} diblokir',
+      );
     }
   }
+
+  static String _hm(int m) => jamDariMenit(m);
 }

@@ -1,8 +1,13 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/validators.dart';
+
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
+import '../../core/photo_store.dart';
+import '../../domain/enums.dart';
 import '../admin_data.dart';
 import '../admin_store.dart';
 import '../admin_theme.dart';
@@ -26,8 +31,15 @@ class _TempatPageState extends State<TempatPage> {
 
   List<PengajuanTempat> _daftar(AdminStore s) => _filter == _Filter.menunggu
       ? s.tempatMenunggu
-      : (s.tempat.where((t) => t.status != StatusTempat.menunggu).toList()
-          ..sort((a, b) => b.diverifikasiAt!.compareTo(a.diverifikasiAt!)));
+      : (s.tempat.where((t) => t.status != VerificationStatus.pending).toList()
+          ..sort(
+            (a, b) =>
+                (b.diverifikasiAt ?? DateTime.fromMillisecondsSinceEpoch(0))
+                    .compareTo(
+                      a.diverifikasiAt ??
+                          DateTime.fromMillisecondsSinceEpoch(0),
+                    ),
+          ));
 
   PengajuanTempat? _aktif(List<PengajuanTempat> d) {
     if (_pilih != null && d.contains(_pilih)) return _pilih;
@@ -79,6 +91,49 @@ class _TempatPageState extends State<TempatPage> {
       context,
       () => store.verifikasiTempat(t, setuju: false, catatan: alasan),
       sukses: '${t.nama} ditolak. Alasan dikirim ke mitra.',
+    );
+    if (berhasil && mounted) setState(() => _pilih = null);
+  }
+
+  Future<void> _bukaKembali(PengajuanTempat t) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Buka kembali ${t.nama}?', style: AdminText.panelTitle),
+        content: Text(
+          'Tempat tampil lagi di aplikasi penyewa dan bisa menerima booking baru.',
+          style: AdminText.body,
+        ),
+        actions: [
+          GhostButton(label: 'Batal', onPressed: () => Navigator.pop(ctx)),
+          InkButton(
+            label: 'Buka kembali',
+            icon: LucideIcons300.rotateCcw,
+            onPressed: () => Navigator.pop(ctx, true),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final store = context.read<AdminStore>();
+    await jalankanAksi(
+      context,
+      () => store.bukaKembaliTempat(t),
+      sukses: '${t.nama} dibuka kembali.',
+    );
+  }
+
+  Future<void> _suspend(PengajuanTempat t) async {
+    final alasan = await showDialog<String>(
+      context: context,
+      builder: (_) => _DialogSuspend(t: t),
+    );
+    if (alasan == null || !mounted) return;
+    final store = context.read<AdminStore>();
+    final berhasil = await jalankanAksi(
+      context,
+      () => store.suspendTempat(t, alasan),
+      sukses: '${t.nama} disuspend. Riwayat booking tetap tersimpan.',
     );
     if (berhasil && mounted) setState(() => _pilih = null);
   }
@@ -159,6 +214,8 @@ class _TempatPageState extends State<TempatPage> {
                       t: aktif,
                       onSetujui: () => _setujui(aktif),
                       onTolak: () => _tolak(aktif),
+                      onSuspend: () => _suspend(aktif),
+                      onBukaKembali: () => _bukaKembali(aktif),
                     ),
             ),
           ),
@@ -170,20 +227,25 @@ class _TempatPageState extends State<TempatPage> {
 }
 
 Widget _pilStatus(PengajuanTempat t) => switch (t.status) {
-  StatusTempat.menunggu => SlaPill(tenggat: t.tenggat),
-  StatusTempat.terverifikasi => const Pill(
+  VerificationStatus.pending => SlaPill(tenggat: t.tenggat),
+  VerificationStatus.verified when t.disuspend => const Pill(
+    'Disuspend',
+    fg: AdminColors.danger,
+    bg: AdminColors.dangerSoft,
+  ),
+  VerificationStatus.verified => const Pill(
     'Terverifikasi',
     fg: AdminColors.success,
     bg: AdminColors.successSoft,
   ),
-  StatusTempat.ditolak => const Pill(
+  VerificationStatus.rejected => const Pill(
     'Ditolak',
     fg: AdminColors.danger,
     bg: AdminColors.dangerSoft,
   ),
 };
 
-String _jam(int j) => '${(j % 24).toString().padLeft(2, '0')}.00';
+String _jam(int j) => jamDariMenit(j * 60);
 
 class _ItemDaftar extends StatelessWidget {
   const _ItemDaftar({required this.t});
@@ -230,11 +292,15 @@ class _Detail extends StatelessWidget {
     required this.t,
     required this.onSetujui,
     required this.onTolak,
+    required this.onSuspend,
+    required this.onBukaKembali,
   });
 
   final PengajuanTempat t;
   final VoidCallback onSetujui;
   final VoidCallback onTolak;
+  final VoidCallback onSuspend;
+  final VoidCallback onBukaKembali;
 
   static const _kolomRuang = [
     Kolom('Ruang', flex: 4),
@@ -246,7 +312,7 @@ class _Detail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final menunggu = t.status == StatusTempat.menunggu;
+    final menunggu = t.status == VerificationStatus.pending;
     final p = t.pengelola;
     return PanelDetail(
       kepala: Column(
@@ -270,23 +336,24 @@ class _Detail extends StatelessWidget {
       ),
       isi: [
         const SizedBox(height: 20),
-        if (t.status == StatusTempat.terverifikasi)
+        if (t.status == VerificationStatus.verified)
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
             child: PitaHasil(
               ok: true,
               judul: 'Tempat terverifikasi',
               pesan:
-                  'Disetujui ${tanggalJam(t.diverifikasiAt!)}. Sudah tampil di aplikasi penyewa.',
+                  'Disetujui ${t.diverifikasiAt == null ? '-' : tanggalJam(t.diverifikasiAt!)}. Sudah tampil di aplikasi penyewa.',
             ),
           ),
-        if (t.status == StatusTempat.ditolak)
+        if (t.status == VerificationStatus.rejected)
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
             child: PitaHasil(
               ok: false,
               judul: 'Tempat ditolak',
-              pesan: '${t.catatan} · ${tanggalJam(t.diverifikasiAt!)}',
+              pesan:
+                  '${t.catatan} · ${t.diverifikasiAt == null ? '-' : tanggalJam(t.diverifikasiAt!)}',
             ),
           ),
         _Galeri(foto: t.foto, nama: t.nama),
@@ -398,7 +465,32 @@ class _Detail extends StatelessWidget {
           ),
         ),
       ],
-      aksi: !menunggu
+      aksi: t.disuspend
+          ? BarAksi(
+              keterangan: t.venue.archiveReason == null
+                  ? 'Tempat ditutup dan tidak tampil di aplikasi penyewa.'
+                  : 'Alasan: ${t.venue.archiveReason}',
+              tombol: [
+                InkButton(
+                  label: 'Buka kembali',
+                  icon: LucideIcons300.rotateCcw,
+                  onPressed: onBukaKembali,
+                ),
+              ],
+            )
+          : t.status == VerificationStatus.verified
+          ? BarAksi(
+              keterangan: 'Tempat hilang dari pencarian penyewa. Riwayat booking dan uang tetap.',
+              tombol: [
+                GhostButton(
+                  label: 'Suspend tempat',
+                  icon: LucideIcons300.ban,
+                  danger: true,
+                  onPressed: onSuspend,
+                ),
+              ],
+            )
+          : !menunggu
           ? null
           : BarAksi(
               keterangan:
@@ -501,8 +593,8 @@ class _Foto extends StatelessWidget {
   final BoxFit fit;
 
   @override
-  Widget build(BuildContext context) => Image.asset(
-    path,
+  Widget build(BuildContext context) => Image(
+    image: photoProvider(path),
     fit: fit,
     errorBuilder: (_, _, _) => Container(
       color: AdminColors.subtle,
@@ -520,6 +612,62 @@ class _Foto extends StatelessWidget {
 }
 
 // ───────────────────────── Dialog tolak ─────────────────────────
+
+class _DialogSuspend extends StatefulWidget {
+  const _DialogSuspend({required this.t});
+  final PengajuanTempat t;
+
+  @override
+  State<_DialogSuspend> createState() => _DialogSuspendState();
+}
+
+class _DialogSuspendState extends State<_DialogSuspend> {
+  final _ctrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Suspend ${widget.t.nama}?', style: AdminText.panelTitle),
+      content: SizedBox(
+        width: 460,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Tempat tidak tampil dan tidak menerima booking baru. Ditolak otomatis bila masih ada booking berjalan: batalkan atau selesaikan dulu. Alasan dicatat di log.',
+              style: AdminText.body.copyWith(color: AdminColors.muted),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _ctrl,
+              maxLines: 3,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(hintText: Validators.reasonHint),
+            ),
+          ],
+        ),
+      ),
+      actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+      actions: [
+        GhostButton(label: 'Batal', onPressed: () => Navigator.pop(context)),
+        InkButton(
+          label: 'Suspend',
+          icon: LucideIcons300.ban,
+          onPressed: Validators.reasonOk(_ctrl.text)
+              ? () => Navigator.pop(context, _ctrl.text.trim())
+              : null,
+        ),
+      ],
+    );
+  }
+}
 
 class _DialogTolak extends StatefulWidget {
   const _DialogTolak({required this.t});
@@ -600,7 +748,7 @@ class _DialogTolakState extends State<_DialogTolak> {
                 decoration: const InputDecoration(
                   hintText: 'Jelaskan apa yang perlu diperbaiki mitra',
                 ),
-                validator: (v) => (v == null || v.trim().length < 10)
+                validator: (v) => !Validators.reasonOk(v ?? '')
                     ? 'Alasan wajib diisi (minimal 10 karakter)'
                     : null,
               ),

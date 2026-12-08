@@ -1,27 +1,29 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import '../../widgets/merchant_text.dart';
+import '../../widgets/toast.dart';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
-import '../../core/bagikan.dart';
+import '../../core/image_saver.dart';
 import '../../core/brand.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
-import '../../data/dummy_data.dart';
-import '../../data/models.dart';
+import '../../core/di/service_locator.dart';
+import '../../domain/booking.dart';
+import '../../widgets/live.dart';
 import '../../widgets/common.dart';
 
 /// 15b · Kuitansi pembayaran booking yang sudah lunas. Bisa dibagikan
 /// sebagai gambar (untuk laporan pertanggungjawaban dana panitia).
 class KuitansiScreen extends StatefulWidget {
-  const KuitansiScreen({super.key, required this.booking, required this.lunas});
+  const KuitansiScreen({super.key, required this.bookingId});
 
-  final Booking booking;
-
-  /// Waktu admin memverifikasi pembayaran.
-  final DateTime lunas;
+  final String bookingId;
 
   @override
   State<KuitansiScreen> createState() => _KuitansiScreenState();
@@ -29,9 +31,10 @@ class KuitansiScreen extends StatefulWidget {
 
 class _KuitansiScreenState extends State<KuitansiScreen> {
   final _kertas = GlobalKey();
+  BookingView? _view;
   bool _menyiapkan = false;
 
-  Future<void> _bagikan() async {
+  Future<void> _aksi({required bool bagikan}) async {
     if (_menyiapkan) return;
     setState(() => _menyiapkan = true);
     try {
@@ -41,21 +44,22 @@ class _KuitansiScreenState extends State<KuitansiScreen> {
       final png = await gambar.toByteData(format: ui.ImageByteFormat.png);
       gambar.dispose();
       if (png == null || !mounted) return;
-      final b = widget.booking;
-      await bagikanBerkas(
-        context,
-        data: png.buffer.asUint8List(),
-        nama: 'Kuitansi-${b.kode}.png',
-        mimeType: 'image/png',
-        teks: 'Kuitansi Rapatin ${b.kode} · ${b.venue.nama}',
-      );
+      final b = _view!;
+      final data = png.buffer.asUint8List();
+      final nama = 'Kuitansi-${b.code}.png';
+      if (bagikan) {
+        await bagikanGambar(
+          context,
+          data: data,
+          nama: nama,
+          teks: 'Kuitansi Rapatin ${b.code} · ${b.venue.name}',
+        );
+      } else {
+        await simpanBerkas(context, data: data, nama: nama);
+      }
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Kuitansi gagal disiapkan. Coba lagi.')),
-        );
+      showToast(context, 'Kuitansi gagal disiapkan. Coba lagi.');
     } finally {
       if (mounted) setState(() => _menyiapkan = false);
     }
@@ -63,6 +67,16 @@ class _KuitansiScreenState extends State<KuitansiScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return Live<BookingView>(
+      load: () => deps.bookings.byId(widget.bookingId),
+      builder: (context, v, _) {
+        _view = v;
+        return _scaffold(context, v);
+      },
+    );
+  }
+
+  Widget _scaffold(BuildContext context, BookingView v) {
     return Scaffold(
       appBar: const TopBar(title: 'Kuitansi'),
       body: ListView(
@@ -71,9 +85,9 @@ class _KuitansiScreenState extends State<KuitansiScreen> {
           RepaintBoundary(
             key: _kertas,
             child: _Kertas(
-              booking: widget.booking,
-              lunas: widget.lunas,
-              penyewa: profilPenyewa.value.nama,
+              booking: v,
+              lunas: v.booking.paidAt ?? v.booking.createdAt,
+              penyewa: v.renterName,
             ),
           ),
           const SizedBox(height: Gap.x16),
@@ -83,18 +97,26 @@ class _KuitansiScreenState extends State<KuitansiScreen> {
         ],
       ),
       bottomNavigationBar: BottomActionBar(
-        child: FilledButton.icon(
-          onPressed: _menyiapkan ? null : _bagikan,
-          icon: _menyiapkan
-              ? const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.onPrimary,
-                  ),
-                )
-              : const Icon(LucideIcons300.share2, size: 18),
-          label: const Text('Bagikan kuitansi'),
+        child: Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _menyiapkan ? null : () => _aksi(bagikan: false),
+                icon: const Icon(LucideIcons300.download, size: 18),
+                label: const Text('Simpan'),
+              ),
+            ),
+            if (!kIsWeb) ...[
+              const SizedBox(width: Gap.x12),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: _menyiapkan ? null : () => _aksi(bagikan: true),
+                  icon: const Icon(LucideIcons300.share2, size: 18),
+                  label: const Text('Bagikan'),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -110,7 +132,7 @@ class _Kertas extends StatelessWidget {
     required this.penyewa,
   });
 
-  final Booking booking;
+  final BookingView booking;
   final DateTime lunas;
   final String penyewa;
 
@@ -146,36 +168,48 @@ class _Kertas extends StatelessWidget {
             ],
           ),
           const SizedBox(height: Gap.x16),
-          _Baris('No. kuitansi', 'KW-${b.kode}', mono: true),
+          _Baris('No. kuitansi', 'KW-${b.code}', mono: true),
           _Baris(
             'Tanggal bayar',
             '${tanggalPendek(lunas)} ${lunas.year} · ${jamMenit(lunas)}',
           ),
-          _Baris('Diterima dari', '$penyewa\n${b.organisasi}'),
+          _Baris('Diterima dari', '$penyewa\n${b.organizationName}'),
           garis,
           Text('Untuk pembayaran', style: AppText.caption.muted),
           const SizedBox(height: 4),
           Text(
-            '${b.venue.nama} · ${b.room.nama}',
+            '${b.venue.name} · ${b.room.name}',
             style: AppText.bodyMedium.semi,
           ),
           const SizedBox(height: 2),
-          Text(b.acara, style: AppText.caption.muted),
+          Text(b.booking.eventName, style: AppText.caption.muted),
           Text(
-            '${tanggalPendek(b.tanggal)} · '
-            '${jam(b.jamMulai)}–${jam(b.jamSelesai)} · ${b.orang} orang',
+            '${tanggalPendek(b.booking.startsAt)} · '
+            '${jamRentang(b.booking.startsAt, b.booking.endsAt)} · ${b.booking.guestCount} orang',
             style: AppText.caption.muted,
           ),
           garis,
           PriceRow(
-            'Sewa ruang · ${b.durasi} jam',
-            b.sewa == 0 ? 'Gratis' : rupiah(b.sewa),
+            'Sewa ruang · ${b.booking.durationHours == b.booking.durationHours.roundToDouble() ? b.booking.durationHours.round() : b.booking.durationHours.toStringAsFixed(1)} jam',
+            b.booking.roomFee == 0 ? 'Gratis' : rupiah(b.booking.roomFee),
           ),
-          PriceRow('Min. order · ${b.orang} orang', rupiah(b.minOrder)),
-          if (b.diskon > 0)
-            PriceRow('Diskon jam sepi', '−${rupiah(b.diskon)}', discount: true),
-          PriceRow('Biaya layanan', rupiah(Booking.biayaLayanan)),
-          PriceRow('Kode unik', '−${rupiah(b.kodeUnik)}', discount: true),
+          PriceRow(
+            'Min. order · ${b.booking.guestCount} orang',
+            rupiah(b.booking.minOrderTotal),
+          ),
+          if (b.booking.discount > 0)
+            PriceRow(
+              'Diskon jam sepi',
+              '−${rupiah(b.booking.discount)}',
+              discount: true,
+            ),
+          PriceRow('Biaya layanan', rupiah(b.booking.serviceFee)),
+          if (b.booking.uniqueCode > 0)
+            PriceRow(
+              'Kode unik',
+              '−${rupiah(b.booking.uniqueCode)}',
+              discount: true,
+            ),
           garis,
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -186,9 +220,9 @@ class _Kertas extends StatelessWidget {
                   children: [
                     Text('Total dibayar', style: AppText.caption.muted),
                     const SizedBox(height: 2),
-                    Text(rupiah(b.total), style: AppText.h1),
+                    Text(rupiah(b.booking.totalAmount), style: AppText.h1),
                     const SizedBox(height: 2),
-                    Text('QRIS Rapatin', style: AppText.caption.muted),
+                    MerchantText(style: AppText.caption.muted),
                   ],
                 ),
               ),

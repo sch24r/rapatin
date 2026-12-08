@@ -1,9 +1,10 @@
 import 'dart:ui' show ImageFilter;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../app.dart';
+import '../../core/di/service_locator.dart';
 import '../../core/brand.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
@@ -44,7 +45,10 @@ class _SplashScreenState extends State<SplashScreen>
         _zoom.forward();
       }
       Future.delayed(_durasi, () {
-        if (mounted) Navigator.of(context).pushReplacementNamed(Routes.peran);
+        if (!mounted) return;
+        // Sesi tersimpan (Supabase) langsung ke beranda sesuai peran.
+        final tujuan = homeFor(deps.auth.currentUser?.role) ?? Routes.peran;
+        navGo(context, tujuan);
       });
     });
   }

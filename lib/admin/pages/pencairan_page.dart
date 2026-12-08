@@ -1,9 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
-import '../../data/models.dart';
+import '../../core/policy/booking_policy.dart';
+import '../../domain/enums.dart';
+import '../../domain/venue.dart';
 import '../admin_data.dart';
 import '../admin_store.dart';
 import '../admin_theme.dart';
@@ -33,22 +35,24 @@ class _PencairanPageState extends State<PencairanPage> {
     List<Pencairan> daftar,
   ) async {
     final ikut = daftar
-        .where((p) => !_dikecualikan.contains(p.booking.kode))
+        .where((p) => !_dikecualikan.contains(p.booking.code))
         .toList();
     final total = ikut.fold(0, (s, p) => s + p.nominal);
     final ref = await mintaReferensi(
       context,
-      judul: 'Tandai pencairan ${venue.nama} selesai?',
+      judul: 'Tandai pencairan ${venue.name} selesai?',
       ringkasan:
           '${ikut.length} booking, total ${rupiah(total)} ke ${rek.bank} ${rek.nomor} a.n. ${rek.atasNama}.',
       tombol: 'Sudah ditransfer',
+      akunAwal: context.read<AdminStore>().settings.disbursementAccount,
+      namaMerchant: context.read<AdminStore>().settings.merchantName,
     );
     if (ref == null || !mounted) return;
     final store = context.read<AdminStore>();
     await jalankanAksi(
       context,
-      () => store.cairkan(ikut, ref),
-      sukses: 'Pencairan ${rupiah(total)} ke ${venue.nama} tercatat.',
+      () => store.cairkan(ikut, ref.reference, ref.sentFrom),
+      sukses: 'Pencairan ${rupiah(total)} ke ${venue.name} tercatat.',
     );
   }
 
@@ -59,7 +63,7 @@ class _PencairanPageState extends State<PencairanPage> {
     final ditahan = store.pencairanDitahan;
     final total = menunggu.fold(0, (s, p) => s + p.nominal);
     final terlambat = menunggu
-        .where((p) => p.tenggat.isBefore(DateTime.now()))
+        .where((p) => p.tenggat.isBefore(store.sekarang))
         .length;
 
     // Kelompokkan per tempat (mitra).
@@ -76,7 +80,7 @@ class _PencairanPageState extends State<PencairanPage> {
           PageHeader(
             title: 'Pencairan mitra',
             subtitle:
-                'Dana bersih (kotor − fee ${rupiah(Booking.feeMitra)}) diteruskan paling lama 2×24 jam setelah masa pembatalan berakhir.',
+                'Dana bersih (kotor − fee ${rupiah(BookingPolicy.partnerFee)}) diteruskan paling lama ${BookingPolicy.payoutAdminSlaHours} jam sejak siap dicairkan (24 jam setelah acara selesai, bila tak ada sengketa).',
           ),
           BarisRingkas(
             kartu: [
@@ -227,7 +231,7 @@ class _GrupMitra extends StatelessWidget {
     final venue = daftar.first.booking.venue;
     final rek = daftar.first.rekening;
     final ikut = daftar
-        .where((p) => !dikecualikan.contains(p.booking.kode))
+        .where((p) => !dikecualikan.contains(p.booking.code))
         .toList();
     final total = ikut.fold(0, (s, p) => s + p.nominal);
 
@@ -244,12 +248,12 @@ class _GrupMitra extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Inisial(venue.nama, size: 40, dark: true),
+                  Inisial(venue.name, size: 40, dark: true),
                   const SizedBox(width: 12),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(venue.nama, style: AdminText.panelTitle),
+                      Text(venue.name, style: AdminText.panelTitle),
                       Text(
                         '${daftar.length} booking siap dicairkan · ${venue.area}',
                         style: AdminText.caption,
@@ -276,21 +280,24 @@ class _GrupMitra extends StatelessWidget {
                 for (final p in daftar)
                   TabelBaris(
                     kolom: _kolom,
-                    onTap: () => onToggle(p.booking.kode),
+                    onTap: () => onToggle(p.booking.code),
                     leading: SizedBox(
                       width: 32,
                       child: Checkbox(
-                        value: !dikecualikan.contains(p.booking.kode),
-                        onChanged: (_) => onToggle(p.booking.kode),
-                        semanticLabel: 'Ikutkan ${p.booking.kode}',
+                        value: !dikecualikan.contains(p.booking.code),
+                        onChanged: (_) => onToggle(p.booking.code),
+                        semanticLabel: 'Ikutkan ${p.booking.code}',
                       ),
                     ),
                     sel: [
-                      Text(p.booking.kode, style: AdminText.mono),
-                      SelDuaBaris(p.booking.acara, p.booking.organisasi),
+                      Text(p.booking.code, style: AdminText.mono),
+                      SelDuaBaris(
+                        p.booking.eventName,
+                        p.booking.organizationName,
+                      ),
                       Text(tanggalJam(p.siapCairAt), style: AdminText.table),
                       SlaPill(tenggat: p.tenggat),
-                      Text(rupiah(p.booking.kotor), style: AdminText.table),
+                      Text(rupiah(p.kotor), style: AdminText.table),
                       Text(rupiah(p.nominal), style: AdminText.tableStrong),
                     ],
                   ),
@@ -357,12 +364,12 @@ class _Riwayat extends StatelessWidget {
                 children: [
                   const TabelHeader(kolom: _kolom),
                   for (final p in daftar)
-                    if (p.status == StatusPencairan.dicairkan)
+                    if (p.status == PayoutStatus.paid)
                       TabelBaris(
                         kolom: _kolom,
                         sel: [
-                          Text(p.booking.kode, style: AdminText.mono),
-                          SelDuaBaris(p.booking.venue.nama, p.rekening.ringkas),
+                          Text(p.booking.code, style: AdminText.mono),
+                          SelDuaBaris(p.booking.venue.name, p.rekening.ringkas),
                           const Pill(
                             'Dicairkan',
                             fg: AdminColors.success,
@@ -380,8 +387,8 @@ class _Riwayat extends StatelessWidget {
                       TabelBaris(
                         kolom: _kolom,
                         sel: [
-                          Text(p.booking.kode, style: AdminText.mono),
-                          SelDuaBaris(p.booking.venue.nama, p.rekening.ringkas),
+                          Text(p.booking.code, style: AdminText.mono),
+                          SelDuaBaris(p.booking.venue.name, p.rekening.ringkas),
                           const Pill(
                             'Batal',
                             fg: AdminColors.muted,

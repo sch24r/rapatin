@@ -1,30 +1,45 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show Color;
 
-import '../data/models.dart';
+import '../core/errors.dart';
+import '../core/policy/booking_rules.dart';
+import '../data/repositories/repositories.dart';
+import '../widgets/status_style.dart';
+import '../domain/account.dart';
+import '../domain/bank_account.dart';
+import '../domain/booking.dart';
+import '../domain/enums.dart';
 import 'admin_data.dart';
-import 'admin_theme.dart';
-import 'data/admin_repository.dart';
 
 enum StatusMuat { memuat, siap, gagal }
+
+/// Label status yang tampil di UI admin.
+class LabelStatus {
+  const LabelStatus(this.teks, this.fg, this.bg);
+  final String teks;
+  final Color fg;
+  final Color bg;
+}
 
 /// State dashboard admin. Disediakan lewat `ChangeNotifierProvider` di
 /// `AdminApp`; baca dengan `context.watch<AdminStore>()`.
 ///
-/// Data diambil dari [AdminRepository]. Store hanya menyimpan hasilnya dan
-/// menurunkan angka untuk tampilan; aturan bisnis yang mengubah data ada di
-/// repository (nanti fungsi RPC di Supabase).
+/// Data diambil dari [AdminRepository] (bersama dengan penyewa & mitra).
+/// Store hanya menyimpan hasilnya dan menurunkan angka untuk tampilan;
+/// aturan bisnis yang mengubah data ada di repository (RPC di Supabase).
 class AdminStore extends ChangeNotifier {
   AdminStore(this._repo, {this.segarkanTiap = const Duration(minutes: 1)});
 
   final AdminRepository _repo;
 
-  /// Jeda muat ulang otomatis selama admin masuk (tiruan realtime, juga
-  /// supaya hasil job pg_cron terlihat tanpa me-refresh halaman).
+  /// Jeda muat ulang otomatis selama admin masuk (cadangan bila Realtime
+  /// putus; juga memperlihatkan hasil pg_cron).
   final Duration? segarkanTiap;
 
   Timer? _timer;
+  StreamSubscription<void>? _sub;
   bool _aktif = false;
   bool _dibuang = false;
 
@@ -34,18 +49,24 @@ class AdminStore extends ChangeNotifier {
   StatusMuat status = StatusMuat.memuat;
   String? galat;
 
-  DateTime sekarang = DateTime.now();
-  List<Booking> bookings = const [];
+  DateTime sekarang = DateTime.fromMillisecondsSinceEpoch(0);
+  List<BookingView> bookings = const [];
   List<Verifikasi> verifikasi = const [];
   List<Refund> refund = const [];
   List<Pencairan> pencairan = const [];
   List<PengajuanTempat> tempat = const [];
-  List<Percakapan> chat = const [];
+  List<Sengketa> sengketa = const [];
+  List<SupportThread> chat = const [];
+  List<AdminLog> logs = const [];
+  Map<String, int> penaltyCounts = const {};
+  PaymentSettings settings = const PaymentSettings();
+  List<Profile> pengguna = const [];
 
   /// Mulai memuat dan menyegarkan berkala. Dipanggil setelah admin masuk.
   void mulai() {
     if (_aktif) return;
     _aktif = true;
+    _sub = _repo.changes.listen((_) => muat(diam: true));
     muat();
     final jeda = segarkanTiap;
     if (jeda != null) {
@@ -58,18 +79,19 @@ class AdminStore extends ChangeNotifier {
     _aktif = false;
     _timer?.cancel();
     _timer = null;
+    _sub?.cancel();
+    _sub = null;
     _urutan++;
-    _terapkan(
-      AdminSnapshot(
-        waktu: DateTime.now(),
-        bookings: const [],
-        verifikasi: const [],
-        refund: const [],
-        pencairan: const [],
-        tempat: const [],
-        chat: const [],
-      ),
-    );
+    bookings = const [];
+    verifikasi = const [];
+    refund = const [];
+    pencairan = const [];
+    tempat = const [];
+    sengketa = const [];
+    chat = const [];
+    pengguna = const [];
+    logs = const [];
+    penaltyCounts = const {};
     status = StatusMuat.memuat;
     galat = null;
     _beritahu();
@@ -87,7 +109,7 @@ class AdminStore extends ChangeNotifier {
       _beritahu();
     }
     try {
-      final s = await _repo.muat();
+      final s = await _repo.load();
       if (urutan != _urutan) return;
       _terapkan(s);
       status = StatusMuat.siap;
@@ -96,19 +118,41 @@ class AdminStore extends ChangeNotifier {
       if (urutan != _urutan) return;
       if (diam && status == StatusMuat.siap) return;
       status = StatusMuat.gagal;
-      galat = pesanGalat(e);
+      galat = errorMessage(e);
     }
     _beritahu();
   }
 
   void _terapkan(AdminSnapshot s) {
-    sekarang = s.waktu;
+    sekarang = s.now;
     bookings = s.bookings;
-    verifikasi = s.verifikasi;
-    refund = s.refund;
-    pencairan = s.pencairan;
-    tempat = s.tempat;
-    chat = s.chat;
+    settings = s.settings;
+    logs = s.logs;
+    penaltyCounts = s.penaltyCounts;
+    chat = s.threads;
+    pengguna = s.users;
+
+    verifikasi = [
+      for (final b in s.bookings)
+        for (final p in b.payments) Verifikasi(b, p),
+    ];
+    refund = [
+      for (final b in s.bookings)
+        if (b.cancellation != null && b.cancellation!.hasRefund)
+          Refund(b, b.cancellation!),
+    ];
+    final byId = {for (final b in s.bookings) b.booking.id: b};
+    pencairan = [
+      for (final p in s.payoutsList)
+        if (byId[p.bookingId] != null) Pencairan(byId[p.bookingId]!, p),
+    ];
+    tempat = [
+      for (final v in s.venues) PengajuanTempat(v, s.partners[v.partnerId]),
+    ];
+    sengketa = [
+      for (final b in s.bookings)
+        for (final d in b.disputes) Sengketa(b, d),
+    ];
   }
 
   void _beritahu() {
@@ -119,64 +163,72 @@ class AdminStore extends ChangeNotifier {
   void dispose() {
     _dibuang = true;
     _timer?.cancel();
+    _sub?.cancel();
     super.dispose();
   }
 
   // ───────── Turunan untuk tampilan ─────────
 
-  Booking booking(String kode) => bookings.firstWhere((b) => b.kode == kode);
+  BookingView booking(String kode) =>
+      bookings.firstWhere((b) => b.code == kode);
+
+  BookingView? bookingById(String id) =>
+      bookings.where((b) => b.booking.id == id).firstOrNull;
 
   Refund? refundUntuk(String kode) =>
-      refund.where((r) => r.booking.kode == kode).firstOrNull;
+      refund.where((r) => r.booking.code == kode).firstOrNull;
 
   /// Label status booking. "Refund diproses/selesai" diturunkan dari
-  /// `pembatalan.status`, karena enum `booking_status` di ERD tidak punya
-  /// nilai refund.
-  LabelStatus labelStatus(Booking b) {
-    if (b.status == BookingStatus.dibatalkan) {
-      final r = refundUntuk(b.kode);
-      if (r != null) {
-        return r.status == StatusRefund.selesai
-            ? const LabelStatus(
-                'Refund selesai',
-                AdminColors.success,
-                AdminColors.successSoft,
-              )
-            : const LabelStatus(
-                'Refund diproses',
-                AdminColors.warning,
-                AdminColors.warningSoft,
-              );
-      }
-    }
-    return LabelStatus(b.status.label, b.status.fg, b.status.bg);
+  /// `cancellations.status`.
+  LabelStatus labelStatus(BookingView b) {
+    final st = StatusStyle.ofView(b);
+    return LabelStatus(st.label, st.fg, st.bg);
   }
 
-  /// Pendapatan Rapatin dari satu booking:
-  /// - lunas/selesai: biaya layanan + fee mitra − kode unik (kode unik
-  ///   ditanggung Rapatin);
-  /// - dibatalkan dan refund selesai: biaya layanan (tidak dikembalikan);
-  /// - selain itu 0, belum ada uang yang menjadi milik Rapatin.
-  int pendapatanRapatin(Booking b) {
-    if (dibayar(b)) {
-      return Booking.biayaLayanan + Booking.feeMitra - b.kodeUnik;
+  /// Pendapatan Rapatin dari satu booking (aturan di `BookingRules`).
+  int pendapatanRapatin(BookingView v) {
+    final b = v.booking;
+    final c = v.cancellation;
+    final fullByDispute = v.disputes.any(
+      (d) => d.outcome == DisputeOutcome.fullRefund,
+    );
+    switch (b.status) {
+      case BookingStatus.cancelled:
+        if (c == null) return 0;
+        if (c.hasRefund && c.status != RefundStatus.done) return 0;
+        final kind = !c.hasRefund
+            ? RefundKind.none
+            : (c.cancelledBy == CancelledBy.renter && !c.forceMajeure
+                  ? RefundKind.renterStandard
+                  : RefundKind.full);
+        return BookingRules.rapatinRevenue(
+          status: b.status,
+          price: b.price,
+          refund: kind,
+          cancelledAfterDeadline: !c.hasRefund,
+        );
+      case BookingStatus.completed ||
+          BookingStatus.noShow ||
+          BookingStatus.paid:
+        return BookingRules.rapatinRevenue(
+          status: b.status,
+          price: b.price,
+          refund: fullByDispute ? RefundKind.full : RefundKind.none,
+        );
+      default:
+        return 0;
     }
-    if (b.status == BookingStatus.dibatalkan &&
-        refundUntuk(b.kode)?.status == StatusRefund.selesai) {
-      return Booking.biayaLayanan;
-    }
-    return 0;
   }
 
-  bool _bulanIni(Booking b) =>
-      b.tanggal.month == sekarang.month && b.tanggal.year == sekarang.year;
+  bool _bulanIni(BookingView b) =>
+      b.startsAt.month == sekarang.month && b.startsAt.year == sekarang.year;
 
   int get pendapatanBulanIni =>
       bookings.where(_bulanIni).fold(0, (s, b) => s + pendapatanRapatin(b));
 
   /// Nilai transaksi (GMV) booking lunas/selesai bulan ini.
   int get gmvBulanIni => bookings
-      .where((b) => dibayar(b) && _bulanIni(b))
+      .where((b) => b.isPaid && _bulanIni(b))
       .fold(0, (s, b) => s + b.total);
 
   List<Verifikasi> get verifikasiMenunggu =>
@@ -184,25 +236,25 @@ class AdminStore extends ChangeNotifier {
         ..sort((a, b) => a.tenggat.compareTo(b.tenggat));
 
   List<Refund> get refundMenunggu =>
-      refund.where((r) => r.status == StatusRefund.diproses).toList()
+      refund.where((r) => r.status == RefundStatus.processing).toList()
         ..sort((a, b) => a.tenggat.compareTo(b.tenggat));
 
-  /// Hanya dana yang masa pembatalannya sudah berakhir.
+  /// Dana yang sudah boleh ditransfer ke mitra.
   List<Pencairan> get pencairanMenunggu =>
-      pencairan.where((p) => p.status == StatusPencairan.siapDicairkan).toList()
+      pencairan.where((p) => p.status == PayoutStatus.ready).toList()
         ..sort((a, b) => a.tenggat.compareTo(b.tenggat));
 
-  /// Dana yang masih dalam masa pembatalan (belum boleh dicairkan).
+  /// Dana yang belum boleh dicairkan (menunggu jendela sengketa).
   List<Pencairan> get pencairanDitahan =>
-      pencairan.where((p) => p.status == StatusPencairan.ditahan).toList()
+      pencairan.where((p) => p.status == PayoutStatus.held).toList()
         ..sort((a, b) => a.siapCairAt.compareTo(b.siapCairAt));
 
   List<Pencairan> get pencairanRiwayat =>
       pencairan
           .where(
             (p) =>
-                p.status == StatusPencairan.dicairkan ||
-                p.status == StatusPencairan.batal,
+                p.status == PayoutStatus.paid ||
+                p.status == PayoutStatus.cancelled,
           )
           .toList()
         ..sort(
@@ -212,18 +264,34 @@ class AdminStore extends ChangeNotifier {
         );
 
   List<PengajuanTempat> get tempatMenunggu =>
-      tempat.where((t) => t.status == StatusTempat.menunggu).toList()
+      tempat.where((t) => t.status == VerificationStatus.pending).toList()
         ..sort((a, b) => a.tenggat.compareTo(b.tenggat));
 
-  int get chatPerluDibalas => chat.where((c) => c.perluDibalas).length;
+  List<Sengketa> get sengketaTerbuka =>
+      sengketa.where((s) => s.terbuka).toList()..sort(
+        (a, b) => a.dispute.adminDeadline.compareTo(b.dispute.adminDeadline),
+      );
+
+  int get chatPerluDibalas => chat.where((c) => c.needsReply).length;
 
   int get bookingHariIni =>
-      bookings.where((b) => _samaHari(b.tanggal, sekarang)).length;
+      bookings.where((b) => _samaHari(b.startsAt, sekarang)).length;
 
-  /// Jumlah booking dibuat per hari selama 14 hari terakhir (data contoh).
-  final List<int> bookingPerHari = const [
-    3, 5, 4, 6, 2, 7, 9, 5, 6, 8, 4, 7, 10, 6, //
-  ];
+  /// Jumlah booking dibuat per hari selama 14 hari terakhir (dari data).
+  List<int> get bookingPerHari {
+    final hariIni = DateTime(sekarang.year, sekarang.month, sekarang.day);
+    return [
+      for (var i = 13; i >= 0; i--)
+        bookings
+            .where(
+              (b) => _samaHari(
+                b.booking.createdAt,
+                hariIni.subtract(Duration(days: i)),
+              ),
+            )
+            .length,
+    ];
+  }
 
   // ───────── Aksi ─────────
   // Galat dari repository diteruskan ke pemanggil supaya UI bisa memberi
@@ -235,32 +303,115 @@ class AdminStore extends ChangeNotifier {
   }
 
   Future<void> terimaPembayaran(Verifikasi v) =>
-      _aksi(() => _repo.terimaPembayaran(v));
+      _aksi(() => _repo.verifyPayment(v.payment.id, accept: true));
 
-  Future<void> tolakPembayaran(Verifikasi v, String alasan) =>
-      _aksi(() => _repo.tolakPembayaran(v, alasan));
+  Future<void> tolakPembayaran(Verifikasi v, String alasan) => _aksi(
+    () =>
+        _repo.verifyPayment(v.payment.id, accept: false, rejectReason: alasan),
+  );
 
-  /// Status booking tetap `dibatalkan`.
-  Future<void> selesaikanRefund(Refund r, String referensi) =>
-      _aksi(() => _repo.selesaikanRefund(r, referensi));
+  Future<void> selesaikanRefund(Refund r, String referensi, BankAccount dari) =>
+      _aksi(
+        () => _repo.completeRefund(
+          r.cancellation.id,
+          reference: referensi,
+          sentFrom: dari,
+        ),
+      );
 
-  /// Hanya yang berstatus siap dicairkan yang ikut.
-  Future<void> cairkan(List<Pencairan> daftar, String referensi) =>
-      _aksi(() => _repo.cairkan(daftar, referensi));
+  Future<void> cairkan(
+    List<Pencairan> daftar,
+    String referensi,
+    BankAccount dari,
+  ) => _aksi(
+    () => _repo.markPayoutsPaid(
+      [for (final p in daftar) p.payout.id],
+      reference: referensi,
+      sentFrom: dari,
+    ),
+  );
 
   Future<void> verifikasiTempat(
     PengajuanTempat t, {
     required bool setuju,
     String? catatan,
-  }) =>
-      _aksi(() => _repo.verifikasiTempat(t, setuju: setuju, catatan: catatan));
+  }) => _aksi(
+    () => _repo.verifyVenue(t.venue.id, approve: setuju, note: catatan),
+  );
 
-  Future<void> kirimPesan(Percakapan c, String teks) =>
-      _aksi(() => _repo.kirimPesan(c, teks));
+  Future<void> putuskanSengketa(
+    Sengketa s,
+    DisputeOutcome hasil, {
+    int? sebagian,
+    String? catatan,
+  }) => _aksi(
+    () => _repo.resolveDispute(
+      s.dispute.id,
+      hasil,
+      partialRefund: sebagian,
+      note: catatan,
+    ),
+  );
 
-  Future<void> tandaiDibaca(Percakapan c) async {
-    if (c.belumDibaca == 0) return;
-    await _aksi(() => _repo.tandaiDibaca(c));
+  Future<void> suspendTempat(PengajuanTempat t, String alasan) =>
+      _aksi(() => _repo.suspendVenue(t.venue.id, alasan));
+
+  Future<void> bukaKembaliTempat(PengajuanTempat t) =>
+      _aksi(() => _repo.reopenVenue(t.venue.id));
+
+  /// Booking yang punya ulasan, terbaru dulu (halaman moderasi ulasan).
+  List<BookingView> get ulasan => [
+    for (final b in bookings)
+      if (b.rating != null) b,
+  ]..sort((a, b) => b.rating!.createdAt.compareTo(a.rating!.createdAt));
+
+  Future<void> sembunyikanUlasan(BookingView v, String alasan) =>
+      _aksi(() => _repo.hideReview(v.booking.id, hidden: true, reason: alasan));
+
+  Future<void> tampilkanUlasan(BookingView v) =>
+      _aksi(() => _repo.hideReview(v.booking.id, hidden: false));
+
+  Future<void> suspendPengguna(Profile p, String alasan) =>
+      _aksi(() => _repo.setUserSuspended(p.id, suspend: true, reason: alasan));
+
+  Future<void> aktifkanPengguna(Profile p) =>
+      _aksi(() => _repo.setUserSuspended(p.id, suspend: false));
+
+  /// Jumlah booking milik pengguna (penyewa) atau di tempatnya (mitra).
+  int jumlahBooking(Profile p) => bookings
+      .where(
+        (b) => p.role == UserRole.partner
+            ? b.venue.partnerId == p.id
+            : b.booking.renterId == p.id,
+      )
+      .length;
+
+  Future<void> forceMajeure(BookingView b, String alasan) =>
+      _aksi(() => _repo.forceMajeure(b.booking.id, alasan));
+
+  Future<void> forceMajeureMassal(List<BookingView> daftar, String alasan) =>
+      _aksi(
+        () => _repo.forceMajeureBulk([
+          for (final b in daftar) b.booking.id,
+        ], alasan),
+      );
+
+  Future<void> batalkanBooking(BookingView b, String alasan) =>
+      _aksi(() => _repo.cancelBooking(b.booking.id, alasan));
+
+  Future<void> setQris(String emv) => _aksi(() => _repo.setQris(emv));
+
+  Future<void> hapusQris() => _aksi(_repo.clearQris);
+
+  Future<void> setRekeningKeluar(BankAccount akun) =>
+      _aksi(() => _repo.setDisbursementAccount(akun));
+
+  Future<void> kirimPesan(SupportThread c, String teks) =>
+      _aksi(() => _repo.sendSupportMessage(c.id, teks));
+
+  Future<void> tandaiDibaca(SupportThread c) async {
+    if (c.unread == 0) return;
+    await _aksi(() => _repo.markThreadRead(c.id));
   }
 }
 

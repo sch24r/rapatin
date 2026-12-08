@@ -1,7 +1,11 @@
 import 'dart:typed_data';
+
+import 'toast.dart';
+
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../core/photo_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
@@ -14,11 +18,15 @@ class AvatarProfil extends StatelessWidget {
     super.key,
     required this.inisial,
     this.foto,
+    this.image,
     this.radius = 28,
   });
 
   final String inisial;
   final Uint8List? foto;
+
+  /// Gambar tersimpan (URL/Storage). Dipakai bila [foto] kosong.
+  final ImageProvider? image;
   final double radius;
 
   @override
@@ -27,7 +35,7 @@ class AvatarProfil extends StatelessWidget {
     return CircleAvatar(
       radius: radius,
       backgroundColor: AppColors.primarySoft,
-      foregroundImage: f == null ? null : MemoryImage(f),
+      foregroundImage: f != null ? MemoryImage(f) : image,
       child: Text(
         inisial,
         style: AppText.h3.copyWith(
@@ -177,14 +185,13 @@ Future<HasilFoto?> pilihFotoProfil(
 Future<Uint8List?> _bacaFoto(BuildContext context, ImageSource sumber) async {
   void pesan(String teks) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(teks)));
+    showToast(context, teks);
   }
 
   try {
-    final file = await ImagePicker().pickImage(
-      source: sumber,
+    final file = await pickPhoto(
+      context,
+      sumber,
       maxWidth: 800,
       maxHeight: 800,
       imageQuality: 85,

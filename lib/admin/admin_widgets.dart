@@ -1,19 +1,27 @@
-import 'package:flutter/material.dart';
+import '../core/banks.dart';
+import '../widgets/toast.dart';
+import '../core/validators.dart';
+import '../widgets/bank_dropdown.dart';
+import '../core/di/service_locator.dart';
+import '../core/errors.dart';
+import '../widgets/live.dart';
+import '../domain/bank_account.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../core/brand.dart';
 import '../core/format.dart';
-import '../data/models.dart';
-import 'admin_data.dart';
+import '../domain/booking.dart';
 import 'admin_theme.dart';
-import 'data/admin_repository.dart';
+import 'admin_store.dart' show LabelStatus;
 
 // ───────────────────────── Format waktu ─────────────────────────
 
 /// "baru saja", "12 mnt lalu", "3 jam lalu", "2 hari lalu".
 String waktuLalu(DateTime t, [DateTime? now]) {
-  final d = (now ?? DateTime.now()).difference(t);
+  final d = (now ?? appNow()).difference(t);
   if (d.inMinutes < 1) return 'baru saja';
   if (d.inMinutes < 60) return '${d.inMinutes} mnt lalu';
   if (d.inHours < 24) return '${d.inHours} jam lalu';
@@ -21,11 +29,12 @@ String waktuLalu(DateTime t, [DateTime? now]) {
 }
 
 /// "Sab, 21 Nov · 19.00–21.00"
-String jadwalBooking(Booking b) =>
-    '${tanggalPendek(b.tanggal)} · ${jamBooking(b)}';
+String jadwalBooking(BookingView b) =>
+    '${tanggalPendek(b.booking.startsAt)} · ${jamBooking(b)}';
 
 /// "19.00–21.00"
-String jamBooking(Booking b) => '${jam(b.jamMulai)}–${jam(b.jamSelesai)}';
+String jamBooking(BookingView b) =>
+    jamRentang(b.booking.startsAt, b.booking.endsAt);
 
 // ───────────────────────── Panel ─────────────────────────
 
@@ -291,7 +300,7 @@ class SlaPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sisa = tenggat.difference(DateTime.now());
+    final sisa = tenggat.difference(appNow());
     if (sisa.isNegative) {
       final lewat = -sisa.inHours;
       return Pill(
@@ -555,9 +564,7 @@ class RincianRow extends StatelessWidget {
 Future<void> salin(BuildContext context, String teks, {String? label}) async {
   await Clipboard.setData(ClipboardData(text: teks));
   if (!context.mounted) return;
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text('${label ?? teks} disalin')));
+  showToast(context, '${label ?? teks} disalin');
 }
 
 /// Nomor rekening + tombol salin.
@@ -1378,76 +1385,113 @@ class PitaHasil extends StatelessWidget {
 
 // ───────────────────────── Dialog konfirmasi referensi ─────────────────────────
 
-/// Minta nomor referensi transfer sebelum menandai uang sudah dikirim.
-Future<String?> mintaReferensi(
+/// Hasil dialog transfer keluar: referensi + rekening pengirim Rapatin.
+typedef TransferInfo = ({String reference, BankAccount sentFrom});
+
+/// Minta nomor referensi transfer dan rekening pengirim Rapatin sebelum
+/// menandai uang sudah dikirim. [akunAwal] = rekening transfer keluar bawaan
+/// dari Pengaturan pembayaran.
+Future<TransferInfo?> mintaReferensi(
   BuildContext context, {
   required String judul,
   required String ringkasan,
   required String tombol,
+  BankAccount? akunAwal,
+  String? namaMerchant,
 }) {
   final ctrl = TextEditingController();
+  // Tanpa rekening tersimpan, nama diusulkan dari nama merchant QRIS (tag 59).
+  final namaCtrl = TextEditingController(
+    text: akunAwal?.accountName ?? namaMerchant ?? '',
+  );
   final formKey = GlobalKey<FormState>();
-  return showDialog<String>(
+  var bank = akunAwal?.bank ?? kBanks.first;
+  return showDialog<TransferInfo>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(judul, style: AdminText.panelTitle),
-      content: SizedBox(
-        width: 420,
-        child: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(ringkasan, style: AdminText.body),
-              const SizedBox(height: 16),
-              Text('No. referensi transfer', style: AdminText.label),
-              const SizedBox(height: 6),
-              TextFormField(
-                controller: ctrl,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  hintText: 'mis. TRF-2611-0042',
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setState) {
+        void kirim() {
+          if (!formKey.currentState!.validate()) return;
+          Navigator.pop(ctx, (
+            reference: ctrl.text.trim(),
+            sentFrom: BankAccount(
+              bank: bank,
+              accountName: namaCtrl.text.trim(),
+            ),
+          ));
+        }
+
+        return AlertDialog(
+          title: Text(judul, style: AdminText.panelTitle),
+          content: SizedBox(
+            width: 420,
+            child: Form(
+              key: formKey,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(ringkasan, style: AdminText.body),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Dikirim dari rekening ${akunAwal?.accountName ?? namaMerchant ?? 'admin'}',
+                      style: AdminText.label,
+                    ),
+                    const SizedBox(height: 6),
+                    BankDropdown(
+                      value: bank,
+                      onChanged: (b) => setState(() => bank = b ?? bank),
+                    ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: namaCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Nama pemilik rekening',
+                      ),
+                      validator: Validators.accountName,
+                    ),
+                    const SizedBox(height: 16),
+                    Text('No. referensi transfer', style: AdminText.label),
+                    const SizedBox(height: 6),
+                    TextFormField(
+                      controller: ctrl,
+                      autofocus: true,
+                      decoration: const InputDecoration(
+                        hintText: 'mis. TRF-2611-0042',
+                      ),
+                      validator: (v) => (v == null || v.trim().length < 4)
+                          ? 'Isi no. referensi dari mutasi bank'
+                          : null,
+                      onFieldSubmitted: (_) => kirim(),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Dipakai untuk menelusuri transfer bila ada komplain.',
+                      style: AdminText.caption,
+                    ),
+                  ],
                 ),
-                validator: (v) => (v == null || v.trim().length < 4)
-                    ? 'Isi no. referensi dari mutasi bank'
-                    : null,
-                onFieldSubmitted: (_) {
-                  if (formKey.currentState!.validate()) {
-                    Navigator.pop(ctx, ctrl.text.trim());
-                  }
-                },
               ),
-              const SizedBox(height: 6),
-              Text(
-                'Dipakai untuk menelusuri transfer bila ada komplain.',
-                style: AdminText.caption,
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
-      actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
-      actions: [
-        GhostButton(label: 'Batal', onPressed: () => Navigator.pop(ctx)),
-        InkButton(
-          label: tombol,
-          icon: LucideIcons300.check,
-          onPressed: () {
-            if (formKey.currentState!.validate()) {
-              Navigator.pop(ctx, ctrl.text.trim());
-            }
-          },
-        ),
-      ],
+          actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+          actions: [
+            GhostButton(label: 'Batal', onPressed: () => Navigator.pop(ctx)),
+            InkButton(
+              label: tombol,
+              icon: LucideIcons300.check,
+              onPressed: kirim,
+            ),
+          ],
+        );
+      },
     ),
   );
 }
 
 void kabari(BuildContext context, String pesan) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(pesan)));
+  showToast(context, pesan);
 }
 
 /// Jalankan aksi admin. Bila berhasil tampilkan [sukses]; bila gagal
@@ -1459,22 +1503,13 @@ Future<bool> jalankanAksi(
 }) async {
   final pesan = ScaffoldMessenger.of(context);
   try {
-    await aksi();
+    await withBusyOverlay(context, aksi);
   } catch (e) {
-    pesan
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          backgroundColor: AdminColors.danger,
-          content: Text('Gagal: ${pesanGalat(e)}'),
-        ),
-      );
+    showToastOn(pesan, 'Gagal: ${errorMessage(e)}', error: true);
     return false;
   }
   if (sukses != null) {
-    pesan
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(sukses)));
+    showToastOn(pesan, sukses);
   }
   return true;
 }

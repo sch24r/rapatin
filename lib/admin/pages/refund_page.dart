@@ -1,9 +1,11 @@
-import 'package:flutter/material.dart';
+import '../../core/policy/booking_policy.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
-import '../../data/models.dart';
+import '../../domain/enums.dart';
 import '../admin_data.dart';
 import '../admin_store.dart';
 import '../admin_theme.dart';
@@ -24,8 +26,11 @@ class _RefundPageState extends State<RefundPage> {
 
   List<Refund> _daftar(AdminStore s) => _filter == _Filter.menunggu
       ? s.refundMenunggu
-      : (s.refund.where((r) => r.status == StatusRefund.selesai).toList()
-          ..sort((a, b) => b.selesaiAt!.compareTo(a.selesaiAt!)));
+      : (s.refund.where((r) => r.status == RefundStatus.done).toList()..sort(
+          (a, b) => (b.selesaiAt ?? b.cancellation.requestedAt).compareTo(
+            a.selesaiAt ?? a.cancellation.requestedAt,
+          ),
+        ));
 
   Refund? _aktif(List<Refund> d) {
     if (_pilih != null && d.contains(_pilih)) return _pilih;
@@ -35,17 +40,19 @@ class _RefundPageState extends State<RefundPage> {
   Future<void> _selesaikan(Refund r) async {
     final ref = await mintaReferensi(
       context,
-      judul: 'Tandai refund ${r.booking.kode} selesai?',
+      judul: 'Tandai refund ${r.booking.code} selesai?',
       ringkasan:
           'Pastikan ${rupiah(r.nominal)} sudah ditransfer ke ${r.rekening.bank} ${r.rekening.nomor} a.n. ${r.rekening.atasNama}.',
       tombol: 'Refund selesai',
+      akunAwal: context.read<AdminStore>().settings.disbursementAccount,
+      namaMerchant: context.read<AdminStore>().settings.merchantName,
     );
     if (ref == null || !mounted) return;
     final store = context.read<AdminStore>();
     final ok = await jalankanAksi(
       context,
-      () => store.selesaikanRefund(r, ref),
-      sukses: 'Refund ${r.booking.kode} selesai. Penyewa diberi tahu.',
+      () => store.selesaikanRefund(r, ref.reference, ref.sentFrom),
+      sukses: 'Refund ${r.booking.code} selesai. Penyewa diberi tahu.',
     );
     if (ok && mounted) setState(() => _pilih = null);
   }
@@ -58,7 +65,7 @@ class _RefundPageState extends State<RefundPage> {
     final menunggu = store.refundMenunggu;
     final totalMenunggu = menunggu.fold(0, (s, r) => s + r.nominal);
     final terlambat = menunggu
-        .where((r) => r.tenggat.isBefore(DateTime.now()))
+        .where((r) => r.tenggat.isBefore(store.sekarang))
         .length;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
@@ -67,7 +74,8 @@ class _RefundPageState extends State<RefundPage> {
         children: [
           PageHeader(
             title: 'Pembatalan & refund',
-            subtitle: 'Dana kembali penuh dikurangi biaya layanan. Transfer paling lama 2×24 jam sejak pengajuan.',
+            subtitle:
+                'Penyewa batal sebelum H-1: total dikurangi ${rupiah(BookingPolicy.serviceFee)}. Mitra batal & force majeure: 100%. Transfer paling lama ${BookingPolicy.refundSlaHours} jam sejak diajukan.',
           ),
           BarisRingkas(
             kartu: [
@@ -167,9 +175,9 @@ class _ItemDaftar extends StatelessWidget {
     children: [
       Row(
         children: [
-          Text(r.booking.kode, style: AdminText.mono),
+          Text(r.booking.code, style: AdminText.mono),
           const Spacer(),
-          if (r.status == StatusRefund.diproses)
+          if (r.status == RefundStatus.processing)
             SlaPill(tenggat: r.tenggat)
           else
             const Pill(
@@ -202,7 +210,7 @@ class _Detail extends StatelessWidget {
   Widget build(BuildContext context) {
     final b = r.booking;
     final store = context.watch<AdminStore>();
-    final menunggu = r.status == StatusRefund.diproses;
+    final menunggu = r.status == RefundStatus.processing;
     return PanelDetail(
       kepala: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -212,14 +220,14 @@ class _Detail extends StatelessWidget {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(b.kode, style: AdminText.mono.copyWith(fontSize: 20)),
+              Text(b.code, style: AdminText.mono.copyWith(fontSize: 20)),
               Pill.label(store.labelStatus(b)),
               if (menunggu) SlaPill(tenggat: r.tenggat),
             ],
           ),
           const SizedBox(height: 4),
           Text(
-            'Diajukan ${tanggalJam(r.diajukan)} oleh ${r.namaPenyewa} · ${b.organisasi}',
+            'Diajukan ${tanggalJam(r.diajukan)} oleh ${r.namaPenyewa} · ${b.organizationName}',
             style: AdminText.caption,
           ),
         ],
@@ -232,7 +240,8 @@ class _Detail extends StatelessWidget {
             child: PitaHasil(
               ok: true,
               judul: 'Refund sudah ditransfer',
-              pesan: 'Ref. ${r.referensi} · ${tanggalJam(r.selesaiAt!)}',
+              pesan:
+                  'Ref. ${r.referensi} · ${r.selesaiAt == null ? '-' : tanggalJam(r.selesaiAt!)}',
             ),
           ),
         Container(
@@ -272,10 +281,18 @@ class _Detail extends StatelessWidget {
                 Text('Nominal refund', style: AdminText.panelTitle),
                 const SizedBox(height: 8),
                 RincianRow('Total dibayar penyewa', rupiah(b.total)),
-                RincianRow(
-                  'Biaya layanan (tidak dikembalikan)',
-                  '−${rupiah(Booking.biayaLayanan)}',
-                ),
+                if (r.nominal < b.total)
+                  RincianRow(
+                    'Biaya layanan (tidak dikembalikan)',
+                    '−${rupiah(b.total - r.nominal)}',
+                  )
+                else
+                  RincianRow(
+                    r.forceMajeure
+                        ? 'Force majeure'
+                        : 'Dibatalkan pihak kafe/admin',
+                    'refund penuh',
+                  ),
                 const Divider(height: 16),
                 RincianRow(
                   'Ditransfer ke penyewa',
@@ -323,8 +340,8 @@ class _Detail extends StatelessWidget {
           spacing: 32,
           runSpacing: 14,
           children: [
-            InfoItem('Acara', b.acara),
-            InfoItem('Tempat', '${b.venue.nama} · ${b.room.nama}'),
+            InfoItem('Acara', b.eventName),
+            InfoItem('Tempat', '${b.venue.name} · ${b.room.name}'),
             InfoItem('Jadwal', jadwalBooking(b)),
           ],
         ),
