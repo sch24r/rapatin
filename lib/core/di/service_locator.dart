@@ -83,7 +83,7 @@ class AppDependencies {
 
   /// Backend in-memory berisi [SeedData]. [clock] bisa diganti di test.
   factory AppDependencies.dummy({
-    AppConfig config = const AppConfig(),
+    AppConfig config = const AppConfig(useDummy: true, demoMode: true),
     DateTime Function()? clock,
     bool withQris = true,
     Duration latency = const Duration(milliseconds: 250),

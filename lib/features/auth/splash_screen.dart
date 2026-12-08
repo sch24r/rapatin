@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 
 import '../../app.dart';
 import '../../core/di/service_locator.dart';
-import '../../domain/enums.dart';
 import '../../core/brand.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
@@ -48,12 +47,8 @@ class _SplashScreenState extends State<SplashScreen>
       Future.delayed(_durasi, () {
         if (!mounted) return;
         // Sesi tersimpan (Supabase) langsung ke beranda sesuai peran.
-        final tujuan = switch (deps.auth.currentUser?.role) {
-          UserRole.renter => Routes.penyewa,
-          UserRole.partner => Routes.mitra,
-          _ => Routes.peran,
-        };
-        Navigator.of(context).pushReplacementNamed(tujuan);
+        final tujuan = homeFor(deps.auth.currentUser?.role) ?? Routes.peran;
+        navGo(context, tujuan);
       });
     });
   }

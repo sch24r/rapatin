@@ -3,6 +3,7 @@ import 'dart:async';
 import '../../widgets/toast.dart';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app.dart';
@@ -66,11 +67,8 @@ class _PilihPeranScreenState extends State<PilihPeranScreen> {
               ),
               const Spacer(),
               FilledButton(
-                onPressed: () => Navigator.pushNamed(
-                  context,
-                  Routes.login,
-                  arguments: _peran,
-                ),
+                onPressed: () =>
+                    navPush(context, Routes.login, arguments: _peran),
                 child: Text('Masuk sebagai ${penyewa ? 'Penyewa' : 'Mitra'}'),
               ),
               const SizedBox(height: Gap.x8),
@@ -79,7 +77,7 @@ class _PilihPeranScreenState extends State<PilihPeranScreen> {
                 children: [
                   Text('Belum punya akun?', style: AppText.body.muted),
                   TextButton(
-                    onPressed: () => Navigator.pushNamed(
+                    onPressed: () => navPush(
                       context,
                       penyewa ? Routes.register : Routes.mitraRegister,
                     ),
@@ -382,8 +380,11 @@ class _TandaRapatin extends StatelessWidget {
 
 /// 04 · Login (dengan state galat peran tidak cocok).
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, required this.peran});
+  const LoginScreen({super.key, required this.peran, this.dari});
   final Peran peran;
+
+  /// Tujuan setelah masuk (dari penjaga rute); null = beranda peran.
+  final String? dari;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -431,11 +432,17 @@ class _LoginScreenState extends State<LoginScreen> {
         return;
       }
       if (!mounted) return;
-      Navigator.pushNamedAndRemoveUntil(
-        context,
-        widget.peran == Peran.penyewa ? Routes.penyewa : Routes.mitra,
-        (_) => false,
-      );
+      final home = widget.peran == Peran.penyewa
+          ? Routes.penyewa
+          : Routes.mitra;
+      final dari = widget.dari;
+      final dariMitra =
+          dari != null && (dari == Routes.mitra || dari.startsWith('/mitra/'));
+      if (dari != null && dariMitra == (widget.peran == Peran.mitra)) {
+        context.go(dari);
+      } else {
+        navGo(context, home);
+      }
     } catch (e) {
       if (mounted) setState(() => _error = errorMessage(e));
     } finally {
@@ -481,7 +488,7 @@ class _LoginScreenState extends State<LoginScreen> {
         Align(
           alignment: Alignment.centerRight,
           child: TextButton(
-            onPressed: () => Navigator.pushNamed(context, Routes.lupaPassword),
+            onPressed: () => navPush(context, Routes.lupaPassword),
             child: const Text('Lupa kata sandi?'),
           ),
         ),
@@ -495,7 +502,7 @@ class _LoginScreenState extends State<LoginScreen> {
         children: [
           Text('Belum punya akun?', style: AppText.body.muted),
           TextButton(
-            onPressed: () => Navigator.pushReplacementNamed(
+            onPressed: () => navReplace(
               context,
               penyewa ? Routes.register : Routes.mitraRegister,
             ),
@@ -551,11 +558,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         campus: _kampus.text.trim(),
       );
       if (!mounted) return;
-      Navigator.pushNamed(
-        context,
-        Routes.profilOrganisasi,
-        arguments: _kampus.text.trim(),
-      );
+      navPush(context, Routes.profilOrganisasi, arguments: _kampus.text.trim());
     } catch (e) {
       if (mounted) setState(() => _galat = errorMessage(e));
     } finally {
@@ -610,11 +613,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
         children: [
           Text('Sudah punya akun?', style: AppText.body.muted),
           TextButton(
-            onPressed: () => Navigator.pushReplacementNamed(
-              context,
-              Routes.login,
-              arguments: Peran.penyewa,
-            ),
+            onPressed: () =>
+                navReplace(context, Routes.login, arguments: Peran.penyewa),
             child: const Text('Masuk'),
           ),
         ],
@@ -753,7 +753,21 @@ class _LupaPasswordScreenState extends State<LupaPasswordScreen> {
 
 /// 06 · Buat profil organisasi / Tambah organisasi.
 class ProfilOrganisasiScreen extends StatefulWidget {
-  const ProfilOrganisasiScreen({super.key});
+  const ProfilOrganisasiScreen({
+    super.key,
+    this.edit,
+    this.tambah = false,
+    this.kampus,
+  });
+
+  /// Organisasi yang diubah; null = buat/tambah baru.
+  final Organization? edit;
+
+  /// Menambah organisasi baru (bukan langkah awal pendaftaran).
+  final bool tambah;
+
+  /// Kampus dari langkah daftar (prefill).
+  final String? kampus;
 
   @override
   State<ProfilOrganisasiScreen> createState() => _ProfilOrganisasiScreenState();
@@ -784,8 +798,8 @@ class _ProfilOrganisasiScreenState extends State<ProfilOrganisasiScreen> {
     super.didChangeDependencies();
     if (!_initialized) {
       _initialized = true;
-      final arg = ModalRoute.of(context)?.settings.arguments;
-      if (arg is Organization) {
+      final arg = widget.edit;
+      if (arg != null) {
         _edit = arg;
         _namaController.text = arg.name;
         _jabatanController.text = arg.position;
@@ -796,7 +810,7 @@ class _ProfilOrganisasiScreenState extends State<ProfilOrganisasiScreen> {
             ? ''
             : rupiah(arg.budgetPerPerson!, withPrefix: false);
       }
-      final kampus = arg is String ? arg : deps.auth.currentUser?.campus;
+      final kampus = widget.kampus ?? deps.auth.currentUser?.campus;
       if (_edit == null && kampus != null && kampus.isNotEmpty) {
         _kampusController.text = kampus;
       }
@@ -865,15 +879,14 @@ class _ProfilOrganisasiScreenState extends State<ProfilOrganisasiScreen> {
     if (isTambah || edit != null) {
       Navigator.pop(context);
     } else {
-      Navigator.pushNamedAndRemoveUntil(context, Routes.penyewa, (_) => false);
+      navGo(context, Routes.penyewa);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final arg = ModalRoute.of(context)?.settings.arguments;
-    final isTambah = arg == true;
-    final isEdit = arg is Organization;
+    final isTambah = widget.tambah;
+    final isEdit = widget.edit != null;
     return AuthScaffold(
       brand: false,
       title: isEdit

@@ -126,11 +126,8 @@ class BantuanScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: Gap.x16),
                 FilledButton.icon(
-                  onPressed: () => Navigator.pushNamed(
-                    context,
-                    Routes.chatAdmin,
-                    arguments: peran,
-                  ),
+                  onPressed: () =>
+                      navPush(context, Routes.chatAdmin, arguments: peran),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.card,
                     foregroundColor: AppColors.primary,

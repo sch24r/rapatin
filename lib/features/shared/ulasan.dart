@@ -138,8 +138,7 @@ class UlasanSection extends StatelessWidget {
         SectionHeader(
           title: 'Ulasan panitia',
           action: 'Lihat semua',
-          onAction: () =>
-              Navigator.pushNamed(context, Routes.ulasan, arguments: venue.id),
+          onAction: () => navPush(context, Routes.ulasan, arguments: venue.id),
         ),
         const SizedBox(height: Gap.x12),
         FutureBuilder<List<VenueReview>>(

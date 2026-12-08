@@ -11,4 +11,4 @@ Dipakai backend in-memory (`USE_DUMMY=true`) dan `supabase/seed.sql`. Semua akun
 
 Seed memuat 16 booking yang mencakup kesembilan status, bukti bayar, satu sengketa, satu permintaan reschedule, satu penalti mitra, notifikasi, dan tiga percakapan bantuan (percakapan hanya ada di backend in-memory). QRIS contoh terpasang; untuk menguji kondisi "QRIS belum tersedia", hapus QRIS di **Pengaturan pembayaran** admin.
 
-Data dibangkitkan dari satu sumber, `lib/data/dummy/seed_data.dart`. Setelah mengubahnya jalankan `dart run tool/gen_seed.dart` supaya `supabase/seed.sql` ikut mutakhir (CI dan `test/seed_sql_test.dart` memeriksanya).
+Data dibangkitkan dari satu sumber, `lib/data/dummy/seed_data.dart`. Setelah mengubahnya jalankan `flutter test tool/gen_seed.dart` supaya `supabase/seed.sql` ikut mutakhir (CI dan `test/seed_sql_test.dart` memeriksanya).

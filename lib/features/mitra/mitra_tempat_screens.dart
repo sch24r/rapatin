@@ -10,6 +10,7 @@ import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import '../../app.dart';
 import '../../core/format.dart';
 import '../../core/di/service_locator.dart';
+import '../../core/photo_picker.dart';
 import '../../core/photo_store.dart';
 import '../../core/storage/file_storage.dart';
 import '../../core/theme/app_colors.dart';
@@ -30,8 +31,9 @@ Future<Uint8List?> bacaFotoTempat(
   ImageSource sumber,
 ) async {
   try {
-    final file = await ImagePicker().pickImage(
-      source: sumber,
+    final file = await pickPhoto(
+      context,
+      sumber,
       maxWidth: 1600,
       maxHeight: 1600,
       imageQuality: 85,
@@ -80,7 +82,7 @@ class KelolaTempatTab extends StatelessWidget {
   );
 
   Future<void> _bukaRuang(BuildContext context, [Room? asal]) =>
-      Navigator.pushNamed(context, Routes.mitraEditRuang, arguments: asal);
+      navPush(context, Routes.mitraEditRuang, arguments: asal);
 
   Widget _content(BuildContext context) {
     final v = partnerData.venue;
@@ -91,7 +93,7 @@ class KelolaTempatTab extends StatelessWidget {
           title: 'Belum ada tempat',
           message: 'Daftarkan tempatmu agar panitia bisa memesan.',
           action: 'Daftarkan tempat',
-          onAction: () => Navigator.pushNamed(context, Routes.mitraDataTempat),
+          onAction: () => navPush(context, Routes.mitraDataTempat),
         ),
       );
     }
@@ -149,10 +151,8 @@ class KelolaTempatTab extends StatelessWidget {
                         children: [
                           Expanded(child: Text(v.name, style: AppText.h2)),
                           TextButton.icon(
-                            onPressed: () => Navigator.pushNamed(
-                              context,
-                              Routes.mitraDataTempat,
-                            ),
+                            onPressed: () =>
+                                navPush(context, Routes.mitraDataTempat),
                             icon: const Icon(LucideIcons300.pencil, size: 16),
                             label: const Text('Ubah'),
                           ),
@@ -175,8 +175,7 @@ class KelolaTempatTab extends StatelessWidget {
           ),
           const SizedBox(height: Gap.x8),
           OutlinedButton.icon(
-            onPressed: () =>
-                Navigator.pushNamed(context, Routes.mitraDetailTempat),
+            onPressed: () => navPush(context, Routes.mitraDetailTempat),
             icon: const Icon(LucideIcons300.listChecks, size: 18),
             label: const Text('Deskripsi, fasilitas, aturan & kontak'),
           ),
@@ -257,21 +256,19 @@ class KelolaTempatTab extends StatelessWidget {
                   subtitle: aktifPromo.isEmpty
                       ? 'Belum ada promo aktif'
                       : '${aktifPromo.length} promo aktif · ${_promoLabel(aktifPromo.first)}',
-                  onTap: () => Navigator.pushNamed(context, Routes.mitraPromo),
+                  onTap: () => navPush(context, Routes.mitraPromo),
                 ),
                 MenuTile(
                   icon: LucideIcons300.utensils,
                   title: 'Menu & paket',
                   subtitle: '${v.menu.length} paket',
-                  onTap: () =>
-                      Navigator.pushNamed(context, Routes.mitraMenuPaket),
+                  onTap: () => navPush(context, Routes.mitraMenuPaket),
                 ),
                 MenuTile(
                   icon: LucideIcons300.image,
                   title: 'Foto tempat',
                   subtitle: '${v.photos.length} foto',
-                  onTap: () =>
-                      Navigator.pushNamed(context, Routes.mitraFotoTempat),
+                  onTap: () => navPush(context, Routes.mitraFotoTempat),
                 ),
               ],
             ),
@@ -349,10 +346,10 @@ class _MitraFotoTempatScreenState extends State<MitraFotoTempatScreen> {
     done: 'Foto dijadikan sampul.',
   );
 
-  Future<void> _tambahFoto(Venue v) async {
+  Future<void> _tambahFoto(Venue v, ImageSource sumber) async {
     setState(() => _memilih = true);
     try {
-      final data = await bacaFotoTempat(context, ImageSource.gallery);
+      final data = await bacaFotoTempat(context, sumber);
       if (mounted && data != null) {
         await runAction(context, () async {
           final path = await deps.storage.upload(
@@ -379,10 +376,28 @@ class _MitraFotoTempatScreenState extends State<MitraFotoTempatScreen> {
         return Scaffold(
           appBar: const TopBar(title: 'Foto tempat'),
           bottomNavigationBar: BottomActionBar(
-            child: FilledButton.icon(
-              onPressed: _memilih ? null : () => _tambahFoto(v),
-              icon: const Icon(Icons.add_photo_alternate_outlined),
-              label: const Text('Tambah foto'),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _memilih
+                        ? null
+                        : () => _tambahFoto(v, ImageSource.camera),
+                    icon: const Icon(Icons.photo_camera_outlined),
+                    label: const Text('Kamera'),
+                  ),
+                ),
+                const SizedBox(width: Gap.x12),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: _memilih
+                        ? null
+                        : () => _tambahFoto(v, ImageSource.gallery),
+                    icon: const Icon(Icons.add_photo_alternate_outlined),
+                    label: const Text('Galeri'),
+                  ),
+                ),
+              ],
             ),
           ),
           body: v.photos.isEmpty
@@ -813,10 +828,10 @@ class _EditRuangScreenState extends State<EditRuangScreen> {
   late String _minimum = widget.room?.minOrderPerPerson.toString() ?? '';
   bool _simpan_ = false;
 
-  Future<void> _tambahFotoRuang() async {
+  Future<void> _tambahFotoRuang(ImageSource sumber) async {
     setState(() => _memilihFoto = true);
     try {
-      final data = await bacaFotoTempat(context, ImageSource.gallery);
+      final data = await bacaFotoTempat(context, sumber);
       if (data == null || !mounted) return;
       final path = await deps.storage.upload(StorageBucket.venueAssets, data);
       if (!mounted) return;
@@ -947,17 +962,39 @@ class _EditRuangScreenState extends State<EditRuangScreen> {
                 if (index == 0) {
                   return SizedBox(
                     width: 84,
-                    child: OutlinedButton(
-                      onPressed: _memilihFoto ? null : _tambahFotoRuang,
-                      child: _memilihFoto
-                          ? const SizedBox.square(
-                              dimension: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(
-                              Icons.add,
-                              semanticLabel: 'Tambah foto dari perangkat',
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: _memilihFoto
+                                ? null
+                                : () => _tambahFotoRuang(ImageSource.gallery),
+                            child: _memilihFoto
+                                ? const SizedBox.square(
+                                    dimension: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.photo_library_outlined,
+                                    semanticLabel: 'Tambah foto dari galeri',
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(height: Gap.x8),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: _memilihFoto
+                                ? null
+                                : () => _tambahFotoRuang(ImageSource.camera),
+                            child: const Icon(
+                              Icons.photo_camera_outlined,
+                              semanticLabel: 'Ambil foto dengan kamera',
                             ),
+                          ),
+                        ),
+                      ],
                     ),
                   );
                 }
@@ -1191,11 +1228,8 @@ class PromoScreen extends StatelessWidget {
                 ),
               for (final p in v.livePromos) ...[
                 AppCard(
-                  onTap: () => Navigator.pushNamed(
-                    context,
-                    Routes.mitraBuatPromo,
-                    arguments: p,
-                  ),
+                  onTap: () =>
+                      navPush(context, Routes.mitraBuatPromo, arguments: p),
                   child: Row(
                     children: [
                       Expanded(
@@ -1236,8 +1270,7 @@ class PromoScreen extends StatelessWidget {
           ),
           bottomNavigationBar: BottomActionBar(
             child: FilledButton.icon(
-              onPressed: () =>
-                  Navigator.pushNamed(context, Routes.mitraBuatPromo),
+              onPressed: () => navPush(context, Routes.mitraBuatPromo),
               icon: const Icon(LucideIcons300.plus, size: 18),
               label: const Text('Buat promo'),
             ),

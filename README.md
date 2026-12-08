@@ -33,11 +33,11 @@ Butuh Flutter 3.47+. Web dikembangkan lebih dulu; native (Android) menyusul.
 
 ```bash
 flutter pub get
-flutter run -d chrome                          # aplikasi penyewa & mitra
-flutter run -d chrome -t lib/main_admin.dart   # dashboard admin
+flutter run -d chrome --dart-define-from-file=env.demo.json                          # penyewa & mitra (data contoh)
+flutter run -d chrome -t lib/main_admin.dart --dart-define-from-file=env.demo.json   # dashboard admin
 ```
 
-Data contoh berasal dari backend in-memory (`USE_DUMMY=true`, bawaan). Akun demo: `docs/demo-accounts.md`. Konfigurasi build lewat `--dart-define-from-file=.env.json` (lihat `.env.json.example`); tidak ada rahasia di kode.
+Data contoh berasal dari backend in-memory (`USE_DUMMY=true`); **bukan default untuk rilis**: build rilis tanpa konfigurasi memakai Supabase dan menampilkan layar galat bila URL/kunci kosong. Build debug (`flutter run` polos) tanpa konfigurasi otomatis memakai mode demo. Pakai `env.demo.json` (demo) atau `.env.json` (Supabase). `scripts/build_web.sh demo` membangun versi demo. Akun demo: `docs/demo-accounts.md`. Konfigurasi build lewat `--dart-define-from-file=.env.json` (lihat `.env.json.example`); tidak ada rahasia di kode.
 
 ```bash
 dart run build_runner build --delete-conflicting-outputs   # kode freezed/json
@@ -68,7 +68,6 @@ Selesai dan teruji (`flutter analyze` bersih, 104 test, 184 assertion pgTAP, bui
 
 Belum dikerjakan:
 - integrasi Supabase (ganti `AppDependencies.dummy` dengan implementasi Supabase);
-- navigasi `go_router` untuk penyewa/mitra: sementara masih `Navigator` bernama. URL dan refresh di web baru berguna setelah data tersimpan di server, jadi ditunda ke tahap integrasi;
 - fitur khusus native (`docs/tech-stack.md`).
 
 Frame HP ±430 px dipakai di web untuk aplikasi penyewa/mitra. Panel dev (`DEMO_MODE`) hanya memajukan jam dan menjalankan cron.

@@ -1,5 +1,5 @@
 -- =====================================================================
--- DIBANGKITKAN dari lib/data/dummy/seed_data.dart oleh `dart run tool/gen_seed.dart`.
+-- DIBANGKITKAN dari lib/data/dummy/seed_data.dart oleh `flutter test tool/gen_seed.dart`.
 -- Jangan diedit manual. Akun demo: lihat docs/demo-accounts.md.
 -- Waktu relatif terhadap saat seed dijalankan (supabase db reset).
 -- =====================================================================

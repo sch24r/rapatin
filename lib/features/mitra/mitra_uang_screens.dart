@@ -95,8 +95,7 @@ class PendapatanScreen extends StatelessWidget {
               tone: BannerTone.warning,
               message: 'Isi rekening pencairan (bank, nomor, nama pemilik) agar dana bisa ditransfer.',
               trailing: TextButton(
-                onPressed: () =>
-                    Navigator.pushNamed(context, Routes.mitraDataTempat),
+                onPressed: () => navPush(context, Routes.mitraDataTempat),
                 child: const Text('Isi'),
               ),
             ),
@@ -500,7 +499,7 @@ class AkunMitraTab extends StatelessWidget {
           const SizedBox(height: Gap.x16),
           if (p != null)
             AppCard(
-              onTap: () => Navigator.pushNamed(context, Routes.mitraEditProfil),
+              onTap: () => navPush(context, Routes.mitraEditProfil),
               child: Row(
                 children: [
                   AvatarProfil(
@@ -541,29 +540,25 @@ class AkunMitraTab extends StatelessWidget {
                   icon: LucideIcons300.pencil,
                   title: 'Edit profil',
                   subtitle: 'Foto, nama, email, nomor HP',
-                  onTap: () =>
-                      Navigator.pushNamed(context, Routes.mitraEditProfil),
+                  onTap: () => navPush(context, Routes.mitraEditProfil),
                 ),
                 MenuTile(
                   icon: LucideIcons300.wallet,
                   title: 'Pendapatan',
                   subtitle:
                       'Bersih ${namaBulanDari(now).substring(0, 3)} ${rupiah(buildMonthlyReport(d, now).bersih)}',
-                  onTap: () =>
-                      Navigator.pushNamed(context, Routes.mitraPendapatan),
+                  onTap: () => navPush(context, Routes.mitraPendapatan),
                 ),
                 MenuTile(
                   icon: LucideIcons300.chartColumn,
                   title: 'Laporan bulanan',
-                  onTap: () =>
-                      Navigator.pushNamed(context, Routes.mitraLaporan),
+                  onTap: () => navPush(context, Routes.mitraLaporan),
                 ),
                 MenuTile(
                   icon: LucideIcons300.landmark,
                   title: 'Rekening pencairan',
                   subtitle: rekening?.masked ?? 'Belum diisi',
-                  onTap: () =>
-                      Navigator.pushNamed(context, Routes.mitraRekening),
+                  onTap: () => navPush(context, Routes.mitraRekening),
                 ),
                 if (partnerData.venue case final v?)
                   MenuTile(
@@ -572,17 +567,13 @@ class AkunMitraTab extends StatelessWidget {
                     subtitle: v.ratingCount == 0
                         ? 'Belum ada ulasan'
                         : '${ratingText(v.rating)} · ${v.ratingCount} ulasan · balas ulasan',
-                    onTap: () => Navigator.pushNamed(
-                      context,
-                      Routes.mitraUlasan,
-                      arguments: v.id,
-                    ),
+                    onTap: () =>
+                        navPush(context, Routes.mitraUlasan, arguments: v.id),
                   ),
                 MenuTile(
                   icon: LucideIcons300.bell,
                   title: 'Notifikasi',
-                  onTap: () =>
-                      Navigator.pushNamed(context, Routes.mitraNotifikasi),
+                  onTap: () => navPush(context, Routes.mitraNotifikasi),
                 ),
                 if (partnerData.venue case final v?)
                   if (!v.isArchived)
@@ -615,11 +606,8 @@ class AkunMitraTab extends StatelessWidget {
                   icon: LucideIcons300.messageCircle,
                   title: 'Bantuan',
                   subtitle: 'FAQ dan chat admin Rapatin',
-                  onTap: () => Navigator.pushNamed(
-                    context,
-                    Routes.bantuan,
-                    arguments: Peran.mitra,
-                  ),
+                  onTap: () =>
+                      navPush(context, Routes.bantuan, arguments: Peran.mitra),
                 ),
               ],
             ),

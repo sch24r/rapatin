@@ -159,11 +159,8 @@ class _DetailBody extends StatelessWidget {
           ),
           const SizedBox(height: Gap.x12),
           FilledButton(
-            onPressed: () => Navigator.pushNamed(
-              context,
-              Routes.pembayaran,
-              arguments: b.id,
-            ),
+            onPressed: () =>
+                navPush(context, Routes.pembayaran, arguments: b.id),
             child: Text(ditolak ? 'Unggah ulang bukti' : 'Bayar sekarang'),
           ),
           const SizedBox(height: Gap.x8),
@@ -273,8 +270,7 @@ class _DetailBody extends StatelessWidget {
               ),
           ] else
             FilledButton.icon(
-              onPressed: () =>
-                  Navigator.pushNamed(context, Routes.rating, arguments: b.id),
+              onPressed: () => navPush(context, Routes.rating, arguments: b.id),
               icon: const Icon(LucideIcons300.star, size: 18),
               label: const Text('Beri rating'),
             ),

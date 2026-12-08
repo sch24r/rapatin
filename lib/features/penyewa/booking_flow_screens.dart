@@ -382,7 +382,7 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
               child: FilledButton(
                 onPressed: !_durasiCukup || _qrisAda != true
                     ? null
-                    : () => Navigator.pushNamed(
+                    : () => navPush(
                         context,
                         Routes.checkout,
                         arguments: BookingDraft(
@@ -603,10 +603,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     if (!mounted) return;
     setState(() => _kirim = false);
     if (ok && hasil != null) {
-      Navigator.pushNamedAndRemoveUntil(
+      navGoThen(
         context,
+        Routes.penyewa,
         Routes.detailBooking,
-        ModalRoute.withName(Routes.penyewa),
         arguments: hasil!.booking.id,
       );
     }

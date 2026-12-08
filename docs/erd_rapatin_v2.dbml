@@ -1,3 +1,10 @@
+// ######################################################################
+// USANG (DEPRECATED) — jangan dipakai. Diganti docs/erd_rapatin_v3.dbml
+// (nama tabel/kolom Inggris, tanpa time_slots, QRIS di payment_settings).
+// Skema sebenarnya: supabase/migrations/. Berkas ini hanya arsip sejarah;
+// gambar_erd_rapatin_v2.png juga mengacu ke v2.
+// ######################################################################
+
 // ======================================================
 // RAPATIN — ERD v2 (Supabase / PostgreSQL)
 // Paste di https://dbdiagram.io
