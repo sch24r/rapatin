@@ -15,6 +15,7 @@ desktop.ini
 .env
 .env.*
 !.env.json.example
+!.env.mcp.example
 /supabase/.temp/
 
 # Flutter / Dart

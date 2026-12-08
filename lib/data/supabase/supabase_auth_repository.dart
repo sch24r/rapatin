@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
 import '../../core/errors.dart';
@@ -9,6 +10,10 @@ import '../../domain/enums.dart';
 import '../repositories/repositories.dart';
 import 'mappers.dart';
 import 'supabase_support.dart';
+
+/// Tujuan tautan konfirmasi email di Android; harus terdaftar di Supabase →
+/// Authentication → URL Configuration → Redirect URLs.
+const authCallbackUri = 'rapatin://auth-callback';
 
 /// Autentikasi + profil lewat Supabase Auth dan tabel `profiles`.
 class SupabaseAuthRepository implements AuthRepository {
@@ -107,6 +112,8 @@ class SupabaseAuthRepository implements AuthRepository {
     final res = await _c.auth.signUp(
       email: email.trim(),
       password: password,
+      // Tautan konfirmasi membuka app (Android); web memakai Site URL.
+      emailRedirectTo: kIsWeb ? null : authCallbackUri,
       // Dibaca trigger `handle_new_user` untuk membuat baris profiles.
       data: {
         'role': role == UserRole.partner ? 'partner' : 'renter',

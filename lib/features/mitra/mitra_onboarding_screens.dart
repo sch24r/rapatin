@@ -75,6 +75,17 @@ class _MitraRegisterScreenState extends State<MitraRegisterScreen> {
         Routes.mitraDataTempat,
         arguments: _usaha.text.trim(),
       );
+    } on RuleViolation catch (e) {
+      if (!mounted) return;
+      if (e.code == 'email_confirmation_required') {
+        navReplace(
+          context,
+          Routes.cekEmail,
+          arguments: (email: _email.text.trim(), peran: Peran.mitra),
+        );
+      } else {
+        setState(() => _galat = errorMessage(e));
+      }
     } catch (e) {
       if (mounted) setState(() => _galat = errorMessage(e));
     } finally {
