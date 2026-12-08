@@ -137,10 +137,15 @@ String buildSeedSql() {
         ? '{"provider":"email","providers":["email"],"role":"admin"}'
         : '{"provider":"email","providers":["email"]}';
     o.writeln(
-      'insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, '
+      // GoTrue mencari user dengan instance_id nol dan membaca kolom token
+      // sebagai string non-null; tanpa ini login gagal (invalid_credentials /
+      // "Database error querying schema").
+      'insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, '
+      'confirmation_token, recovery_token, email_change, email_change_token_new, '
       'raw_app_meta_data, raw_user_meta_data, created_at, updated_at) values '
-      "(${_q(id)}, 'authenticated', 'authenticated', ${_q(p.email)}, "
+      "('00000000-0000-0000-0000-000000000000', ${_q(id)}, 'authenticated', 'authenticated', ${_q(p.email)}, "
       "extensions.crypt(${_q(SeedData.demoPassword)}, extensions.gen_salt('bf')), now(), "
+      "'', '', '', '', "
       "${_q(app)}::jsonb, ${_q(meta)}::jsonb, $created, $created);",
     );
     o.writeln(
