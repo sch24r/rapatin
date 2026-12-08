@@ -1,6 +1,6 @@
 import '../../core/errors.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:provider/provider.dart';

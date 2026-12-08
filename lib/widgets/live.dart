@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'toast.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/errors.dart';
 import '../core/theme/app_text.dart';
