@@ -53,7 +53,7 @@ flutter analyze && flutter test
 - `lib/data/repositories/`: interface repository; `lib/data/dummy/`: backend in-memory + data contoh (sumber `supabase/seed.sql`).
 - `lib/core/config`, `lib/core/di`: konfigurasi build dan `get_it`.
 - `lib/features/`, `lib/widgets/`, `lib/admin/`: UI penyewa, mitra, dan admin. Semua membaca repository bersama (`deps`), tanpa data global.
-- `supabase/`: skema, RPC, RLS, cron, storage, seed, dan tes pgTAP. Belum tersambung ke app; lihat `supabase/README.md`.
+- `supabase/`: skema, RPC, RLS, cron, storage, seed, dan tes pgTAP. Lihat `supabase/README.md` untuk konfigurasi backend Flutter dan migrasi.
 - `docs/`: `booking-rules.md`, `tech-stack.md`, `notifications.md`, `system-arch.md`, `erd_rapatin_v3.dbml`, `demo-accounts.md`.
 
 ## Status
@@ -64,10 +64,9 @@ Selesai dan teruji (`flutter analyze` bersih, 104 test, 184 assertion pgTAP, bui
 - layar penyewa, mitra, dan admin di atas repository dan model Inggris;
 - QRIS dinamis per booking dan halaman Pengaturan pembayaran admin;
 - notifikasi in-app (tabel + stream) untuk penyewa dan mitra;
-- paket Supabase (skema, RPC, RLS, cron, storage, seed, pgTAP), belum tersambung ke app.
+- paket Supabase (skema, RPC, RLS, cron, storage, seed, pgTAP) dan implementasi repository Supabase untuk kedua aplikasi Flutter.
 
 Belum dikerjakan:
-- integrasi Supabase (ganti `AppDependencies.dummy` dengan implementasi Supabase);
 - fitur khusus native (`docs/tech-stack.md`).
 
 Frame HP ±430 px dipakai di web untuk aplikasi penyewa/mitra. Panel dev (`DEMO_MODE`) hanya memajukan jam dan menjalankan cron.
