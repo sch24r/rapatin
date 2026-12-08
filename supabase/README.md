@@ -1,6 +1,6 @@
 # Supabase — paket skema Rapatin
 
-Paket ini teruji di Postgres sekali pakai (pgTAP). App sudah punya implementasi Supabase di `lib/data/supabase/` (lihat bagian *Menyambungkan app*); implementasi itu **belum pernah dijalankan ke proyek Supabase sungguhan** — hanya pemetaan datanya yang diuji (`test/data/supabase_mappers_test.dart`).
+Paket ini teruji di Postgres sekali pakai (pgTAP). Aplikasi penyewa dan mitra serta dashboard admin memakai repository Supabase di `lib/data/supabase/` saat dijalankan dengan konfigurasi proyek yang sesuai. Lihat bagian *Menyambungkan app*.
 
 | Berkas | Isi |
 |---|---|
@@ -21,8 +21,9 @@ Paket ini teruji di Postgres sekali pakai (pgTAP). App sudah punya implementasi 
 
 ```bash
 ./scripts/test_sql.sh              # Docker: migrasi + seed + pgTAP di Postgres sekali pakai
-supabase link --project-ref <ref>  # lalu
-supabase db push                   # kirim migrasi ke Supabase Cloud
+supabase link --project-ref <ref>
+supabase db push --remote --dry-run  # tinjau migrasi untuk proyek tertaut (CLI v3)
+supabase db push --remote            # terapkan migrasi ke Supabase Cloud
 ```
 
 `pg_cron` harus aktif (Dashboard → Database → Extensions) agar job terjadwal berjalan. Akun admin dibuat lewat seed atau dashboard dengan `app_metadata.role = 'admin'`.
@@ -32,7 +33,7 @@ Aturan bisnis: `docs/booking-rules.md`. Angka yang sama ada di `platform_setting
 
 ## Menyambungkan app
 
-1. Buat proyek Supabase, `supabase db push`, lalu jalankan `seed.sql` bila perlu data contoh.
+1. Tautkan proyek Supabase dan terapkan migrasi dengan perintah di atas. Gunakan `seed.sql` bila perlu data contoh di lingkungan pengembangan.
 2. Salin `.env.json.example` → `.env.json` (diabaikan git), isi `SUPABASE_URL` dan `SUPABASE_PUBLISHABLE_KEY`. `USE_DUMMY=false` memilih backend Supabase; `DEMO_MODE=false` mematikan panel dev dan petunjuk akun demo.
 3. Jalankan: `flutter run --dart-define-from-file=.env.json` (penyewa/mitra) atau `flutter run -d chrome -t lib/main_admin.dart --dart-define-from-file=.env.json` (admin).
 4. Auth: bila "Confirm email" aktif, pendaftaran menampilkan pesan "Cek emailmu" (tanpa sesi). Akun admin dibuat manual dengan `app_metadata.role = 'admin'`.
