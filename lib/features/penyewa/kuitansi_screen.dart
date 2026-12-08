@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import '../../widgets/merchant_text.dart';
 import '../../widgets/toast.dart';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -221,7 +222,7 @@ class _Kertas extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(rupiah(b.booking.totalAmount), style: AppText.h1),
                     const SizedBox(height: 2),
-                    Text('QRIS Rapatin', style: AppText.caption.muted),
+                    MerchantText(style: AppText.caption.muted),
                   ],
                 ),
               ),

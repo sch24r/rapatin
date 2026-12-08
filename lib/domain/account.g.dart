@@ -171,6 +171,7 @@ const _$NotificationTypeEnumMap = {
   NotificationType.venueRejected: 'venue_rejected',
   NotificationType.partnerPenalty: 'partner_penalty',
   NotificationType.ratingRequest: 'rating_request',
+  NotificationType.reviewReplied: 'review_replied',
 };
 
 _AdminLog _$AdminLogFromJson(Map<String, dynamic> json) => _AdminLog(

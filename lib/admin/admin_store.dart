@@ -359,6 +359,18 @@ class AdminStore extends ChangeNotifier {
   Future<void> bukaKembaliTempat(PengajuanTempat t) =>
       _aksi(() => _repo.reopenVenue(t.venue.id));
 
+  /// Booking yang punya ulasan, terbaru dulu (halaman moderasi ulasan).
+  List<BookingView> get ulasan => [
+    for (final b in bookings)
+      if (b.rating != null) b,
+  ]..sort((a, b) => b.rating!.createdAt.compareTo(a.rating!.createdAt));
+
+  Future<void> sembunyikanUlasan(BookingView v, String alasan) =>
+      _aksi(() => _repo.hideReview(v.booking.id, hidden: true, reason: alasan));
+
+  Future<void> tampilkanUlasan(BookingView v) =>
+      _aksi(() => _repo.hideReview(v.booking.id, hidden: false));
+
   Future<void> suspendPengguna(Profile p, String alasan) =>
       _aksi(() => _repo.setUserSuspended(p.id, suspend: true, reason: alasan));
 

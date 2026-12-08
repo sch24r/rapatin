@@ -13,6 +13,7 @@ import '../../core/theme/app_text.dart';
 import '../../core/photo_store.dart';
 import '../../core/policy/booking_policy.dart';
 import '../../domain/venue.dart';
+import '../shared/ulasan.dart';
 import 'renter_data.dart';
 import '../../widgets/cards.dart';
 import '../../widgets/common.dart';
@@ -203,6 +204,7 @@ class _DetailTempatScreenState extends State<DetailTempatScreen> {
                       ),
                     ),
                     const SizedBox(height: Gap.x20),
+                    UlasanSection(venue: v),
                     Text('Ketentuan', style: AppText.h2),
                     const SizedBox(height: Gap.x12),
                     AppCard(

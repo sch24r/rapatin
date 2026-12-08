@@ -261,6 +261,13 @@ String buildSeedSql() {
   );
   o.write(
     _insert(
+      'ratings',
+      _json(a.ratings.values, j),
+      _json(b.ratings.values, j),
+    ),
+  );
+  o.write(
+    _insert(
       'partner_penalties',
       _json(a.penalties.values, j),
       _json(b.penalties.values, j),

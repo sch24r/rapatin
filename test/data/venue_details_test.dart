@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rapatin/core/di/service_locator.dart';
+import 'package:rapatin/core/errors.dart';
+import 'package:rapatin/domain/bank_account.dart';
 import 'package:rapatin/domain/enums.dart';
 import 'package:rapatin/domain/venue.dart';
 
@@ -82,4 +84,67 @@ void main() {
     await d.favorites.remove(venue.id);
     expect(await d.favorites.ids(), isEmpty);
   });
+
+  test(
+    'ubah data tempat terverifikasi tidak memicu verifikasi ulang',
+    () async {
+      final v = (await d.venues.mine(d.auth.currentUser!.id))!;
+      expect(v.verification, VerificationStatus.verified);
+      final a = await d.venues.saveVenue(v.copyWith(description: 'baru'));
+      expect(a.verification, VerificationStatus.verified);
+      final b = await d.venues.saveVenue(v.copyWith(address: 'Jl. Baru 1'));
+      expect(b.verification, VerificationStatus.verified);
+      expect(b.verifiedAt, v.verifiedAt);
+      expect(
+        (await d.venues.listVerified()).where((x) => x.id == v.id),
+        isNotEmpty,
+      );
+    },
+  );
+
+  test('rekening pencairan tak berubah lewat updateProfile', () async {
+    final u = d.auth.currentUser!;
+    final asli = u.payoutAccount;
+    await d.auth.updateProfile(
+      u.copyWith(
+        payoutAccount: const BankAccount(
+          bank: 'X',
+          accountNumber: '1',
+          accountName: 'Y',
+        ),
+      ),
+    );
+    expect(d.auth.currentUser!.payoutAccount, asli);
+  });
+
+  test(
+    'edit organisasi menyimpan anggota & anggaran, milik orang lain ditolak',
+    () async {
+      await d.auth.signOut();
+      await d.auth.signIn(
+        email: 'penyewa1@rapatin.id',
+        password: 'rapatin-demo',
+      );
+      final o = (await d.organizations.mine()).first;
+      final u = await d.organizations.save(
+        o.copyWith(name: 'Nama Baru', groupSize: 40, budgetPerPerson: 25000),
+      );
+      expect(u.id, o.id);
+      final lagi = (await d.organizations.mine()).firstWhere(
+        (x) => x.id == o.id,
+      );
+      expect(lagi.name, 'Nama Baru');
+      expect(lagi.groupSize, 40);
+      expect(lagi.budgetPerPerson, 25000);
+      await d.auth.signOut();
+      await d.auth.signIn(
+        email: 'penyewa2@rapatin.id',
+        password: 'rapatin-demo',
+      );
+      expect(
+        () => d.organizations.save(o.copyWith(name: 'Curi')),
+        throwsA(isA<RuleViolation>()),
+      );
+    },
+  );
 }

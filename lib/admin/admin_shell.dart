@@ -76,6 +76,7 @@ final _menu = <_Menu>[
     LucideIcons300.cloudLightning,
     LucideIcons500.cloudLightning,
   ),
+  const _Menu('/ulasan', 'Ulasan', LucideIcons300.star, LucideIcons500.star),
   const _Menu(
     '/pengguna',
     'Pengguna',

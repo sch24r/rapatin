@@ -13,6 +13,7 @@ import 'package:rapatin/admin/pages/pencairan_page.dart';
 import 'package:rapatin/admin/pages/refund_page.dart';
 import 'package:rapatin/admin/pages/sengketa_page.dart';
 import 'package:rapatin/admin/pages/tempat_page.dart';
+import 'package:rapatin/admin/pages/ulasan_page.dart';
 import 'package:rapatin/admin/pages/verifikasi_page.dart';
 import 'package:rapatin/core/di/service_locator.dart';
 
@@ -30,6 +31,7 @@ void main() {
     'log': () => const LogPage(),
     'pengguna': () => const PenggunaPage(),
     'chat': () => const ChatPage(),
+    'ulasan': () => const UlasanPage(),
   };
 
   for (final e in pages.entries) {

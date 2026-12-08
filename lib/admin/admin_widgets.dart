@@ -1397,9 +1397,13 @@ Future<TransferInfo?> mintaReferensi(
   required String ringkasan,
   required String tombol,
   BankAccount? akunAwal,
+  String? namaMerchant,
 }) {
   final ctrl = TextEditingController();
-  final namaCtrl = TextEditingController(text: akunAwal?.accountName ?? '');
+  // Tanpa rekening tersimpan, nama diusulkan dari nama merchant QRIS (tag 59).
+  final namaCtrl = TextEditingController(
+    text: akunAwal?.accountName ?? namaMerchant ?? '',
+  );
   final formKey = GlobalKey<FormState>();
   var bank = akunAwal?.bank ?? kBanks.first;
   return showDialog<TransferInfo>(
@@ -1431,7 +1435,7 @@ Future<TransferInfo?> mintaReferensi(
                     Text(ringkasan, style: AdminText.body),
                     const SizedBox(height: 16),
                     Text(
-                      'Dikirim dari rekening Rapatin',
+                      'Dikirim dari rekening ${akunAwal?.accountName ?? namaMerchant ?? 'admin'}',
                       style: AdminText.label,
                     ),
                     const SizedBox(height: 6),

@@ -196,3 +196,23 @@ abstract class Venue with _$Venue {
 }
 
 String _hm(int minute) => jamDariMenit(minute);
+
+/// Ulasan publik di halaman tempat. [reviewerName] sudah disamarkan oleh
+/// server bila penyewa memilih anonim.
+@freezed
+abstract class VenueReview with _$VenueReview {
+  const factory VenueReview({
+    required String bookingId,
+    required int value,
+    @Default([]) List<String> labels,
+    String? comment,
+    required String reviewerName,
+    @Default(false) bool anonymous,
+    String? reply,
+    DateTime? repliedAt,
+    required DateTime createdAt,
+  }) = _VenueReview;
+
+  factory VenueReview.fromJson(Map<String, dynamic> json) =>
+      _$VenueReviewFromJson(json);
+}

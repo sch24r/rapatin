@@ -159,13 +159,17 @@ create function public.archive_organization(p_id uuid)
 returns void
 language plpgsql security definer set search_path = ''
 as $$
+declare v_codes text;
 begin
   if not exists (select 1 from public.organizations where id = p_id and owner_id = (select auth.uid())) then
     raise exception 'forbidden';
   end if;
-  if exists (select 1 from public.bookings b
-             where b.organization_id = p_id and public.booking_is_open(b.status)) then
-    raise exception 'org_in_use';
+  select string_agg(c.code, ', ') into v_codes from (
+    select b.code from public.bookings b
+    where b.organization_id = p_id and public.booking_is_open(b.status)
+    order by b.starts_at limit 5) c;
+  if v_codes is not null then
+    raise exception 'org_in_use: %', v_codes;
   end if;
   perform set_config('app.archiving', 'on', true);
   update public.organizations set archived_at = now() where id = p_id and archived_at is null;
@@ -176,13 +180,17 @@ create function public.archive_room(p_id uuid)
 returns void
 language plpgsql security definer set search_path = ''
 as $$
+declare v_codes text;
 begin
   if not exists (select 1 from public.rooms where id = p_id and venue_id in (select public.my_venue_ids())) then
     raise exception 'forbidden';
   end if;
-  if exists (select 1 from public.bookings b
-             where b.room_id = p_id and public.booking_is_open(b.status)) then
-    raise exception 'room_in_use';
+  select string_agg(c.code, ', ') into v_codes from (
+    select b.code from public.bookings b
+    where b.room_id = p_id and public.booking_is_open(b.status)
+    order by b.starts_at limit 5) c;
+  if v_codes is not null then
+    raise exception 'room_in_use: %', v_codes;
   end if;
   perform set_config('app.archiving', 'on', true);
   update public.rooms set archived_at = now(), is_active = false where id = p_id and archived_at is null;
@@ -207,7 +215,7 @@ create function public.archive_venue(p_venue_id uuid, p_reason text default null
 returns void
 language plpgsql security definer set search_path = ''
 as $$
-declare v_admin boolean := public.is_admin();
+declare v_admin boolean := public.is_admin(); v_codes text;
 begin
   if not exists (select 1 from public.venues where id = p_venue_id) then
     raise exception 'venue_not_found';
@@ -218,9 +226,12 @@ begin
   if v_admin and btrim(coalesce(p_reason, '')) = '' then
     raise exception 'reason_required';
   end if;
-  if exists (select 1 from public.bookings b
-             where b.venue_id = p_venue_id and public.booking_is_open(b.status)) then
-    raise exception 'venue_in_use';
+  select string_agg(c.code, ', ') into v_codes from (
+    select b.code from public.bookings b
+    where b.venue_id = p_venue_id and public.booking_is_open(b.status)
+    order by b.starts_at limit 5) c;
+  if v_codes is not null then
+    raise exception 'venue_in_use: %', v_codes;
   end if;
   perform set_config('app.archiving', 'on', true);
   update public.venues set archived_at = now(), archived_by = (select auth.uid()),
@@ -253,15 +264,18 @@ create function public.delete_account()
 returns void
 language plpgsql security definer set search_path = ''
 as $$
-declare v_uid uuid := (select auth.uid());
+declare v_uid uuid := (select auth.uid()); v_codes text;
 begin
   if v_uid is null or public.is_admin() then raise exception 'forbidden'; end if;
-  if exists (select 1 from public.bookings b
-             where public.booking_is_open(b.status)
-               and (b.renter_id = v_uid
-                    or b.venue_id in (select id from public.venues where partner_id = v_uid)))
-     or exists (select 1 from public.payouts p
-                where p.partner_id = v_uid and p.status in ('held', 'ready')) then
+  select string_agg(c.code, ', ') into v_codes from (
+    select b.code from public.bookings b
+    where (b.renter_id = v_uid or b.venue_id in (select id from public.venues where partner_id = v_uid)) and public.booking_is_open(b.status)
+    order by b.starts_at limit 5) c;
+  if v_codes is not null then
+    raise exception 'account_in_use: %', v_codes;
+  end if;
+  if exists (select 1 from public.payouts p
+             where p.partner_id = v_uid and p.status in ('held', 'ready')) then
     raise exception 'account_in_use';
   end if;
   perform set_config('app.archiving', 'on', true);
@@ -392,6 +406,8 @@ begin
         raise exception 'forbidden';
       end if;
     end if;
+    -- Mengubah data tempat yang sudah terverifikasi (nama, alamat, dst.) tidak
+    -- memicu verifikasi ulang.
   end if;
   return new;
 end $$;
@@ -399,7 +415,8 @@ end $$;
 drop policy ratings_renter_insert on public.ratings;
 
 create function public.rate_booking(
-  p_booking_id uuid, p_value integer, p_labels text[] default '{}', p_comment text default null
+  p_booking_id uuid, p_value integer, p_labels text[] default '{}', p_comment text default null,
+  p_anonymous boolean default false
 ) returns public.ratings
 language plpgsql security definer set search_path = ''
 as $$
@@ -413,8 +430,9 @@ begin
   if exists (select 1 from public.ratings where booking_id = p_booking_id) then
     raise exception 'already_rated';
   end if;
-  insert into public.ratings (booking_id, value, labels, comment)
-  values (p_booking_id, p_value, coalesce(p_labels, '{}'), nullif(btrim(coalesce(p_comment, '')), ''))
+  insert into public.ratings (booking_id, value, labels, comment, anonymous)
+  values (p_booking_id, p_value, coalesce(p_labels, '{}'), nullif(btrim(coalesce(p_comment, '')), ''),
+          coalesce(p_anonymous, false))
   returning * into v_r;
   perform set_config('app.venue_stats', 'on', true);
   -- Inkremental (ulasan tak bisa diubah), supaya angka seed ikut dihitung.
@@ -426,8 +444,8 @@ begin
   return v_r;
 end $$;
 
-revoke execute on function public.rate_booking(uuid, integer, text[], text) from public, anon;
-grant execute on function public.rate_booking(uuid, integer, text[], text) to authenticated;
+revoke execute on function public.rate_booking(uuid, integer, text[], text, boolean) from public, anon;
+grant execute on function public.rate_booking(uuid, integer, text[], text, boolean) to authenticated;
 
 -- =====================================================================
 -- Bantuan: chat pengguna ↔ admin lewat RPC (needs_reply & read_at konsisten)
@@ -496,32 +514,6 @@ alter publication supabase_realtime add table public.support_threads, public.sup
 -- =====================================================================
 -- Rekening pencairan mitra: simpan + perbarui pencairan yang belum dibayar
 -- =====================================================================
-create function public.set_payout_account(
-  p_bank text, p_account_number text, p_account_name text
-) returns void
-language plpgsql security definer set search_path = ''
-as $$
-declare v_uid uuid := (select auth.uid());
-begin
-  if not exists (select 1 from public.profiles where id = v_uid and role = 'partner') then
-    raise exception 'forbidden';
-  end if;
-  if btrim(coalesce(p_bank, '')) = '' or length(coalesce(p_account_number, '')) < 8
-     or length(btrim(coalesce(p_account_name, ''))) < 3 then
-    raise exception 'payout_account_invalid';
-  end if;
-  update public.profiles set
-    bank_name = btrim(p_bank), bank_account_number = p_account_number,
-    bank_account_name = btrim(p_account_name)
-  where id = v_uid;
-  update public.payouts set
-    recipient_bank = btrim(p_bank), recipient_account_number = p_account_number,
-    recipient_account_name = btrim(p_account_name)
-  where partner_id = v_uid and status in ('held', 'ready');
-end $$;
-
-revoke execute on function public.set_payout_account(text, text, text) from public, anon;
-grant execute on function public.set_payout_account(text, text, text) to authenticated;
 
 -- =====================================================================
 -- Force majeure massal: satu transaksi, semua berhasil atau tak satu pun
@@ -564,4 +556,182 @@ create policy venue_favorites_own on public.venue_favorites
 
 -- Realtime tambahan: antrian verifikasi, tempat, dan organisasi.
 alter publication supabase_realtime add table
-  public.payments, public.venues, public.organizations;
+  public.payments, public.venues, public.organizations, public.ratings;
+
+
+-- =====================================================================
+-- Rekening pencairan hanya lewat set_payout_account (bukan UPDATE langsung)
+-- =====================================================================
+create function public.protect_profile_bank()
+returns trigger
+language plpgsql set search_path = ''
+as $$
+begin
+  if (select auth.uid()) is null or (select public.is_admin())
+     or coalesce(current_setting('app.payout_account', true), '') = 'on' then
+    return new;
+  end if;
+  if new.bank_name is distinct from old.bank_name
+     or new.bank_account_number is distinct from old.bank_account_number
+     or new.bank_account_name is distinct from old.bank_account_name then
+    raise exception 'forbidden';
+  end if;
+  return new;
+end $$;
+
+create trigger profiles_protect_bank before update on public.profiles
+  for each row execute function public.protect_profile_bank();
+
+create function public.set_payout_account(
+  p_bank text, p_account_number text, p_account_name text
+) returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare v_uid uuid := (select auth.uid());
+begin
+  if not exists (select 1 from public.profiles where id = v_uid and role = 'partner') then
+    raise exception 'forbidden';
+  end if;
+  if btrim(coalesce(p_bank, '')) = '' or length(coalesce(p_account_number, '')) < 8
+     or length(btrim(coalesce(p_account_name, ''))) < 3 then
+    raise exception 'payout_account_invalid';
+  end if;
+  perform set_config('app.payout_account', 'on', true);
+  update public.profiles set
+    bank_name = btrim(p_bank), bank_account_number = p_account_number,
+    bank_account_name = btrim(p_account_name)
+  where id = v_uid;
+  perform set_config('app.payout_account', 'off', true);
+  update public.payouts set
+    recipient_bank = btrim(p_bank), recipient_account_number = p_account_number,
+    recipient_account_name = btrim(p_account_name)
+  where partner_id = v_uid and status in ('held', 'ready');
+end $$;
+
+revoke execute on function public.set_payout_account(text, text, text) from public, anon;
+grant execute on function public.set_payout_account(text, text, text) to authenticated;
+
+-- Jam server, untuk menyelaraskan jam aplikasi (hitung hari/tenggat di klien).
+create function public.server_now() returns timestamptz
+language sql stable as $$ select now() $$;
+grant execute on function public.server_now() to authenticated, anon;
+
+-- =====================================================================
+-- Ulasan publik: nama bisa disamarkan penyewa; mitra membalas
+-- =====================================================================
+-- "Budi Santoso" → "B*** S***". Dipakai server supaya nama asli tak pernah
+-- sampai ke klien untuk ulasan anonim.
+create function public.mask_name(p_name text)
+returns text
+language sql immutable set search_path = ''
+as $$
+  select coalesce(
+    (select string_agg(left(w, 1) || '***', ' ' order by n)
+     from regexp_split_to_table(btrim(coalesce(p_name, '')), '\s+') with ordinality as t(w, n)
+     where w <> ''),
+    'Pengguna')
+$$;
+
+create function public.venue_reviews(p_venue_id uuid, p_limit integer default 20, p_offset integer default 0)
+returns table (
+  booking_id uuid, value integer, labels text[], comment text, created_at timestamptz,
+  reviewer_name text, anonymous boolean, reply text, replied_at timestamptz
+)
+language sql stable security definer set search_path = ''
+as $$
+  select r.booking_id, r.value, r.labels, r.comment, r.created_at,
+         case when p.id is null or p.deleted_at is not null then 'Pengguna terhapus'
+              when r.anonymous then public.mask_name(p.name)
+              else p.name end,
+         r.anonymous, r.reply, r.replied_at
+  from public.ratings r
+  join public.bookings b on b.id = r.booking_id
+  left join public.profiles p on p.id = b.renter_id
+  where b.venue_id = p_venue_id and r.hidden_at is null
+    and exists (select 1 from public.venues v
+                where v.id = p_venue_id
+                  and ((v.verification = 'verified' and v.archived_at is null)
+                       or v.partner_id = (select auth.uid()) or (select public.is_admin())))
+  order by r.created_at desc, r.booking_id
+  limit least(greatest(coalesce(p_limit, 20), 1), 100)
+  offset greatest(coalesce(p_offset, 0), 0)
+$$;
+
+-- Mitra membalas (atau mengubah/mengosongkan balasan) ulasan di tempatnya.
+create function public.reply_rating(p_booking_id uuid, p_reply text default null)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare v_venue uuid; v_text text := nullif(btrim(coalesce(p_reply, '')), '');
+begin
+  select b.venue_id into v_venue
+  from public.ratings r join public.bookings b on b.id = r.booking_id
+  where r.booking_id = p_booking_id;
+  if not found then raise exception 'rating_not_found'; end if;
+  if v_venue not in (select public.my_venue_ids()) then raise exception 'forbidden'; end if;
+  if v_text is not null and char_length(v_text) > 500 then raise exception 'reply_too_long'; end if;
+  update public.ratings
+  set reply = v_text, replied_at = case when v_text is null then null else now() end
+  where booking_id = p_booking_id;
+  if v_text is not null then
+    perform public.notify_user(
+      (select renter_id from public.bookings where id = p_booking_id), 'review_replied',
+      'Pemilik tempat membalas ulasanmu', left(v_text, 140), p_booking_id);
+  end if;
+end $$;
+
+-- Penyewa mengubah pilihan tampil/samar namanya kapan saja.
+create function public.set_rating_anonymous(p_booking_id uuid, p_anonymous boolean)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not exists (select 1 from public.bookings where id = p_booking_id and renter_id = (select auth.uid()))
+     or not exists (select 1 from public.ratings where booking_id = p_booking_id) then
+    raise exception 'forbidden';
+  end if;
+  update public.ratings set anonymous = coalesce(p_anonymous, false) where booking_id = p_booking_id;
+end $$;
+
+-- Admin menyembunyikan / menampilkan kembali ulasan (mis. setelah dilaporkan mitra).
+-- Rata-rata dan jumlah ulasan tempat ikut disesuaikan; data ulasan tidak dihapus.
+create function public.hide_rating(p_booking_id uuid, p_hidden boolean, p_reason text default null)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare v_r public.ratings; v_venue uuid;
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  select * into v_r from public.ratings where booking_id = p_booking_id;
+  if not found then raise exception 'rating_not_found'; end if;
+  select venue_id into v_venue from public.bookings where id = p_booking_id;
+  if p_hidden and btrim(coalesce(p_reason, '')) = '' then raise exception 'reason_required'; end if;
+  if p_hidden = (v_r.hidden_at is not null) then return; end if;
+  perform set_config('app.venue_stats', 'on', true);
+  if p_hidden then
+    update public.venues set
+      rating = case when rating_count <= 1 then 0
+                    else round(((rating * rating_count - v_r.value) / (rating_count - 1))::numeric, 1) end,
+      rating_count = greatest(rating_count - 1, 0)
+    where id = v_venue;
+  else
+    update public.venues set
+      rating = round(((rating * rating_count + v_r.value) / (rating_count + 1))::numeric, 1),
+      rating_count = rating_count + 1
+    where id = v_venue;
+  end if;
+  perform set_config('app.venue_stats', 'off', true);
+  update public.ratings set
+    hidden_at = case when p_hidden then now() end,
+    hidden_reason = case when p_hidden then btrim(p_reason) end
+  where booking_id = p_booking_id;
+  perform public.log_admin(case when p_hidden then 'hide_rating' else 'unhide_rating' end,
+    'ratings', p_booking_id::text, p_reason);
+end $$;
+
+revoke execute on function public.mask_name(text), public.venue_reviews(uuid, integer, integer),
+  public.reply_rating(uuid, text), public.set_rating_anonymous(uuid, boolean),
+  public.hide_rating(uuid, boolean, text) from public, anon;
+grant execute on function public.mask_name(text), public.venue_reviews(uuid, integer, integer),
+  public.reply_rating(uuid, text), public.set_rating_anonymous(uuid, boolean),
+  public.hide_rating(uuid, boolean, text) to authenticated;

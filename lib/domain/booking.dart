@@ -153,6 +153,17 @@ abstract class Rating with _$Rating {
     required int value,
     @Default([]) List<String> labels,
     String? comment,
+
+    /// Nama penyewa disamarkan di daftar ulasan publik.
+    @Default(false) bool anonymous,
+
+    /// Balasan mitra (satu per ulasan, boleh diubah/dikosongkan).
+    String? reply,
+    DateTime? repliedAt,
+
+    /// Moderasi admin: disembunyikan dari daftar publik (tetap tersimpan).
+    DateTime? hiddenAt,
+    String? hiddenReason,
     required DateTime createdAt,
   }) = _Rating;
 

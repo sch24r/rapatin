@@ -42,7 +42,14 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
   bool _terisi = false;
 
   void _isiAwal(PaymentSettings s) {
-    if (_terisi || s.disbursementAccount == null) return;
+    if (_terisi) return;
+    if (s.disbursementAccount == null) {
+      // Belum ada rekening: usulkan nama merchant dari QRIS.
+      if (s.merchantName != null && _accountName.text.isEmpty) {
+        _accountName.text = s.merchantName!;
+      }
+      return;
+    }
     _terisi = true;
     _bank = s.disbursementAccount!.bank;
     _accountName.text = s.disbursementAccount!.accountName;
@@ -156,7 +163,7 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
       children: [
         const PageHeader(
           title: 'Pengaturan pembayaran',
-          subtitle: 'Satu QRIS untuk semua pembayaran penyewa, dan rekening Rapatin untuk refund serta pencairan.',
+          subtitle: 'Satu QRIS untuk semua pembayaran penyewa, dan rekening transfer keluar untuk refund serta pencairan.',
         ),
         if (store.status == StatusMuat.gagal)
           Panel(
@@ -368,6 +375,18 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
                   labelText: 'Nama pemilik rekening',
                 ),
               ),
+              if (context.read<AdminStore>().settings.merchantName
+                  case final m?)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () => setState(() => _accountName.text = m),
+                    child: Text(
+                      'Pakai nama merchant QRIS ($m'
+                      '${context.read<AdminStore>().settings.nmid == null ? '' : ' · NMID ${context.read<AdminStore>().settings.nmid}'})',
+                    ),
+                  ),
+                ),
               const SizedBox(height: 14),
               Align(
                 alignment: Alignment.centerLeft,

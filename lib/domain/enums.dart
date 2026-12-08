@@ -133,6 +133,7 @@ enum NotificationType {
   venueRejected,
   partnerPenalty,
   ratingRequest,
+  reviewReplied,
 }
 
 @JsonEnum(fieldRename: FieldRename.snake)

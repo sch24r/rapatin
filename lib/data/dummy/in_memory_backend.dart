@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 
 import '../../core/errors.dart';
+import '../../core/format.dart' show maskNama;
 import '../../core/policy/booking_policy.dart';
 import '../../core/policy/booking_rules.dart';
 import '../../domain/account.dart';
@@ -1501,6 +1502,7 @@ class InMemoryBackend {
     required int value,
     required List<String> labels,
     String? comment,
+    bool anonymous = false,
   }) {
     final b = booking(bookingId);
     if (b.renterId != renterId) {
@@ -1521,6 +1523,7 @@ class InMemoryBackend {
       value: value,
       labels: labels,
       comment: (comment ?? '').trim().isEmpty ? null : comment!.trim(),
+      anonymous: anonymous,
       createdAt: clockNow,
     );
     // Inkremental (ulasan tak bisa diubah), supaya angka seed tetap dihitung.
@@ -1535,10 +1538,123 @@ class InMemoryBackend {
     notify();
   }
 
+  /// Ulasan publik satu tempat (terbaru dulu), nama disamarkan bila anonim.
+  List<VenueReview> reviewsOf(String venueId) {
+    final out = <VenueReview>[
+      for (final r in ratings.values)
+        if (booking(r.bookingId).venueId == venueId && r.hiddenAt == null)
+          VenueReview(
+            bookingId: r.bookingId,
+            value: r.value,
+            labels: r.labels,
+            comment: r.comment,
+            reviewerName: _namaUlasan(r),
+            anonymous: r.anonymous,
+            reply: r.reply,
+            repliedAt: r.repliedAt,
+            createdAt: r.createdAt,
+          ),
+    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return out;
+  }
+
+  String _namaUlasan(Rating r) {
+    final u = profiles[booking(r.bookingId).renterId];
+    if (u == null || u.deletedAt != null) return 'Pengguna terhapus';
+    return r.anonymous ? maskNama(u.name) : u.name;
+  }
+
+  void replyRating({
+    required String partnerId,
+    required String bookingId,
+    String? reply,
+  }) {
+    final r = ratings[bookingId];
+    if (r == null) _fail('rating_not_found', 'Ulasan tidak ditemukan.');
+    if (venueOf(booking(bookingId).venueId).partnerId != partnerId) {
+      _fail('forbidden', 'Aksi ini tidak diizinkan untuk akunmu.');
+    }
+    final t = (reply ?? '').trim();
+    if (t.length > 500) {
+      _fail('reply_too_long', 'Balasan maksimal 500 karakter.');
+    }
+    ratings[bookingId] = t.isEmpty
+        ? r.copyWith(reply: null, repliedAt: null)
+        : r.copyWith(reply: t, repliedAt: clockNow);
+    if (t.isNotEmpty) {
+      _notify(
+        NotificationType.reviewReplied,
+        booking(bookingId).renterId,
+        'Pemilik tempat membalas ulasanmu',
+        t.length > 140 ? t.substring(0, 140) : t,
+        bookingId: bookingId,
+      );
+    }
+    notify();
+  }
+
+  void setRatingAnonymous(String renterId, String bookingId, bool anonymous) {
+    final r = ratings[bookingId];
+    if (r == null || booking(bookingId).renterId != renterId) {
+      _fail('forbidden', 'Aksi ini tidak diizinkan untuk akunmu.');
+    }
+    ratings[bookingId] = r.copyWith(anonymous: anonymous);
+    notify();
+  }
+
+  /// Admin menyembunyikan/menampilkan ulasan; rata-rata tempat ikut disesuaikan.
+  void hideRating({
+    required String adminId,
+    required String bookingId,
+    required bool hidden,
+    String? reason,
+  }) {
+    if (profiles[adminId]?.role != UserRole.admin) {
+      _fail('forbidden', 'Aksi ini tidak diizinkan untuk akunmu.');
+    }
+    final r = ratings[bookingId];
+    if (r == null) _fail('rating_not_found', 'Ulasan tidak ditemukan.');
+    if (hidden && (reason ?? '').trim().isEmpty) {
+      _fail('reason_required', 'Pilih atau tulis alasan.');
+    }
+    if (hidden == (r.hiddenAt != null)) return;
+    final v = venueOf(booking(bookingId).venueId);
+    final n = hidden ? v.ratingCount - 1 : v.ratingCount + 1;
+    final total = v.rating * v.ratingCount + (hidden ? -r.value : r.value);
+    putVenue(
+      v.copyWith(
+        rating: n <= 0 ? 0 : (total / n * 10).round() / 10,
+        ratingCount: n < 0 ? 0 : n,
+      ),
+    );
+    ratings[bookingId] = hidden
+        ? r.copyWith(hiddenAt: clockNow, hiddenReason: reason!.trim())
+        : r.copyWith(hiddenAt: null, hiddenReason: null);
+    _log(
+      adminId,
+      hidden ? 'hide_rating' : 'unhide_rating',
+      'ratings',
+      bookingId,
+      reason,
+    );
+    notify();
+  }
+
   // ===== Hapus = arsip (riwayat tidak pernah dihapus) =====
 
-  bool _adaBookingBerjalan(bool Function(Booking b) milik) =>
-      bookings.values.any((b) => milik(b) && !b.status.isTerminal);
+  /// Kode booking berjalan yang cocok (maks. 5, urut mulai), atau null.
+  String? _kodeBerjalan(bool Function(Booking b) milik) {
+    final k =
+        bookings.values.where((b) => milik(b) && !b.status.isTerminal).toList()
+          ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+    return k.isEmpty ? null : k.take(5).map((b) => b.code).join(', ');
+  }
+
+  /// Gagal `[code]` dengan menyebut booking yang menghalangi.
+  void _tolakBilaBerjalan(String code, bool Function(Booking b) milik) {
+    final k = _kodeBerjalan(milik);
+    if (k != null) throw RuleViolation.withBookings(code, k);
+  }
 
   void dismissNotification(String userId, String id) {
     final n = notifications[id];
@@ -1565,9 +1681,7 @@ class InMemoryBackend {
     if (o == null || o.ownerId != ownerId) {
       _fail('forbidden', 'Aksi ini tidak diizinkan untuk akunmu.');
     }
-    if (_adaBookingBerjalan((b) => b.organizationId == id)) {
-      _fail('org_in_use', 'Organisasi ini masih punya booking berjalan.');
-    }
+    _tolakBilaBerjalan('org_in_use', (b) => b.organizationId == id);
     organizations[id] = o.copyWith(archivedAt: clockNow);
     notify();
   }
@@ -1578,12 +1692,7 @@ class InMemoryBackend {
     if (v == null || r == null) {
       _fail('room_not_found', 'Ruang tidak ditemukan.');
     }
-    if (_adaBookingBerjalan((b) => b.roomId == roomId)) {
-      _fail(
-        'room_in_use',
-        'Ruang ini masih punya booking berjalan atau mendatang.',
-      );
-    }
+    _tolakBilaBerjalan('room_in_use', (b) => b.roomId == roomId);
     putVenue(
       v.copyWith(
         rooms: [
@@ -1610,12 +1719,7 @@ class InMemoryBackend {
     if (admin && (reason ?? '').trim().isEmpty) {
       _fail('reason_required', 'Pilih atau tulis alasan.');
     }
-    if (_adaBookingBerjalan((b) => b.venueId == venueId)) {
-      _fail(
-        'venue_in_use',
-        'Tempat ini masih punya booking berjalan atau mendatang.',
-      );
-    }
+    _tolakBilaBerjalan('venue_in_use', (b) => b.venueId == venueId);
     putVenue(
       v.copyWith(
         archivedAt: clockNow,
@@ -1694,7 +1798,8 @@ class InMemoryBackend {
       for (final v in venues.values)
         if (v.partnerId == userId) v.id,
     };
-    final aktif = _adaBookingBerjalan(
+    _tolakBilaBerjalan(
+      'account_in_use',
       (b) => b.renterId == userId || venueIds.contains(b.venueId),
     );
     final danaBelumCair = payouts.values.any(
@@ -1702,7 +1807,7 @@ class InMemoryBackend {
           x.partnerId == userId &&
           (x.status == PayoutStatus.held || x.status == PayoutStatus.ready),
     );
-    if (aktif || danaBelumCair) {
+    if (danaBelumCair) {
       _fail(
         'account_in_use',
         'Akun tidak bisa dihapus selagi ada booking berjalan atau dana belum cair.',

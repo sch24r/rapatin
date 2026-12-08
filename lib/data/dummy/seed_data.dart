@@ -725,6 +725,17 @@ abstract final class SeedData {
       status: PaymentStatus.valid,
     );
     payout(done2, PayoutStatus.paid, paidAt: ago(h: 24 * 10));
+    // Ulasan contoh (nama tampil + balasan mitra) supaya daftar ulasan tak kosong.
+    b.ratings[done2.id] = Rating(
+      id: Ids.of('rating', 1),
+      bookingId: done2.id,
+      value: 5,
+      labels: const ['Ruang nyaman', 'Pelayanan ramah'],
+      comment: 'Tempatnya nyaman, cocok untuk workshop panitia.',
+      reply: 'Terima kasih, ditunggu booking berikutnya!',
+      repliedAt: ago(h: 24 * 9),
+      createdAt: ago(h: 24 * 11),
+    );
 
     // 8. Dibatalkan penyewa ≥H-1 — refund diproses
     final c1 = booking(
@@ -875,6 +886,15 @@ abstract final class SeedData {
       name: 'Salsa Amelia',
     );
     payout(dsp, PayoutStatus.held, disputeHold: true);
+    b.ratings[dsp.id] = Rating(
+      id: Ids.of('rating', 2),
+      bookingId: dsp.id,
+      value: 4,
+      labels: const ['Proyektor siap'],
+      comment: 'Fasilitas lengkap, hanya agak ramai di luar.',
+      anonymous: true,
+      createdAt: ago(h: 12),
+    );
     final did = Ids.of('dispute', 1);
     b.disputes[did] = Dispute(
       id: did,

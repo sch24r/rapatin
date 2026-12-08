@@ -1,6 +1,6 @@
 # Supabase — paket skema Rapatin
 
-Belum tersambung ke app (fase berikutnya). Isi paket ini sudah teruji di Postgres sekali pakai.
+Paket ini teruji di Postgres sekali pakai (pgTAP). App sudah punya implementasi Supabase di `lib/data/supabase/` (lihat bagian *Menyambungkan app*); implementasi itu **belum pernah dijalankan ke proyek Supabase sungguhan** — hanya pemetaan datanya yang diuji (`test/data/supabase_mappers_test.dart`).
 
 | Berkas | Isi |
 |---|---|
@@ -28,3 +28,20 @@ supabase db push                   # kirim migrasi ke Supabase Cloud
 `pg_cron` harus aktif (Dashboard → Database → Extensions) agar job terjadwal berjalan. Akun admin dibuat lewat seed atau dashboard dengan `app_metadata.role = 'admin'`.
 
 Aturan bisnis: `docs/booking-rules.md`. Angka yang sama ada di `platform_settings` dan `lib/core/policy/booking_policy.dart`.
+
+
+## Menyambungkan app
+
+1. Buat proyek Supabase, `supabase db push`, lalu jalankan `seed.sql` bila perlu data contoh.
+2. Salin `.env.json.example` → `.env.json` (diabaikan git), isi `SUPABASE_URL` dan `SUPABASE_PUBLISHABLE_KEY`. `USE_DUMMY=false` memilih backend Supabase; `DEMO_MODE=false` mematikan panel dev dan petunjuk akun demo.
+3. Jalankan: `flutter run --dart-define-from-file=.env.json` (penyewa/mitra) atau `flutter run -d chrome -t lib/main_admin.dart --dart-define-from-file=.env.json` (admin).
+4. Auth: bila "Confirm email" aktif, pendaftaran menampilkan pesan "Cek emailmu" (tanpa sesi). Akun admin dibuat manual dengan `app_metadata.role = 'admin'`.
+
+Cara kerja di sisi app:
+- `setupBackend()` (`service_locator.dart`) memilih dummy/Supabase, mengambil selisih jam server (`server_now()`), dan memulihkan sesi (`AuthRepository.restore`). Splash langsung ke beranda sesuai peran bila sesi ada.
+- Semua `DateTime` domain = jam dinding WIB. `baris()` mengubah `timestamptz` dari server ke WIB; parameter waktu ke RPC memakai `wibKeIso`.
+- Galat Postgres/Auth dipetakan ke `RuleViolation`/`ConnectionFailure` (`guard`), memakai teks `raise exception '<kode>'`.
+- Berkas: `SupabaseFileStorage` mengunggah ke `<bucket>/<uid>/<acak>.<ext>` dan menyimpan path itu di kolom. Bucket privat dibaca dengan sesi pengguna (RLS Storage).
+- Realtime: `RealtimeSignal` memicu muat ulang per kelompok tabel; tabel harus ada di publikasi (`…08`, `…09`).
+
+`AdminRepository.load()` membaca tiap tabel per halaman 1000 baris (`range`) sampai habis. Snapshot penuh tetap dimuat ke memori; bila data sudah ratusan ribu baris, pindahkan ringkasan dashboard ke RPC agregat.

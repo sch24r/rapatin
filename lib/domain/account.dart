@@ -90,6 +90,16 @@ abstract class PaymentSettings with _$PaymentSettings {
       _$PaymentSettingsFromJson(json);
 
   bool get hasQris => qrisEmv != null && qrisEmv!.isNotEmpty;
+
+  /// Nama penerima pembayaran: nama merchant (tag 59) dari QRIS admin, bukan
+  /// nama tetap. Cadangan `QRIS Rapatin` bila QRIS belum dipasang.
+  String get payeeName {
+    final n = merchantName?.trim();
+    return n == null || n.isEmpty ? 'QRIS Rapatin' : n;
+  }
+
+  /// `NAMA MERCHANT · NMID ID1020…` bila NMID ada.
+  String get payeeLabel => nmid == null ? payeeName : '$payeeName · NMID $nmid';
 }
 
 @freezed

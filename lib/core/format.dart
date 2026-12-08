@@ -114,3 +114,10 @@ String jamRentang(DateTime start, DateTime end) =>
 
 /// Rating satu desimal dengan koma: 4,8.
 String ratingText(double r) => r.toStringAsFixed(1).replaceAll('.', ',');
+
+/// "Budi Santoso" → "B*** S***". Sama dengan `mask_name()` di SQL.
+String maskNama(String nama) {
+  final kata = nama.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+  if (kata.isEmpty) return 'Pengguna';
+  return kata.map((w) => '${String.fromCharCode(w.runes.first)}***').join(' ');
+}

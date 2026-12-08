@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
+import '../../widgets/merchant_text.dart';
 import '../../widgets/toast.dart';
 
 import '../../core/validators.dart';
@@ -508,7 +509,11 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('QRIS Rapatin', style: AppText.h2),
+                          MerchantText(style: AppText.h2),
+                          MerchantText(
+                            nmidOnly: true,
+                            style: AppText.caption.muted,
+                          ),
                           Text(
                             'Nominal ${rupiah(b.totalAmount)}',
                             style: AppText.monoLabel,

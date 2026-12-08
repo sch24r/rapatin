@@ -7,6 +7,7 @@ import 'core/theme/app_theme.dart';
 import 'domain/enums.dart';
 import 'domain/venue.dart';
 import 'features/shared/notifications.dart';
+import 'features/shared/ulasan.dart';
 import 'features/auth/auth_screens.dart';
 import 'features/auth/splash_screen.dart';
 import 'features/bantuan/bantuan_screens.dart';
@@ -47,6 +48,10 @@ abstract final class Routes {
   static const kuitansi = '/booking/kuitansi';
   static const notifikasi = '/notifikasi';
   static const rating = '/rating';
+
+  /// Argumen: id tempat.
+  static const ulasan = '/ulasan';
+  static const mitraUlasan = '/mitra/ulasan';
   static const editProfil = '/akun/edit';
 
   /// Argumen: [Peran].
@@ -155,6 +160,11 @@ class RapatinApp extends StatelessWidget {
       Routes.kuitansi => KuitansiScreen(bookingId: arg as String),
       Routes.notifikasi => const NotificationsScreen(role: UserRole.renter),
       Routes.rating => RatingScreen(bookingId: arg as String),
+      Routes.ulasan => UlasanTempatScreen(venueId: arg as String),
+      Routes.mitraUlasan => UlasanTempatScreen(
+        venueId: arg as String,
+        bisaBalas: true,
+      ),
       Routes.editProfil => const EditProfilScreen(),
       Routes.bantuan => BantuanScreen(
         peran: arg is Peran ? arg : Peran.penyewa,

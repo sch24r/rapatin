@@ -565,6 +565,19 @@ class AkunMitraTab extends StatelessWidget {
                   onTap: () =>
                       Navigator.pushNamed(context, Routes.mitraRekening),
                 ),
+                if (partnerData.venue case final v?)
+                  MenuTile(
+                    icon: LucideIcons300.star,
+                    title: 'Ulasan penyewa',
+                    subtitle: v.ratingCount == 0
+                        ? 'Belum ada ulasan'
+                        : '${ratingText(v.rating)} · ${v.ratingCount} ulasan · balas ulasan',
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      Routes.mitraUlasan,
+                      arguments: v.id,
+                    ),
+                  ),
                 MenuTile(
                   icon: LucideIcons300.bell,
                   title: 'Notifikasi',

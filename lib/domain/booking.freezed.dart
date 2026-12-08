@@ -1332,7 +1332,10 @@ as bool,
 /// @nodoc
 mixin _$Rating {
 
- String get id; String get bookingId; int get value; List<String> get labels; String? get comment; DateTime get createdAt;
+ String get id; String get bookingId; int get value; List<String> get labels; String? get comment;/// Nama penyewa disamarkan di daftar ulasan publik.
+ bool get anonymous;/// Balasan mitra (satu per ulasan, boleh diubah/dikosongkan).
+ String? get reply; DateTime? get repliedAt;/// Moderasi admin: disembunyikan dari daftar publik (tetap tersimpan).
+ DateTime? get hiddenAt; String? get hiddenReason; DateTime get createdAt;
 /// Create a copy of Rating
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1346,20 +1349,20 @@ $RatingCopyWith<Rating> get copyWith => _$RatingCopyWithImpl<Rating>(this as Rat
 @override
 bool operator ==(Object other) {
   final _this = this as Rating;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Rating&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.bookingId, _this.bookingId) || other.bookingId == _this.bookingId)&&(identical(other.value, _this.value) || other.value == _this.value)&&const DeepCollectionEquality().equals(other.labels, _this.labels)&&(identical(other.comment, _this.comment) || other.comment == _this.comment)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Rating&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.bookingId, _this.bookingId) || other.bookingId == _this.bookingId)&&(identical(other.value, _this.value) || other.value == _this.value)&&const DeepCollectionEquality().equals(other.labels, _this.labels)&&(identical(other.comment, _this.comment) || other.comment == _this.comment)&&(identical(other.anonymous, _this.anonymous) || other.anonymous == _this.anonymous)&&(identical(other.reply, _this.reply) || other.reply == _this.reply)&&(identical(other.repliedAt, _this.repliedAt) || other.repliedAt == _this.repliedAt)&&(identical(other.hiddenAt, _this.hiddenAt) || other.hiddenAt == _this.hiddenAt)&&(identical(other.hiddenReason, _this.hiddenReason) || other.hiddenReason == _this.hiddenReason)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as Rating;
-  return Object.hash(runtimeType,_this.id,_this.bookingId,_this.value,const DeepCollectionEquality().hash(_this.labels),_this.comment,_this.createdAt);
+  return Object.hash(runtimeType,_this.id,_this.bookingId,_this.value,const DeepCollectionEquality().hash(_this.labels),_this.comment,_this.anonymous,_this.reply,_this.repliedAt,_this.hiddenAt,_this.hiddenReason,_this.createdAt);
 }
 
 @override
 String toString() {
   final _this = this as Rating;
-  return 'Rating(id: ${_this.id}, bookingId: ${_this.bookingId}, value: ${_this.value}, labels: ${_this.labels}, comment: ${_this.comment}, createdAt: ${_this.createdAt})';
+  return 'Rating(id: ${_this.id}, bookingId: ${_this.bookingId}, value: ${_this.value}, labels: ${_this.labels}, comment: ${_this.comment}, anonymous: ${_this.anonymous}, reply: ${_this.reply}, repliedAt: ${_this.repliedAt}, hiddenAt: ${_this.hiddenAt}, hiddenReason: ${_this.hiddenReason}, createdAt: ${_this.createdAt})';
 }
 
 
@@ -1370,7 +1373,7 @@ abstract mixin class $RatingCopyWith<$Res>  {
   factory $RatingCopyWith(Rating value, $Res Function(Rating) _then) = _$RatingCopyWithImpl;
 @useResult
 $Res call({
- String id, String bookingId, int value, List<String> labels, String? comment, DateTime createdAt
+ String id, String bookingId, int value, List<String> labels, String? comment, bool anonymous, String? reply, DateTime? repliedAt, DateTime? hiddenAt, String? hiddenReason, DateTime createdAt
 });
 
 
@@ -1387,13 +1390,18 @@ class _$RatingCopyWithImpl<$Res>
 
 /// Create a copy of Rating
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? bookingId = null,Object? value = null,Object? labels = null,Object? comment = freezed,Object? createdAt = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? bookingId = null,Object? value = null,Object? labels = null,Object? comment = freezed,Object? anonymous = null,Object? reply = freezed,Object? repliedAt = freezed,Object? hiddenAt = freezed,Object? hiddenReason = freezed,Object? createdAt = null,}) {
   return _then(Rating(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,bookingId: null == bookingId ? _self.bookingId : bookingId // ignore: cast_nullable_to_non_nullable
 as String,value: null == value ? _self.value : value // ignore: cast_nullable_to_non_nullable
 as int,labels: null == labels ? _self.labels : labels // ignore: cast_nullable_to_non_nullable
 as List<String>,comment: freezed == comment ? _self.comment : comment // ignore: cast_nullable_to_non_nullable
+as String?,anonymous: null == anonymous ? _self.anonymous : anonymous // ignore: cast_nullable_to_non_nullable
+as bool,reply: freezed == reply ? _self.reply : reply // ignore: cast_nullable_to_non_nullable
+as String?,repliedAt: freezed == repliedAt ? _self.repliedAt : repliedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,hiddenAt: freezed == hiddenAt ? _self.hiddenAt : hiddenAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,hiddenReason: freezed == hiddenReason ? _self.hiddenReason : hiddenReason // ignore: cast_nullable_to_non_nullable
 as String?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,
   ));
@@ -1480,10 +1488,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String bookingId,  int value,  List<String> labels,  String? comment,  DateTime createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String bookingId,  int value,  List<String> labels,  String? comment,  bool anonymous,  String? reply,  DateTime? repliedAt,  DateTime? hiddenAt,  String? hiddenReason,  DateTime createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Rating() when $default != null:
-return $default(_that.id,_that.bookingId,_that.value,_that.labels,_that.comment,_that.createdAt);case _:
+return $default(_that.id,_that.bookingId,_that.value,_that.labels,_that.comment,_that.anonymous,_that.reply,_that.repliedAt,_that.hiddenAt,_that.hiddenReason,_that.createdAt);case _:
   return orElse();
 
 }
@@ -1501,10 +1509,10 @@ return $default(_that.id,_that.bookingId,_that.value,_that.labels,_that.comment,
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String bookingId,  int value,  List<String> labels,  String? comment,  DateTime createdAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String bookingId,  int value,  List<String> labels,  String? comment,  bool anonymous,  String? reply,  DateTime? repliedAt,  DateTime? hiddenAt,  String? hiddenReason,  DateTime createdAt)  $default,) {final _that = this;
 switch (_that) {
 case _Rating():
-return $default(_that.id,_that.bookingId,_that.value,_that.labels,_that.comment,_that.createdAt);case _:
+return $default(_that.id,_that.bookingId,_that.value,_that.labels,_that.comment,_that.anonymous,_that.reply,_that.repliedAt,_that.hiddenAt,_that.hiddenReason,_that.createdAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1521,10 +1529,10 @@ return $default(_that.id,_that.bookingId,_that.value,_that.labels,_that.comment,
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String bookingId,  int value,  List<String> labels,  String? comment,  DateTime createdAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String bookingId,  int value,  List<String> labels,  String? comment,  bool anonymous,  String? reply,  DateTime? repliedAt,  DateTime? hiddenAt,  String? hiddenReason,  DateTime createdAt)?  $default,) {final _that = this;
 switch (_that) {
 case _Rating() when $default != null:
-return $default(_that.id,_that.bookingId,_that.value,_that.labels,_that.comment,_that.createdAt);case _:
+return $default(_that.id,_that.bookingId,_that.value,_that.labels,_that.comment,_that.anonymous,_that.reply,_that.repliedAt,_that.hiddenAt,_that.hiddenReason,_that.createdAt);case _:
   return null;
 
 }
@@ -1536,7 +1544,7 @@ return $default(_that.id,_that.bookingId,_that.value,_that.labels,_that.comment,
 @JsonSerializable()
 
 class _Rating implements Rating {
-  const _Rating({required this.id, required this.bookingId, required this.value,  List<String> labels = const [], this.comment, required this.createdAt}): _labels = labels;
+  const _Rating({required this.id, required this.bookingId, required this.value,  List<String> labels = const [], this.comment, this.anonymous = false, this.reply, this.repliedAt, this.hiddenAt, this.hiddenReason, required this.createdAt}): _labels = labels;
   factory _Rating.fromJson(Map<String, dynamic> json) => _$RatingFromJson(json);
 
 @override final  String id;
@@ -1550,6 +1558,14 @@ class _Rating implements Rating {
 }
 
 @override final  String? comment;
+/// Nama penyewa disamarkan di daftar ulasan publik.
+@override@JsonKey() final  bool anonymous;
+/// Balasan mitra (satu per ulasan, boleh diubah/dikosongkan).
+@override final  String? reply;
+@override final  DateTime? repliedAt;
+/// Moderasi admin: disembunyikan dari daftar publik (tetap tersimpan).
+@override final  DateTime? hiddenAt;
+@override final  String? hiddenReason;
 @override final  DateTime createdAt;
 
 /// Create a copy of Rating
@@ -1565,18 +1581,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Rating&&(identical(other.id, id) || other.id == id)&&(identical(other.bookingId, bookingId) || other.bookingId == bookingId)&&(identical(other.value, value) || other.value == value)&&const DeepCollectionEquality().equals(other.labels, _labels)&&(identical(other.comment, comment) || other.comment == comment)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Rating&&(identical(other.id, id) || other.id == id)&&(identical(other.bookingId, bookingId) || other.bookingId == bookingId)&&(identical(other.value, value) || other.value == value)&&const DeepCollectionEquality().equals(other.labels, _labels)&&(identical(other.comment, comment) || other.comment == comment)&&(identical(other.anonymous, anonymous) || other.anonymous == anonymous)&&(identical(other.reply, reply) || other.reply == reply)&&(identical(other.repliedAt, repliedAt) || other.repliedAt == repliedAt)&&(identical(other.hiddenAt, hiddenAt) || other.hiddenAt == hiddenAt)&&(identical(other.hiddenReason, hiddenReason) || other.hiddenReason == hiddenReason)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,bookingId,value,const DeepCollectionEquality().hash(_labels),comment,createdAt);
+    return Object.hash(runtimeType,id,bookingId,value,const DeepCollectionEquality().hash(_labels),comment,anonymous,reply,repliedAt,hiddenAt,hiddenReason,createdAt);
 }
 
 @override
 String toString() {
-    return 'Rating(id: $id, bookingId: $bookingId, value: $value, labels: $labels, comment: $comment, createdAt: $createdAt)';
+    return 'Rating(id: $id, bookingId: $bookingId, value: $value, labels: $labels, comment: $comment, anonymous: $anonymous, reply: $reply, repliedAt: $repliedAt, hiddenAt: $hiddenAt, hiddenReason: $hiddenReason, createdAt: $createdAt)';
 }
 
 
@@ -1587,7 +1603,7 @@ abstract mixin class _$RatingCopyWith<$Res> implements $RatingCopyWith<$Res> {
   factory _$RatingCopyWith(_Rating value, $Res Function(_Rating) _then) = __$RatingCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String bookingId, int value, List<String> labels, String? comment, DateTime createdAt
+ String id, String bookingId, int value, List<String> labels, String? comment, bool anonymous, String? reply, DateTime? repliedAt, DateTime? hiddenAt, String? hiddenReason, DateTime createdAt
 });
 
 
@@ -1604,13 +1620,18 @@ class __$RatingCopyWithImpl<$Res>
 
 /// Create a copy of Rating
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? bookingId = null,Object? value = null,Object? labels = null,Object? comment = freezed,Object? createdAt = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? bookingId = null,Object? value = null,Object? labels = null,Object? comment = freezed,Object? anonymous = null,Object? reply = freezed,Object? repliedAt = freezed,Object? hiddenAt = freezed,Object? hiddenReason = freezed,Object? createdAt = null,}) {
   return _then(_Rating(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,bookingId: null == bookingId ? _self.bookingId : bookingId // ignore: cast_nullable_to_non_nullable
 as String,value: null == value ? _self.value : value // ignore: cast_nullable_to_non_nullable
 as int,labels: null == labels ? _self._labels : labels // ignore: cast_nullable_to_non_nullable
 as List<String>,comment: freezed == comment ? _self.comment : comment // ignore: cast_nullable_to_non_nullable
+as String?,anonymous: null == anonymous ? _self.anonymous : anonymous // ignore: cast_nullable_to_non_nullable
+as bool,reply: freezed == reply ? _self.reply : reply // ignore: cast_nullable_to_non_nullable
+as String?,repliedAt: freezed == repliedAt ? _self.repliedAt : repliedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,hiddenAt: freezed == hiddenAt ? _self.hiddenAt : hiddenAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,hiddenReason: freezed == hiddenReason ? _self.hiddenReason : hiddenReason // ignore: cast_nullable_to_non_nullable
 as String?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,
   ));

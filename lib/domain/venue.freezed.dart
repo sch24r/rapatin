@@ -1866,4 +1866,304 @@ as List<Promo>,
 
 }
 
+
+/// @nodoc
+mixin _$VenueReview {
+
+ String get bookingId; int get value; List<String> get labels; String? get comment; String get reviewerName; bool get anonymous; String? get reply; DateTime? get repliedAt; DateTime get createdAt;
+/// Create a copy of VenueReview
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$VenueReviewCopyWith<VenueReview> get copyWith => _$VenueReviewCopyWithImpl<VenueReview>(this as VenueReview, _$identity);
+
+  /// Serializes this VenueReview to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as VenueReview;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is VenueReview&&(identical(other.bookingId, _this.bookingId) || other.bookingId == _this.bookingId)&&(identical(other.value, _this.value) || other.value == _this.value)&&const DeepCollectionEquality().equals(other.labels, _this.labels)&&(identical(other.comment, _this.comment) || other.comment == _this.comment)&&(identical(other.reviewerName, _this.reviewerName) || other.reviewerName == _this.reviewerName)&&(identical(other.anonymous, _this.anonymous) || other.anonymous == _this.anonymous)&&(identical(other.reply, _this.reply) || other.reply == _this.reply)&&(identical(other.repliedAt, _this.repliedAt) || other.repliedAt == _this.repliedAt)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as VenueReview;
+  return Object.hash(runtimeType,_this.bookingId,_this.value,const DeepCollectionEquality().hash(_this.labels),_this.comment,_this.reviewerName,_this.anonymous,_this.reply,_this.repliedAt,_this.createdAt);
+}
+
+@override
+String toString() {
+  final _this = this as VenueReview;
+  return 'VenueReview(bookingId: ${_this.bookingId}, value: ${_this.value}, labels: ${_this.labels}, comment: ${_this.comment}, reviewerName: ${_this.reviewerName}, anonymous: ${_this.anonymous}, reply: ${_this.reply}, repliedAt: ${_this.repliedAt}, createdAt: ${_this.createdAt})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $VenueReviewCopyWith<$Res>  {
+  factory $VenueReviewCopyWith(VenueReview value, $Res Function(VenueReview) _then) = _$VenueReviewCopyWithImpl;
+@useResult
+$Res call({
+ String bookingId, int value, List<String> labels, String? comment, String reviewerName, bool anonymous, String? reply, DateTime? repliedAt, DateTime createdAt
+});
+
+
+
+
+}
+/// @nodoc
+class _$VenueReviewCopyWithImpl<$Res>
+    implements $VenueReviewCopyWith<$Res> {
+  _$VenueReviewCopyWithImpl(this._self, this._then);
+
+  final VenueReview _self;
+  final $Res Function(VenueReview) _then;
+
+/// Create a copy of VenueReview
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? bookingId = null,Object? value = null,Object? labels = null,Object? comment = freezed,Object? reviewerName = null,Object? anonymous = null,Object? reply = freezed,Object? repliedAt = freezed,Object? createdAt = null,}) {
+  return _then(VenueReview(
+bookingId: null == bookingId ? _self.bookingId : bookingId // ignore: cast_nullable_to_non_nullable
+as String,value: null == value ? _self.value : value // ignore: cast_nullable_to_non_nullable
+as int,labels: null == labels ? _self.labels : labels // ignore: cast_nullable_to_non_nullable
+as List<String>,comment: freezed == comment ? _self.comment : comment // ignore: cast_nullable_to_non_nullable
+as String?,reviewerName: null == reviewerName ? _self.reviewerName : reviewerName // ignore: cast_nullable_to_non_nullable
+as String,anonymous: null == anonymous ? _self.anonymous : anonymous // ignore: cast_nullable_to_non_nullable
+as bool,reply: freezed == reply ? _self.reply : reply // ignore: cast_nullable_to_non_nullable
+as String?,repliedAt: freezed == repliedAt ? _self.repliedAt : repliedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as DateTime,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [VenueReview].
+extension VenueReviewPatterns on VenueReview {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _VenueReview value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _VenueReview() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _VenueReview value)  $default,){
+final _that = this;
+switch (_that) {
+case _VenueReview():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _VenueReview value)?  $default,){
+final _that = this;
+switch (_that) {
+case _VenueReview() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String bookingId,  int value,  List<String> labels,  String? comment,  String reviewerName,  bool anonymous,  String? reply,  DateTime? repliedAt,  DateTime createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _VenueReview() when $default != null:
+return $default(_that.bookingId,_that.value,_that.labels,_that.comment,_that.reviewerName,_that.anonymous,_that.reply,_that.repliedAt,_that.createdAt);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String bookingId,  int value,  List<String> labels,  String? comment,  String reviewerName,  bool anonymous,  String? reply,  DateTime? repliedAt,  DateTime createdAt)  $default,) {final _that = this;
+switch (_that) {
+case _VenueReview():
+return $default(_that.bookingId,_that.value,_that.labels,_that.comment,_that.reviewerName,_that.anonymous,_that.reply,_that.repliedAt,_that.createdAt);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String bookingId,  int value,  List<String> labels,  String? comment,  String reviewerName,  bool anonymous,  String? reply,  DateTime? repliedAt,  DateTime createdAt)?  $default,) {final _that = this;
+switch (_that) {
+case _VenueReview() when $default != null:
+return $default(_that.bookingId,_that.value,_that.labels,_that.comment,_that.reviewerName,_that.anonymous,_that.reply,_that.repliedAt,_that.createdAt);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _VenueReview implements VenueReview {
+  const _VenueReview({required this.bookingId, required this.value,  List<String> labels = const [], this.comment, required this.reviewerName, this.anonymous = false, this.reply, this.repliedAt, required this.createdAt}): _labels = labels;
+  factory _VenueReview.fromJson(Map<String, dynamic> json) => _$VenueReviewFromJson(json);
+
+@override final  String bookingId;
+@override final  int value;
+ final  List<String> _labels;
+@override@JsonKey() List<String> get labels {
+  if (_labels is EqualUnmodifiableListView) return _labels;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_labels);
+}
+
+@override final  String? comment;
+@override final  String reviewerName;
+@override@JsonKey() final  bool anonymous;
+@override final  String? reply;
+@override final  DateTime? repliedAt;
+@override final  DateTime createdAt;
+
+/// Create a copy of VenueReview
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$VenueReviewCopyWith<_VenueReview> get copyWith => __$VenueReviewCopyWithImpl<_VenueReview>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$VenueReviewToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _VenueReview&&(identical(other.bookingId, bookingId) || other.bookingId == bookingId)&&(identical(other.value, value) || other.value == value)&&const DeepCollectionEquality().equals(other.labels, _labels)&&(identical(other.comment, comment) || other.comment == comment)&&(identical(other.reviewerName, reviewerName) || other.reviewerName == reviewerName)&&(identical(other.anonymous, anonymous) || other.anonymous == anonymous)&&(identical(other.reply, reply) || other.reply == reply)&&(identical(other.repliedAt, repliedAt) || other.repliedAt == repliedAt)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,bookingId,value,const DeepCollectionEquality().hash(_labels),comment,reviewerName,anonymous,reply,repliedAt,createdAt);
+}
+
+@override
+String toString() {
+    return 'VenueReview(bookingId: $bookingId, value: $value, labels: $labels, comment: $comment, reviewerName: $reviewerName, anonymous: $anonymous, reply: $reply, repliedAt: $repliedAt, createdAt: $createdAt)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$VenueReviewCopyWith<$Res> implements $VenueReviewCopyWith<$Res> {
+  factory _$VenueReviewCopyWith(_VenueReview value, $Res Function(_VenueReview) _then) = __$VenueReviewCopyWithImpl;
+@override @useResult
+$Res call({
+ String bookingId, int value, List<String> labels, String? comment, String reviewerName, bool anonymous, String? reply, DateTime? repliedAt, DateTime createdAt
+});
+
+
+
+
+}
+/// @nodoc
+class __$VenueReviewCopyWithImpl<$Res>
+    implements _$VenueReviewCopyWith<$Res> {
+  __$VenueReviewCopyWithImpl(this._self, this._then);
+
+  final _VenueReview _self;
+  final $Res Function(_VenueReview) _then;
+
+/// Create a copy of VenueReview
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? bookingId = null,Object? value = null,Object? labels = null,Object? comment = freezed,Object? reviewerName = null,Object? anonymous = null,Object? reply = freezed,Object? repliedAt = freezed,Object? createdAt = null,}) {
+  return _then(_VenueReview(
+bookingId: null == bookingId ? _self.bookingId : bookingId // ignore: cast_nullable_to_non_nullable
+as String,value: null == value ? _self.value : value // ignore: cast_nullable_to_non_nullable
+as int,labels: null == labels ? _self._labels : labels // ignore: cast_nullable_to_non_nullable
+as List<String>,comment: freezed == comment ? _self.comment : comment // ignore: cast_nullable_to_non_nullable
+as String?,reviewerName: null == reviewerName ? _self.reviewerName : reviewerName // ignore: cast_nullable_to_non_nullable
+as String,anonymous: null == anonymous ? _self.anonymous : anonymous // ignore: cast_nullable_to_non_nullable
+as bool,reply: freezed == reply ? _self.reply : reply // ignore: cast_nullable_to_non_nullable
+as String?,repliedAt: freezed == repliedAt ? _self.repliedAt : repliedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as DateTime,
+  ));
+}
+
+
+}
+
 // dart format on
