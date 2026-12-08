@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Ditampilkan bila backend gagal disiapkan saat start (konfigurasi salah,
 /// Supabase tak terjangkau), supaya tidak berakhir sebagai layar putih.
