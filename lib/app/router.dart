@@ -40,6 +40,9 @@ abstract final class Routes {
   /// Argumen: [Peran].
   static const login = '/login';
   static const register = '/register';
+
+  /// Argumen: `({String email, Peran peran})`. Layar "Cek emailmu" setelah daftar.
+  static const cekEmail = '/cek-email';
   static const lupaPassword = '/lupa-password';
 
   /// Argumen: kampus (String), [Organization] (ubah), atau `true` (tambah).
@@ -116,6 +119,13 @@ String routeLocation(String route, [Object? a]) {
   };
   return switch (route) {
     Routes.login => _q(route, {'peran': (a is Peran ? a : Peran.penyewa).name}),
+    Routes.cekEmail => switch (a) {
+      final ({String email, Peran peran}) r => _q(route, {
+        'email': r.email,
+        'peran': r.peran.name,
+      }),
+      _ => throw ArgumentError('Argumen cekEmail tidak valid: $a'),
+    },
     Routes.bantuan || Routes.chatAdmin => _q(route, {
       'peran': (a is Peran ? a : Peran.penyewa).name,
     }),
@@ -205,6 +215,7 @@ const _publicPaths = {
   Routes.peran,
   Routes.login,
   Routes.register,
+  Routes.cekEmail,
   Routes.lupaPassword,
   Routes.mitraRegister,
 };
@@ -218,6 +229,12 @@ bool _isShared(String loc) =>
 /// mitra hanya `/mitra/*` dan rute bersama. Mengembalikan null bila boleh.
 String? appRedirect(UserRole? role, Uri uri) {
   final loc = uri.path;
+  // Tautan konfirmasi email (`rapatin://auth-callback?...`): supabase_flutter
+  // menukar kode jadi sesi sendiri; layar peran meneruskan ke beranda bila
+  // sudah masuk.
+  if (uri.host == 'auth-callback' || loc == '/auth-callback') {
+    return Routes.peran;
+  }
   if (role == null || role == UserRole.admin) {
     if (_publicPaths.contains(loc)) return null;
     return _q(Routes.login, {
@@ -282,6 +299,13 @@ GoRouter buildAppRouter({Listenable? refresh}) => GoRouter(
       ),
     ),
     GoRoute(path: Routes.register, builder: (_, _) => const RegisterScreen()),
+    GoRoute(
+      path: Routes.cekEmail,
+      builder: (_, s) => CekEmailScreen(
+        email: s.uri.queryParameters['email'] ?? '',
+        peran: _peranDari(s),
+      ),
+    ),
     GoRoute(
       path: Routes.lupaPassword,
       builder: (_, _) => const LupaPasswordScreen(),

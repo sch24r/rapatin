@@ -443,6 +443,17 @@ class _LoginScreenState extends State<LoginScreen> {
       } else {
         navGo(context, home);
       }
+    } on RuleViolation catch (e) {
+      if (!mounted) return;
+      if (e.code == 'email_confirmation_required') {
+        navPush(
+          context,
+          Routes.cekEmail,
+          arguments: (email: _email.text.trim(), peran: widget.peran),
+        );
+      } else {
+        setState(() => _error = errorMessage(e));
+      }
     } catch (e) {
       if (mounted) setState(() => _error = errorMessage(e));
     } finally {
@@ -515,6 +526,47 @@ class _LoginScreenState extends State<LoginScreen> {
 }
 
 /// 03 · Register Penyewa.
+/// Layar "Cek emailmu": tampil setelah daftar/masuk saat email belum
+/// dikonfirmasi, menggantikan galat di bawah kolom kata sandi.
+class CekEmailScreen extends StatelessWidget {
+  const CekEmailScreen({super.key, required this.email, required this.peran});
+
+  final String email;
+  final Peran peran;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: const TopBar(title: ''),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(Gap.x20, Gap.x24, Gap.x20, Gap.x24),
+        children: [
+          const Icon(LucideIcons300.mailCheck, size: 56),
+          const SizedBox(height: Gap.x24),
+          Text('Cek emailmu', style: AppText.h1),
+          const SizedBox(height: Gap.x8),
+          Text(
+            email.isEmpty
+                ? 'Kami sudah mengirim tautan konfirmasi ke emailmu.'
+                : 'Kami sudah mengirim tautan konfirmasi ke $email.',
+            style: AppText.body.muted,
+          ),
+          const SizedBox(height: Gap.x8),
+          Text(
+            'Buka tautan itu, lalu masuk. Tidak ketemu? Periksa folder spam.',
+            style: AppText.body.muted,
+          ),
+          const SizedBox(height: Gap.x24),
+          FilledButton(
+            onPressed: () => navGo(context, Routes.login, arguments: peran),
+            child: const Text('Ke halaman masuk'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
@@ -559,6 +611,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
       if (!mounted) return;
       navPush(context, Routes.profilOrganisasi, arguments: _kampus.text.trim());
+    } on RuleViolation catch (e) {
+      if (!mounted) return;
+      if (e.code == 'email_confirmation_required') {
+        navReplace(
+          context,
+          Routes.cekEmail,
+          arguments: (email: _email.text.trim(), peran: Peran.penyewa),
+        );
+      } else {
+        setState(() => _galat = errorMessage(e));
+      }
     } catch (e) {
       if (mounted) setState(() => _galat = errorMessage(e));
     } finally {
