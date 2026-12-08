@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:lucide_icons_flutter/lucide_icons_500.dart';
 
@@ -31,16 +32,29 @@ class MitraShell extends StatefulWidget {
 class _MitraShellState extends State<MitraShell> {
   late int _tab = widget.initialTab;
 
+  /// Ganti tab dan catat di URL (`?tab=`), supaya refresh/back browser tetap
+  /// di tab yang sama.
+  void _go(int i) {
+    setState(() => _tab = i);
+    context.go(routeLocation(Routes.mitra, i));
+  }
+
+  @override
+  void didUpdateWidget(MitraShell old) {
+    super.didUpdateWidget(old);
+    if (widget.initialTab != old.initialTab) _tab = widget.initialTab;
+  }
+
   @override
   Widget build(BuildContext context) {
     return ShellBackHandler(
       diBeranda: _tab == 0,
-      keBeranda: () => setState(() => _tab = 0),
+      keBeranda: () => _go(0),
       child: Scaffold(
         body: IndexedStack(
           index: _tab,
           children: [
-            MitraBerandaTab(onBooking: () => setState(() => _tab = 1)),
+            MitraBerandaTab(onBooking: () => _go(1)),
             const BookingMasukTab(),
             const JadwalTab(),
             const KelolaTempatTab(),
@@ -49,7 +63,7 @@ class _MitraShellState extends State<MitraShell> {
         ),
         bottomNavigationBar: AppNavBar(
           index: _tab,
-          onChanged: (i) => setState(() => _tab = i),
+          onChanged: _go,
           items: const [
             NavItem(
               LucideIcons300.house,
@@ -172,7 +186,7 @@ class MitraBerandaTab extends StatelessWidget {
             color: AppColors.primary,
             borderColor: AppColors.primary,
             padding: const EdgeInsets.all(Gap.x20),
-            onTap: () => Navigator.pushNamed(context, Routes.mitraLaporan),
+            onTap: () => navPush(context, Routes.mitraLaporan),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -229,8 +243,7 @@ class MitraBerandaTab extends StatelessWidget {
                     value: rupiah(siapNet),
                     note:
                         '${siap.length} booking · ${rekening == null ? 'rekening belum diisi' : rekening.masked}',
-                    onTap: () =>
-                        Navigator.pushNamed(context, Routes.mitraPendapatan),
+                    onTap: () => navPush(context, Routes.mitraPendapatan),
                   ),
                 ),
               ],
@@ -256,7 +269,7 @@ class MitraBerandaTab extends StatelessWidget {
           for (final b in perlu.take(2)) ...[
             BookingMasukCard(
               booking: b,
-              onTap: () => Navigator.pushNamed(
+              onTap: () => navPush(
                 context,
                 Routes.mitraDetailBooking,
                 arguments: b.booking.id,

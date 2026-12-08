@@ -10,7 +10,16 @@ void main() {
     expect(
       committed,
       buildSeedSql(),
-      reason: 'Jalankan `dart run tool/gen_seed.dart` lalu commit seed.sql.',
+      reason:
+          'Jalankan `flutter test tool/gen_seed.dart` lalu commit seed.sql.',
+    );
+  });
+
+  test('supabase/seed_no_qris.sql sama dengan hasil tool/gen_seed.dart', () {
+    expect(
+      File('supabase/seed_no_qris.sql').readAsStringSync(),
+      buildNoQrisSeedSql(),
+      reason: 'Jalankan `flutter test tool/gen_seed.dart` lalu commit.',
     );
   });
 }

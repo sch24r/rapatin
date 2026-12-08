@@ -20,11 +20,11 @@ jobs:
           git diff --exit-code -- 'lib/**/*.g.dart' 'lib/**/*.freezed.dart' || (echo "Jalankan build_runner dan commit hasilnya" && exit 1)
       - name: seed.sql harus mutakhir
         run: |
-          dart run tool/gen_seed.dart
-          git diff --exit-code -- supabase/seed.sql
+          flutter test tool/gen_seed.dart
+          git diff --exit-code -- supabase/seed.sql supabase/seed_no_qris.sql
       - run: flutter analyze
       - run: flutter test
-      - run: ./scripts/build_web.sh
+      - run: ./scripts/build_web.sh demo
 
   sql:
     runs-on: ubuntu-latest

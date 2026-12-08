@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'admin/admin_app.dart';
 import 'core/di/service_locator.dart';
+import 'core/startup_error.dart';
 
 /// Entrypoint dashboard admin (web).
 ///
@@ -12,6 +13,11 @@ import 'core/di/service_locator.dart';
 /// aturan rewrite server.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await setupBackend();
+  try {
+    await setupBackend();
+  } catch (e) {
+    runApp(StartupErrorApp(error: e));
+    return;
+  }
   runApp(const AdminApp());
 }

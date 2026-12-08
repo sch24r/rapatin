@@ -5,6 +5,7 @@ import 'toast.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import '../core/photo_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
@@ -188,8 +189,9 @@ Future<Uint8List?> _bacaFoto(BuildContext context, ImageSource sumber) async {
   }
 
   try {
-    final file = await ImagePicker().pickImage(
-      source: sumber,
+    final file = await pickPhoto(
+      context,
+      sumber,
       maxWidth: 800,
       maxHeight: 800,
       imageQuality: 85,

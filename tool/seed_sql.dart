@@ -100,7 +100,7 @@ String buildSeedSql() {
       '-- =====================================================================',
     )
     ..writeln(
-      '-- DIBANGKITKAN dari lib/data/dummy/seed_data.dart oleh `dart run tool/gen_seed.dart`.',
+      '-- DIBANGKITKAN dari lib/data/dummy/seed_data.dart oleh `flutter test tool/gen_seed.dart`.',
     )
     ..writeln(
       '-- Jangan diedit manual. Akun demo: lihat docs/demo-accounts.md.',
@@ -286,3 +286,14 @@ String buildSeedSql() {
   o.writeln("select setval('public.booking_code_seq', 600);");
   return o.toString();
 }
+
+/// Varian demo "QRIS belum tersedia": jalankan setelah `seed.sql`. Setara
+/// `SeedData.load(withQris: false)` dan RPC `clear_qris`; rekening transfer
+/// keluar tetap. Penyewa terblokir di checkout sampai admin memasang QRIS.
+String buildNoQrisSeedSql() => '''
+-- =====================================================================
+-- DIBANGKITKAN oleh `flutter test tool/gen_seed.dart`. Jangan diedit manual.
+-- Jalankan SETELAH seed.sql untuk mendemokan skenario "QRIS belum tersedia".
+-- =====================================================================
+update public.payment_settings set qris_emv = null, merchant_name = null, nmid = null;
+''';

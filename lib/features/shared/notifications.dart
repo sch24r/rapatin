@@ -229,7 +229,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           final target = notificationTarget(n, role);
                           await deps.notifications.markRead(n.id);
                           if (target != null && context.mounted) {
-                            Navigator.pushNamed(
+                            navPush(
                               context,
                               target.route,
                               arguments: target.args,
@@ -335,6 +335,6 @@ class _BellButtonState extends State<BellButton> {
     icon: LucideIcons300.bell,
     tooltip: 'Notifikasi',
     badge: _unread,
-    onPressed: () => Navigator.pushNamed(context, widget.route),
+    onPressed: () => navPush(context, widget.route),
   );
 }

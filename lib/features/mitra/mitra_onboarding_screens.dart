@@ -70,7 +70,7 @@ class _MitraRegisterScreenState extends State<MitraRegisterScreen> {
         phone: _hp.text.trim().isEmpty ? null : _hp.text.trim(),
       );
       if (!mounted) return;
-      Navigator.pushReplacementNamed(
+      navReplace(
         context,
         Routes.mitraDataTempat,
         arguments: _usaha.text.trim(),
@@ -297,7 +297,7 @@ class _MitraDataTempatScreenState extends State<MitraDataTempatScreen> {
     if (!mounted) return;
     setState(() => _simpanLagi = false);
     if (ok) {
-      Navigator.pushNamedAndRemoveUntil(context, Routes.mitra, (_) => false);
+      navGo(context, Routes.mitra);
     }
   }
 

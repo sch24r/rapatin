@@ -226,7 +226,7 @@ class _BookingMasukTabState extends State<BookingMasukTab> {
                   ),
                   child: BookingMasukCard(
                     booking: b,
-                    onTap: () => Navigator.pushNamed(
+                    onTap: () => navPush(
                       context,
                       Routes.mitraDetailBooking,
                       arguments: b.booking.id,

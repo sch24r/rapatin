@@ -18,6 +18,7 @@ import '../../app.dart';
 import '../../widgets/bank_dropdown.dart';
 import '../../core/image_saver.dart';
 import '../../core/errors.dart';
+import '../../core/photo_picker.dart';
 import '../../core/format.dart';
 import '../../core/policy/booking_policy.dart';
 import '../../core/theme/app_colors.dart';
@@ -245,8 +246,9 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
 
     setState(() => _memuat = true);
     try {
-      final f = await _picker.pickImage(
-        source: sumber,
+      final f = await pickPhoto(
+        context,
+        sumber,
         maxWidth: 2000,
         maxHeight: 2000,
         imageQuality: 85,
@@ -351,12 +353,7 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
     if (!mounted) return;
     setState(() => _kirim = false);
     if (ok) {
-      Navigator.pushNamedAndRemoveUntil(
-        context,
-        Routes.detailBooking,
-        ModalRoute.withName(Routes.penyewa),
-        arguments: b.id,
-      );
+      navGoThen(context, Routes.penyewa, Routes.detailBooking, arguments: b.id);
     }
   }
 

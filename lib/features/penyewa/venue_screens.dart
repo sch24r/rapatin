@@ -181,7 +181,7 @@ class _DetailTempatScreenState extends State<DetailTempatScreen> {
                     for (final r in ruangAktif) ...[
                       RoomRow(
                         room: r,
-                        onTap: () => Navigator.pushNamed(
+                        onTap: () => navPush(
                           context,
                           Routes.pilihSlot,
                           arguments: (venue: v, roomId: r.id),
@@ -299,11 +299,7 @@ class _DetailTempatScreenState extends State<DetailTempatScreen> {
                 child: FilledButton(
                   onPressed: ruangAktif.isEmpty
                       ? null
-                      : () => Navigator.pushNamed(
-                          context,
-                          Routes.pilihSlot,
-                          arguments: v,
-                        ),
+                      : () => navPush(context, Routes.pilihSlot, arguments: v),
                   child: const Text('Pilih slot'),
                 ),
               ),
@@ -338,12 +334,7 @@ class FavoritScreen extends StatelessWidget {
                   'Tekan ikon hati di halaman tempat untuk menyimpannya di '
                   'sini, supaya gampang dicari lagi untuk rapat berikutnya.',
               action: 'Cari tempat',
-              onAction: () => Navigator.pushNamedAndRemoveUntil(
-                context,
-                Routes.penyewa,
-                (_) => false,
-                arguments: 1,
-              ),
+              onAction: () => navGo(context, Routes.penyewa, arguments: 1),
             );
           }
           return ListView.separated(
@@ -352,11 +343,8 @@ class FavoritScreen extends StatelessWidget {
             separatorBuilder: (_, _) => const SizedBox(height: Gap.x12),
             itemBuilder: (context, i) => VenueCard(
               venue: daftar[i],
-              onTap: () => Navigator.pushNamed(
-                context,
-                Routes.detailTempat,
-                arguments: daftar[i],
-              ),
+              onTap: () =>
+                  navPush(context, Routes.detailTempat, arguments: daftar[i]),
             ),
           );
         },

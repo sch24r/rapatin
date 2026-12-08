@@ -105,8 +105,8 @@ class AppBackButton extends StatelessWidget {
       }
       final popped = await Navigator.of(context).maybePop();
       if (!popped && context.mounted) {
-        Navigator.of(context)
-            .pushReplacementNamed(fallbackRoute ?? Routes.penyewa);
+        // Dibuka langsung lewat URL/refresh: tak ada halaman sebelumnya.
+        navGo(context, fallbackRoute ?? Routes.penyewa);
       }
     },
   );

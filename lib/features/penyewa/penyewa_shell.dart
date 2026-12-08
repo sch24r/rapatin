@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../widgets/pickers.dart';
 
@@ -48,7 +49,18 @@ class _PenyewaShellState extends State<PenyewaShell> {
   /// Chip cepat di tab Cari (Semua / Promo / …), dibagi dengan Beranda.
   final _chip = ValueNotifier<String>('Semua');
 
-  void _go(int i) => setState(() => _tab = i);
+  /// Ganti tab dan catat di URL (`?tab=`), supaya refresh/back browser tetap
+  /// di tab yang sama. Halaman shell dipakai ulang (state tab tidak hilang).
+  void _go(int i) {
+    setState(() => _tab = i);
+    context.go(routeLocation(Routes.penyewa, i));
+  }
+
+  @override
+  void didUpdateWidget(PenyewaShell old) {
+    super.didUpdateWidget(old);
+    if (widget.initialTab != old.initialTab) _tab = widget.initialTab;
+  }
 
   @override
   void dispose() {
@@ -201,7 +213,7 @@ class BerandaTab extends StatelessWidget {
               child: AppCard(
                 color: AppColors.primary,
                 borderColor: AppColors.primary,
-                onTap: () => Navigator.pushNamed(
+                onTap: () => navPush(
                   context,
                   Routes.detailBooking,
                   arguments: b.booking.id,
@@ -268,11 +280,8 @@ class BerandaTab extends StatelessWidget {
                     venue: v,
                     width: 260,
                     photoHeight: 136,
-                    onTap: () => Navigator.pushNamed(
-                      context,
-                      Routes.detailTempat,
-                      arguments: v,
-                    ),
+                    onTap: () =>
+                        navPush(context, Routes.detailTempat, arguments: v),
                   );
                 },
               ),
@@ -351,8 +360,7 @@ class _BarisCocok extends StatelessWidget {
         ? 'Gratis sewa'
         : '${rupiahShort(ruang.hourlyRate)}/jam';
     return InkWell(
-      onTap: () =>
-          Navigator.pushNamed(context, Routes.detailTempat, arguments: venue),
+      onTap: () => navPush(context, Routes.detailTempat, arguments: venue),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Row(
@@ -787,7 +795,7 @@ class _CariTabState extends State<CariTab> {
                     separatorBuilder: (_, _) => const SizedBox(height: Gap.x12),
                     itemBuilder: (context, i) => VenueCard(
                       venue: hasil[i],
-                      onTap: () => Navigator.pushNamed(
+                      onTap: () => navPush(
                         context,
                         Routes.detailTempat,
                         arguments: hasil[i],
@@ -1093,7 +1101,7 @@ class _BookingSayaTabState extends State<BookingSayaTab> {
           for (final b in list) ...[
             BookingCard(
               booking: b,
-              onTap: () => Navigator.pushNamed(
+              onTap: () => navPush(
                 context,
                 Routes.detailBooking,
                 arguments: b.booking.id,
@@ -1108,7 +1116,7 @@ class _BookingSayaTabState extends State<BookingSayaTab> {
                               style: OutlinedButton.styleFrom(
                                 minimumSize: const Size.fromHeight(44),
                               ),
-                              onPressed: () => Navigator.pushNamed(
+                              onPressed: () => navPush(
                                 context,
                                 Routes.rating,
                                 arguments: b.booking.id,
@@ -1124,7 +1132,7 @@ class _BookingSayaTabState extends State<BookingSayaTab> {
                             style: FilledButton.styleFrom(
                               minimumSize: const Size.fromHeight(44),
                             ),
-                            onPressed: () => Navigator.pushNamed(
+                            onPressed: () => navPush(
                               context,
                               Routes.pilihSlot,
                               arguments: b.venue,
@@ -1178,7 +1186,7 @@ class AkunPenyewaTab extends StatelessWidget {
               final p = renterData.user;
               if (p == null) return const SizedBox.shrink();
               return AppCard(
-                onTap: () => Navigator.pushNamed(context, Routes.editProfil),
+                onTap: () => navPush(context, Routes.editProfil),
                 child: Row(
                   children: [
                     AvatarProfil(
@@ -1221,7 +1229,7 @@ class AkunPenyewaTab extends StatelessWidget {
                   icon: LucideIcons300.pencil,
                   title: 'Edit profil',
                   subtitle: 'Foto, nama, email, nomor HP, kampus',
-                  onTap: () => Navigator.pushNamed(context, Routes.editProfil),
+                  onTap: () => navPush(context, Routes.editProfil),
                 ),
                 ListenableBuilder(
                   listenable: renterData,
@@ -1242,13 +1250,13 @@ class AkunPenyewaTab extends StatelessWidget {
                     subtitle: fav.isEmpty
                         ? 'Simpan tempat dengan ikon hati'
                         : '${fav.length} tempat disimpan',
-                    onTap: () => Navigator.pushNamed(context, Routes.favorit),
+                    onTap: () => navPush(context, Routes.favorit),
                   ),
                 ),
                 MenuTile(
                   icon: LucideIcons300.bell,
                   title: 'Notifikasi',
-                  onTap: () => Navigator.pushNamed(context, Routes.notifikasi),
+                  onTap: () => navPush(context, Routes.notifikasi),
                 ),
                 MenuTile(
                   icon: LucideIcons300.keyRound,
@@ -1264,7 +1272,7 @@ class AkunPenyewaTab extends StatelessWidget {
                   icon: LucideIcons300.messageCircle,
                   title: 'Bantuan',
                   subtitle: 'FAQ dan chat admin Rapatin',
-                  onTap: () => Navigator.pushNamed(
+                  onTap: () => navPush(
                     context,
                     Routes.bantuan,
                     arguments: Peran.penyewa,
@@ -1377,7 +1385,7 @@ Future<void> konfirmasiKeluar(BuildContext context) async {
     // Tetap keluar dari UI; sesi lokal dibersihkan oleh repository.
   }
   if (context.mounted) {
-    Navigator.pushNamedAndRemoveUntil(context, Routes.peran, (_) => false);
+    navGo(context, Routes.peran);
   }
 }
 
@@ -1400,7 +1408,7 @@ Future<void> konfirmasiHapusAkun(BuildContext context) async {
     done: 'Akunmu sudah dihapus.',
   );
   if (berhasil && context.mounted) {
-    Navigator.pushNamedAndRemoveUntil(context, Routes.peran, (_) => false);
+    navGo(context, Routes.peran);
   }
 }
 
@@ -1566,7 +1574,7 @@ class _PilihOrganisasiSheet extends StatelessWidget {
                                     ),
                                     onPressed: () {
                                       Navigator.pop(context);
-                                      Navigator.pushNamed(
+                                      navPush(
                                         context,
                                         Routes.profilOrganisasi,
                                         arguments: org,
@@ -1598,7 +1606,7 @@ class _PilihOrganisasiSheet extends StatelessWidget {
                       label: const Text('Tambah organisasi baru'),
                       onPressed: () {
                         Navigator.pop(context);
-                        Navigator.pushNamed(
+                        navPush(
                           context,
                           Routes.profilOrganisasi,
                           arguments: true,
