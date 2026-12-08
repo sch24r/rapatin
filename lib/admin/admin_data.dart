@@ -1,270 +1,244 @@
-import 'dart:ui' show Color;
+import '../core/policy/booking_policy.dart';
+import '../core/policy/booking_rules.dart';
+import '../domain/account.dart';
+import '../domain/booking.dart';
+import '../domain/enums.dart';
+import '../data/repositories/repositories.dart' show SupportThread;
+import '../domain/venue.dart';
 
-import '../data/models.dart';
+/// Item antrian dashboard admin. Semuanya pembungkus tipis di atas model
+/// domain bersama (`lib/domain`); aturan & tenggat dihitung dari
+/// `BookingPolicy`/`BookingRules`, bukan angka di UI.
 
-/// Model data dashboard admin. Diisi oleh `AdminRepository`
-/// (`data/admin_repository.dart`): sekarang data contoh, nanti Supabase.
-/// Nama status dan kolom sengaja mengikuti ERD (`docs/erd_rapatin_v2.dbml`)
-/// supaya penggantiannya tinggal memetakan baris tabel ke kelas di bawah.
-
-/// Status antrian verifikasi bukti bayar (`pembayaran.status`:
-/// menunggu_verifikasi / valid / ditolak).
+/// Status antrian verifikasi bukti bayar (dari `PaymentStatus`).
 enum StatusAntrian { menunggu, selesai, ditolak }
 
-/// Sama dengan enum `refund_status` (`pembatalan.status`).
-enum StatusRefund { diproses, selesai }
-
-/// Sama dengan enum `pencairan_status` (`pencairan.status`).
-enum StatusPencairan { ditahan, siapDicairkan, dicairkan, batal }
-
-/// Sama dengan enum `verifikasi_status` (`tempat.status_verifikasi`).
-enum StatusTempat { menunggu, terverifikasi, ditolak }
-
-/// Label status yang tampil di UI. Untuk booking yang dibatalkan, label
-/// diturunkan dari data pembatalan (tidak disimpan di `booking.status`).
-class LabelStatus {
-  const LabelStatus(this.teks, this.fg, this.bg);
-  final String teks;
-  final Color fg;
-  final Color bg;
-}
-
+/// Rekening untuk ditampilkan (bank, nomor, atas nama).
 class Rekening {
   const Rekening(this.bank, this.nomor, this.atasNama);
   final String bank;
   final String nomor;
   final String atasNama;
 
-  String get ringkas => '$bank ••${nomor.substring(nomor.length - 4)}';
+  String get ringkas => nomor.length < 4
+      ? '$bank · $atasNama'
+      : '$bank ••${nomor.substring(nomor.length - 4)}';
 }
 
-/// Bukti bayar yang diunggah penyewa (tabel `pembayaran`).
+/// Bukti bayar yang diunggah penyewa.
 class Verifikasi {
-  Verifikasi({
-    required this.booking,
-    required this.namaPenyewa,
-    required this.diunggah,
-    required this.nominalTransfer,
-    required this.bankPengirim,
-  });
+  const Verifikasi(this.booking, this.payment);
 
-  Booking booking;
-  final String namaPenyewa;
-  final DateTime diunggah;
+  final BookingView booking;
+  final Payment payment;
 
-  /// `pembayaran.nominal_transfer` dan `bank_pengirim`: diisi penyewa saat
-  /// mengunggah bukti.
-  final int nominalTransfer;
-  final String bankPengirim;
+  String get namaPenyewa => booking.renterName;
+  DateTime get diunggah => payment.uploadedAt;
+  int get nominalTransfer => payment.transferredAmount;
+  String get bankPengirim => payment.senderBank;
+  String get namaPengirim => payment.senderAccountName;
+  DateTime? get diproses => payment.verifiedAt;
+  String? get alasanTolak => payment.rejectReason;
 
-  StatusAntrian status = StatusAntrian.menunggu;
-  String? alasanTolak;
-  DateTime? diproses;
+  StatusAntrian get status => switch (payment.status) {
+    PaymentStatus.pending => StatusAntrian.menunggu,
+    PaymentStatus.valid => StatusAntrian.selesai,
+    PaymentStatus.rejected => StatusAntrian.ditolak,
+  };
 
-  int get seharusnya => booking.total;
+  int get seharusnya => booking.booking.totalAmount;
   int get selisih => nominalTransfer - seharusnya;
   bool get cocok => selisih == 0;
 
-  /// Admin wajib memverifikasi paling lama 1×24 jam.
-  DateTime get tenggat => diunggah.add(const Duration(hours: 24));
+  /// Target 30 menit pada jam kerja admin.
+  DateTime get tenggat => BookingRules.adminVerifyTarget(diunggah);
+
+  @override
+  bool operator ==(Object other) =>
+      other is Verifikasi && other.payment.id == payment.id;
+  @override
+  int get hashCode => payment.id.hashCode;
 }
 
-/// Pengajuan pembatalan yang perlu direfund (tabel `pembatalan`).
+/// Pembatalan yang perlu dikembalikan dananya.
 class Refund {
-  Refund({
-    required this.booking,
-    required this.namaPenyewa,
-    required this.diajukan,
-    required this.alasan,
-    required this.rekening,
-  });
+  const Refund(this.booking, this.cancellation);
 
-  Booking booking;
-  final String namaPenyewa;
-  final DateTime diajukan;
-  final String alasan;
+  final BookingView booking;
+  final Cancellation cancellation;
 
-  /// `pembatalan.bank_tujuan`, `no_rekening_tujuan`, `nama_rekening_tujuan`:
-  /// diisi penyewa di form pengajuan pembatalan.
-  final Rekening rekening;
+  String get namaPenyewa => booking.renterName;
+  DateTime get diajukan => cancellation.requestedAt;
+  String get alasan => cancellation.reason ?? '—';
 
-  StatusRefund status = StatusRefund.diproses;
-  String? referensi;
-  DateTime? selesaiAt;
-
-  /// Dana kembali penuh kecuali biaya layanan.
-  int get nominal => booking.total - Booking.biayaLayanan;
-  DateTime get tenggat => diajukan.add(const Duration(hours: 48));
-}
-
-/// Dana mitra yang diteruskan setelah masa pembatalan berakhir
-/// (tabel `pencairan`).
-class Pencairan {
-  Pencairan({
-    required this.booking,
-    required this.rekening,
-    required this.siapCairAt,
-  });
-
-  Booking booking;
-  final Rekening rekening;
-
-  /// `pencairan.siap_cair_at` = `booking.batas_pembatalan`.
-  final DateTime siapCairAt;
-
-  /// Dibuat `ditahan` saat pembayaran diterima. Pindah ke `siapDicairkan`
-  /// otomatis (pg_cron) setelah [siapCairAt], bukan oleh admin.
-  StatusPencairan status = StatusPencairan.ditahan;
-  String? referensi;
-  DateTime? dicairkanAt;
-
-  int get kotor => booking.kotor;
-  int get nominal => booking.bersih;
-
-  /// Tenggat admin mentransfer: 2×24 jam setelah masa pembatalan berakhir.
-  /// Usulan 1×24 jam masih menunggu keputusan tim (C2).
-  DateTime get tenggat => siapCairAt.add(const Duration(hours: 48));
-}
-
-/// Batas pembatalan: MIN(waktu lunas + 48 jam, mulai acara − 24 jam).
-DateTime batasPembatalan(Booking b, DateTime lunasAt) {
-  final mulai = DateTime(
-    b.tanggal.year,
-    b.tanggal.month,
-    b.tanggal.day,
-    b.jamMulai,
+  /// Rekening tujuan refund yang diisi penyewa (nama pemilik wajib).
+  Rekening get rekening => Rekening(
+    cancellation.refundBank ?? '—',
+    cancellation.refundAccountNumber ?? '—',
+    cancellation.refundAccountName ?? '—',
   );
-  final a = lunasAt.add(const Duration(hours: 48));
-  final c = mulai.subtract(const Duration(hours: 24));
-  return a.isBefore(c) ? a : c;
+  RefundStatus get status => cancellation.status;
+  int get nominal => cancellation.refundAmount;
+  DateTime get tenggat => cancellation.refundDeadline;
+  String? get referensi => cancellation.transferReference;
+  DateTime? get selesaiAt => cancellation.completedAt;
+  bool get forceMajeure => cancellation.forceMajeure;
+  CancelledBy get oleh => cancellation.cancelledBy;
+
+  @override
+  bool operator ==(Object other) =>
+      other is Refund && other.cancellation.id == cancellation.id;
+  @override
+  int get hashCode => cancellation.id.hashCode;
 }
 
+/// Dana mitra yang dicairkan admin.
+class Pencairan {
+  const Pencairan(this.booking, this.payout);
+
+  final BookingView booking;
+  final Payout payout;
+
+  Rekening get rekening => Rekening(
+    payout.recipientBank,
+    payout.recipientAccountNumber,
+    payout.recipientAccountName,
+  );
+
+  PayoutStatus get status => payout.status;
+  int get kotor => payout.gross;
+  int get nominal => payout.net;
+  DateTime get siapCairAt => payout.readyAt;
+  DateTime get tenggat => payout.adminDeadline;
+  String? get referensi => payout.transferReference;
+  DateTime? get dicairkanAt => payout.paidAt;
+
+  @override
+  bool operator ==(Object other) =>
+      other is Pencairan && other.payout.id == payout.id;
+  @override
+  int get hashCode => payout.id.hashCode;
+}
+
+/// Ruang pada pengajuan tempat (tampilan tabel).
 class RuangPengajuan {
-  const RuangPengajuan({
-    required this.nama,
-    required this.kapasitasMin,
-    required this.kapasitasMaks,
-    required this.sewaPerJam,
-    required this.minOrderPerOrang,
-    required this.batasDurasiJam,
-  });
+  const RuangPengajuan(this.room);
+  final Room room;
 
-  final String nama;
-  final int kapasitasMin;
-  final int kapasitasMaks;
-  final int sewaPerJam;
-  final int minOrderPerOrang;
-  final int batasDurasiJam;
+  String get nama => room.name;
+  int get kapasitasMin => room.capacityMin;
+  int get kapasitasMaks => room.capacityMax;
+  int get sewaPerJam => room.hourlyRate;
+  int get minOrderPerOrang => room.minOrderPerPerson;
+  int get batasDurasiJam => room.maxDurationHours;
 }
 
-/// Pemilik/pengelola tempat (baris `profiles` ber-role mitra).
+/// Pemilik/pengelola tempat (profil mitra).
 class Pengelola {
-  const Pengelola({
-    required this.nama,
-    required this.email,
-    required this.hp,
-    required this.rekening,
-  });
+  const Pengelola(this.profile);
+  final Profile? profile;
 
-  final String nama;
-  final String email;
-  final String hp;
-  final Rekening rekening;
+  String get nama => profile?.name ?? '—';
+  String get email => profile?.email ?? '—';
+  String get hp => profile?.phone ?? '—';
+  Rekening get rekening {
+    final r = profile?.payoutAccount;
+    return Rekening(
+      r?.bank ?? '—',
+      r?.accountNumber ?? '—',
+      r?.accountName ?? '—',
+    );
+  }
 }
 
-/// Tempat baru yang didaftarkan mitra (tabel `tempat` + `ruang`).
+/// Tempat yang didaftarkan mitra beserta pengelolanya.
 class PengajuanTempat {
-  PengajuanTempat({
-    required this.nama,
-    required this.area,
-    required this.alamat,
-    required this.kontakWa,
-    required this.jamBuka,
-    required this.jamTutup,
-    required this.fasilitas,
-    required this.deskripsi,
-    required this.foto,
-    required this.pengelola,
-    required this.ruang,
-    required this.dibuat,
-  });
+  const PengajuanTempat(this.venue, this._profile);
 
-  final String nama;
-  final String area;
-  final String alamat;
-  final String kontakWa;
-  final int jamBuka;
-  final int jamTutup;
-  final List<Fasilitas> fasilitas;
-  final String deskripsi;
+  final Venue venue;
+  final Profile? _profile;
 
-  /// `tempat.foto`: nanti URL dari Storage. Sekarang aset contoh.
-  final List<String> foto;
-  final Pengelola pengelola;
-  final List<RuangPengajuan> ruang;
+  Pengelola get pengelola => Pengelola(_profile);
 
-  /// `tempat.created_at`.
-  final DateTime dibuat;
+  VerificationStatus get status => venue.verification;
+  String get nama => venue.name;
+  String get area => venue.area;
+  String get alamat => venue.address;
+  String get kontakWa => _profile?.phone ?? '—';
+  int get jamBuka => venue.openMinute ~/ 60;
+  int get jamTutup => venue.closeMinute ~/ 60;
+  List<Facility> get fasilitas => venue.facilities;
+  String get deskripsi => venue.description ?? '—';
+  List<String> get foto => venue.photos;
+  List<RuangPengajuan> get ruang => [
+    for (final r in venue.rooms) RuangPengajuan(r),
+  ];
+  String? get catatan => venue.verificationNote;
+  DateTime? get diverifikasiAt => venue.verifiedAt;
+  bool get disuspend => venue.archivedAt != null;
+  DateTime get dibuat =>
+      venue.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
 
-  StatusTempat status = StatusTempat.menunggu;
-  String? catatan;
-  DateTime? diverifikasiAt;
-
-  /// Admin wajib memverifikasi paling lama 1×24 jam.
+  /// Verifikasi tempat: 24 jam sejak didaftarkan.
   DateTime get tenggat => dibuat.add(const Duration(hours: 24));
+
+  @override
+  bool operator ==(Object other) =>
+      other is PengajuanTempat && other.venue.id == venue.id;
+  @override
+  int get hashCode => venue.id.hashCode;
 }
 
-/// Baris yang nanti di-insert ke tabel `notifikasi` oleh fungsi RPC.
-class Notifikasi {
-  const Notifikasi(this.untuk, this.kategori, this.judul, this.isi);
-  final String untuk;
-  final String kategori; // booking / pembayaran / dana
-  final String judul;
-  final String isi;
+/// Sengketa beserta booking-nya.
+class Sengketa {
+  const Sengketa(this.booking, this.dispute);
+
+  final BookingView booking;
+  final Dispute dispute;
+
+  bool get terbuka => dispute.status == DisputeStatus.open;
+
+  @override
+  bool operator ==(Object other) =>
+      other is Sengketa && other.dispute.id == dispute.id;
+  @override
+  int get hashCode => dispute.id.hashCode;
 }
 
-class Pesan {
-  Pesan(this.teks, {required this.dariAdmin, required this.waktu});
-  final String teks;
-  final bool dariAdmin;
-  final DateTime waktu;
+/// Kebijakan angka yang dipakai UI admin.
+abstract final class AdminPolicy {
+  static const penaltyWarning = BookingPolicy.penaltyWarningCount;
 }
 
-class Percakapan {
-  Percakapan({
-    required this.nama,
-    required this.peran,
-    required this.subjek,
-    required this.pesan,
-    this.belumDibaca = 0,
-  });
+/// Pembantu tampilan untuk [BookingView] di dashboard admin.
+extension AdminBookingX on BookingView {
+  String get eventName => booking.eventName;
+  int get guestCount => booking.guestCount;
+  int get total => booking.totalAmount;
+  DateTime get startsAt => booking.startsAt;
+  DateTime get endsAt => booking.endsAt;
+  double get hours => booking.durationHours;
+  int get roomFee => booking.roomFee;
+  int get minOrderTotal => booking.minOrderTotal;
+  int get discount => booking.discount;
+  int get uniqueCode => booking.uniqueCode;
+  bool get isPaid =>
+      status == BookingStatus.paid || status == BookingStatus.completed;
+}
 
-  final String nama;
-  final String peran; // Penyewa / Mitra
-  final String subjek;
-  final List<Pesan> pesan;
-  int belumDibaca;
-
-  Pesan get terakhir => pesan.last;
-
-  /// Butuh balasan bila pesan terakhir bukan dari admin.
-  bool get perluDibalas => !terakhir.dariAdmin;
-
+/// Kode booking pertama yang disebut di subjek/pesan percakapan.
+extension SupportThreadX on SupportThread {
   static final _polaKode = RegExp(r'RPT-\d{4}');
 
-  /// Kode booking pertama yang disebut di subjek atau pesan, bila ada.
   String? get kodeBooking {
-    final m = _polaKode.firstMatch(subjek);
+    final m = _polaKode.firstMatch(subject);
     if (m != null) return m.group(0);
-    for (final p in pesan) {
-      final k = _polaKode.firstMatch(p.teks);
+    for (final p in messages) {
+      final k = _polaKode.firstMatch(p.body);
       if (k != null) return k.group(0);
     }
     return null;
   }
+
+  String get peranLabel => role == UserRole.partner ? 'Mitra' : 'Penyewa';
 }
-
-const _statusDibayar = {BookingStatus.lunas, BookingStatus.selesai};
-
-/// Booking yang uangnya sudah diterima Rapatin (lunas atau selesai).
-bool dibayar(Booking b) => _statusDibayar.contains(b.status);

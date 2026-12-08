@@ -1,17 +1,23 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'admin_shell.dart';
 import 'admin_store.dart';
 import 'admin_theme.dart';
-import 'data/admin_repository.dart';
 import 'data/auth_service.dart';
-import 'data/dummy_admin_repository.dart';
+import '../core/di/service_locator.dart';
+import '../data/repositories/repositories.dart';
 import 'pages/beranda_page.dart';
 import 'pages/booking_page.dart';
 import 'pages/chat_page.dart';
+import 'pages/force_majeure_page.dart';
+import 'pages/log_page.dart';
+import 'pages/pengguna_page.dart';
+import 'pages/sengketa_page.dart';
+import 'pages/ulasan_page.dart';
 import 'pages/login_page.dart';
+import 'pages/payment_settings_page.dart';
 import 'pages/pencairan_page.dart';
 import 'pages/refund_page.dart';
 import 'pages/tempat_page.dart';
@@ -74,6 +80,30 @@ GoRouter buatRouter(AuthService auth) => GoRouter(
               _halaman(s, BookingPage(kodeAwal: s.uri.queryParameters['kode'])),
         ),
         GoRoute(
+          path: '/sengketa',
+          pageBuilder: (_, s) => _halaman(s, const SengketaPage()),
+        ),
+        GoRoute(
+          path: '/force-majeure',
+          pageBuilder: (_, s) => _halaman(s, const ForceMajeurePage()),
+        ),
+        GoRoute(
+          path: '/ulasan',
+          pageBuilder: (_, s) => _halaman(s, const UlasanPage()),
+        ),
+        GoRoute(
+          path: '/pengguna',
+          pageBuilder: (_, s) => _halaman(s, const PenggunaPage()),
+        ),
+        GoRoute(
+          path: '/log',
+          pageBuilder: (_, s) => _halaman(s, const LogPage()),
+        ),
+        GoRoute(
+          path: '/pengaturan/pembayaran',
+          pageBuilder: (_, s) => _halaman(s, const PaymentSettingsPage()),
+        ),
+        GoRoute(
           path: '/chat',
           pageBuilder: (_, s) => _halaman(s, const ChatPage()),
         ),
@@ -97,10 +127,8 @@ class AdminApp extends StatefulWidget {
 }
 
 class _AdminAppState extends State<AdminApp> {
-  late final AuthService _auth = widget.auth ?? DummyAuthService();
-  late final AdminStore _store = AdminStore(
-    widget.repository ?? DummyAdminRepository(),
-  );
+  late final AuthService _auth = widget.auth ?? RepoAuthService();
+  late final AdminStore _store = AdminStore(widget.repository ?? deps.admin);
   late final GoRouter _router = buatRouter(_auth);
 
   @override

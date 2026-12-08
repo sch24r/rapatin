@@ -1,14 +1,16 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
-import '../../data/dummy_data.dart';
-import '../../data/models.dart';
+import '../../core/di/service_locator.dart';
+import '../../core/storage/file_storage.dart';
+import '../../domain/account.dart';
 import '../../widgets/common.dart';
 import '../../widgets/foto_profil.dart';
+import '../../widgets/live.dart';
 
 /// M17b · Edit profil Mitra: foto, nama, email, nomor HP, peran di tempat.
 class MitraEditProfilScreen extends StatefulWidget {
@@ -19,7 +21,14 @@ class MitraEditProfilScreen extends StatefulWidget {
 }
 
 class _MitraEditProfilScreenState extends State<MitraEditProfilScreen> {
-  late final ProfilMitra _awal = profilMitra.value;
+  late final Profile _profil = deps.auth.currentUser!;
+  late _Draf _awal = _Draf(
+    nama: _profil.name,
+    email: _profil.email,
+    hp: _profil.phone ?? '',
+    peran: _profil.partnerPosition ?? _peranMitra.first,
+    foto: _fotoDari(_profil),
+  );
   late final _nama = TextEditingController(text: _awal.nama);
   late final _email = TextEditingController(text: _awal.email);
   late final _hp = TextEditingController(text: _awal.hp);
@@ -30,6 +39,25 @@ class _MitraEditProfilScreenState extends State<MitraEditProfilScreen> {
   bool _sudahCoba = false;
 
   @override
+  void initState() {
+    super.initState();
+    _muatFotoLama();
+  }
+
+  /// Foto di Storage jarak jauh belum ada di memori: unduh lalu jadikan
+  /// draf awal (bukan perubahan).
+  Future<void> _muatFotoLama() async {
+    final path = _profil.avatarPath;
+    if (path == null || _foto != null) return;
+    final b = await deps.storage.read(path);
+    if (!mounted || b == null || _foto != null) return;
+    setState(() {
+      _awal = _awal.denganFoto(b);
+      _foto = b;
+    });
+  }
+
+  @override
   void dispose() {
     for (final c in [_nama, _email, _hp]) {
       c.dispose();
@@ -37,7 +65,7 @@ class _MitraEditProfilScreenState extends State<MitraEditProfilScreen> {
     super.dispose();
   }
 
-  ProfilMitra get _draf => ProfilMitra(
+  _Draf get _draf => _Draf(
     nama: _nama.text.trim().replaceAll(RegExp(r'\s+'), ' '),
     email: _email.text.trim().toLowerCase(),
     hp: _hp.text.replaceAll(RegExp(r'[\s-]'), ''),
@@ -83,17 +111,39 @@ class _MitraEditProfilScreenState extends State<MitraEditProfilScreen> {
   bool get _valid =>
       _galatNama == null && _galatEmail == null && _galatHp == null;
 
-  void _simpan() {
+  Future<void> _simpan() async {
     FocusScope.of(context).unfocus();
     if (!_valid) {
       setState(() => _sudahCoba = true);
       return;
     }
-    profilMitra.value = _draf;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Profil disimpan')));
-    Navigator.pop(context);
+    final d = _draf;
+    final ok = await runAction(context, () async {
+      final avatar = identical(d.foto, _awal.foto)
+          ? _profil.avatarPath
+          : (d.foto == null
+                ? null
+                : await deps.storage.upload(StorageBucket.avatars, d.foto!));
+      await deps.auth.updateProfile(
+        _profil.copyWith(
+          name: d.nama,
+          email: d.email,
+          phone: d.hp,
+          partnerPosition: d.peran,
+          avatarPath: avatar,
+        ),
+      );
+      // Foto lama yang diganti/dihapus dibersihkan dari storage.
+      final lama = _profil.avatarPath;
+      if (lama != null && lama != avatar) {
+        try {
+          await deps.storage.delete(lama);
+        } catch (_) {
+          // profil sudah tersimpan; berkas yatim bisa dibersihkan belakangan
+        }
+      }
+    }, done: 'Profil disimpan');
+    if (ok && mounted) Navigator.pop(context);
   }
 
   Future<void> _gantiFoto() async {
@@ -136,6 +186,17 @@ class _MitraEditProfilScreenState extends State<MitraEditProfilScreen> {
                 child: Text(_foto == null ? 'Tambah foto' : 'Ganti foto'),
               ),
             ),
+            if (_foto != null)
+              Center(
+                child: TextButton.icon(
+                  onPressed: () => setState(() => _foto = null),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.danger,
+                  ),
+                  icon: const Icon(LucideIcons300.trash2, size: 16),
+                  label: const Text('Hapus foto'),
+                ),
+              ),
             const SizedBox(height: Gap.x16),
             LabeledField(
               label: 'Nama lengkap',
@@ -152,6 +213,9 @@ class _MitraEditProfilScreenState extends State<MitraEditProfilScreen> {
               icon: LucideIcons300.mail,
               keyboardType: TextInputType.emailAddress,
               controller: _email,
+              readOnly: true,
+              helperText:
+                  'Email dipakai untuk masuk dan tidak bisa diubah di sini.',
               errorText: _sudahCoba ? _galatEmail : null,
               onChanged: (_) => setState(() {}),
             ),
@@ -172,7 +236,7 @@ class _MitraEditProfilScreenState extends State<MitraEditProfilScreen> {
               spacing: Gap.x8,
               runSpacing: Gap.x8,
               children: [
-                for (final p in daftarPeranMitra)
+                for (final p in _peranMitra)
                   PillChip(
                     label: p,
                     selected: p == _peran,
@@ -194,5 +258,33 @@ class _MitraEditProfilScreenState extends State<MitraEditProfilScreen> {
         ),
       ),
     );
+  }
+}
+
+const _peranMitra = ['Pemilik', 'Manajer', 'Staf'];
+
+Uint8List? _fotoDari(Profile p) =>
+    p.avatarPath == null ? null : deps.storage.bytesOf(p.avatarPath!);
+
+class _Draf {
+  const _Draf({
+    required this.nama,
+    required this.email,
+    required this.hp,
+    required this.peran,
+    required this.foto,
+  });
+  final String nama, email, hp, peran;
+  final Uint8List? foto;
+
+  _Draf denganFoto(Uint8List? f) =>
+      _Draf(nama: nama, email: email, hp: hp, peran: peran, foto: f);
+
+  String get inisial {
+    final w = nama.trim().split(RegExp(r'\s+'));
+    if (w.first.isEmpty) return '?';
+    if (w.length >= 2) return '${w[0][0]}${w[1][0]}'.toUpperCase();
+    return (w.first.length >= 2 ? w.first.substring(0, 2) : w.first)
+        .toUpperCase();
   }
 }

@@ -1,11 +1,11 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/format.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_text.dart';
-import '../data/models.dart';
+import '../domain/booking.dart';
 
 enum SlipCap {
   terkonfirmasi('TERKONFIRMASI', AppColors.primary),
@@ -26,22 +26,23 @@ class SlipReservasi extends StatelessWidget {
     this.compact = false,
   });
 
-  final Booking booking;
+  final BookingView booking;
   final SlipCap? cap;
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final b = booking;
+    final bk = b.booking;
     final rows = <(String, String)>[
-      ('Panitia', b.organisasi),
-      ('Jumlah', '${b.orang} orang'),
+      ('Panitia', b.organizationName),
+      ('Jumlah', '${bk.guestCount} orang'),
       (
         'Waktu',
-        '${tanggalPendek(b.tanggal)} · ${jam(b.jamMulai)}–${jam(b.jamSelesai)}',
+        '${tanggalPendek(bk.startsAt)} · ${jamRentang(bk.startsAt, bk.endsAt)}',
       ),
-      ('Ruang', b.room.nama),
-      if (!compact) ('Total', rupiah(b.total)),
+      ('Ruang', b.room.name),
+      if (!compact) ('Total', rupiah(bk.totalAmount)),
     ];
     return Container(
       decoration: BoxDecoration(
@@ -62,12 +63,12 @@ class SlipReservasi extends StatelessWidget {
           Row(
             children: [
               Expanded(child: Text('SLIP RESERVASI', style: AppText.monoLabel)),
-              Text('#${b.kode}', style: AppText.monoLabel),
+              Text('#${b.code}', style: AppText.monoLabel),
             ],
           ),
           const SizedBox(height: 10),
           Text(
-            b.venue.nama.toUpperCase(),
+            b.venue.name.toUpperCase(),
             style: AppText.h1.copyWith(letterSpacing: -0.2),
           ),
           const SizedBox(height: 4),
@@ -153,71 +154,4 @@ class _DashedLine extends StatelessWidget {
       },
     );
   }
-}
-
-/// QR dekoratif untuk QRIS statis (bukan QR asli; nanti diganti gambar QRIS resmi).
-class FakeQr extends StatelessWidget {
-  const FakeQr({super.key, this.size = 200, this.seed = 427});
-  final double size;
-  final int seed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: 'Kode QRIS Rapatin',
-      image: true,
-      child: CustomPaint(size: Size.square(size), painter: _QrPainter(seed)),
-    );
-  }
-}
-
-class _QrPainter extends CustomPainter {
-  _QrPainter(this.seed);
-  final int seed;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const n = 25;
-    final cell = size.width / n;
-    final paint = Paint()..color = AppColors.text;
-    final rnd = math.Random(seed);
-
-    bool inFinder(int x, int y) {
-      bool box(int ox, int oy) =>
-          x >= ox && x < ox + 7 && y >= oy && y < oy + 7;
-      return box(0, 0) || box(n - 7, 0) || box(0, n - 7);
-    }
-
-    for (var y = 0; y < n; y++) {
-      for (var x = 0; x < n; x++) {
-        if (inFinder(x, y)) continue;
-        if (rnd.nextDouble() < 0.47) {
-          canvas.drawRect(
-            Rect.fromLTWH(x * cell, y * cell, cell + 0.4, cell + 0.4),
-            paint,
-          );
-        }
-      }
-    }
-
-    void finder(int ox, int oy) {
-      final o = Offset(ox * cell, oy * cell);
-      canvas.drawRect(o & Size(7 * cell, 7 * cell), paint);
-      canvas.drawRect(
-        (o + Offset(cell, cell)) & Size(5 * cell, 5 * cell),
-        Paint()..color = Colors.white,
-      );
-      canvas.drawRect(
-        (o + Offset(2 * cell, 2 * cell)) & Size(3 * cell, 3 * cell),
-        paint,
-      );
-    }
-
-    finder(0, 0);
-    finder(n - 7, 0);
-    finder(0, n - 7);
-  }
-
-  @override
-  bool shouldRepaint(covariant _QrPainter old) => old.seed != seed;
 }

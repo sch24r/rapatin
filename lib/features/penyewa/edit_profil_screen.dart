@@ -1,13 +1,15 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../data/dummy_data.dart';
-import '../../data/models.dart';
+import '../../core/di/service_locator.dart';
+import '../../core/storage/file_storage.dart';
+import '../../domain/account.dart';
 import '../../widgets/common.dart';
 import '../../widgets/foto_profil.dart';
+import '../../widgets/live.dart';
 
 /// 20b · Edit profil Penyewa: foto, nama, email, nomor HP, kampus.
 class EditProfilScreen extends StatefulWidget {
@@ -18,7 +20,16 @@ class EditProfilScreen extends StatefulWidget {
 }
 
 class _EditProfilScreenState extends State<EditProfilScreen> {
-  late final ProfilPengguna _awal = profilPenyewa.value;
+  late final Profile _profil = deps.auth.currentUser!;
+  late _Draf _awal = _Draf(
+    nama: _profil.name,
+    email: _profil.email,
+    hp: _profil.phone ?? '',
+    kampus: _profil.campus ?? '',
+    foto: _profil.avatarPath == null
+        ? null
+        : deps.storage.bytesOf(_profil.avatarPath!),
+  );
   late final _nama = TextEditingController(text: _awal.nama);
   late final _email = TextEditingController(text: _awal.email);
   late final _hp = TextEditingController(text: _awal.hp);
@@ -29,6 +40,25 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
   bool _sudahCoba = false;
 
   @override
+  void initState() {
+    super.initState();
+    _muatFotoLama();
+  }
+
+  /// Foto di Storage jarak jauh belum ada di memori: unduh lalu jadikan
+  /// draf awal (bukan perubahan).
+  Future<void> _muatFotoLama() async {
+    final path = _profil.avatarPath;
+    if (path == null || _foto != null) return;
+    final b = await deps.storage.read(path);
+    if (!mounted || b == null || _foto != null) return;
+    setState(() {
+      _awal = _awal.denganFoto(b);
+      _foto = b;
+    });
+  }
+
+  @override
   void dispose() {
     for (final c in [_nama, _email, _hp, _kampus]) {
       c.dispose();
@@ -36,7 +66,7 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
     super.dispose();
   }
 
-  ProfilPengguna get _draf => ProfilPengguna(
+  _Draf get _draf => _Draf(
     nama: _nama.text.trim().replaceAll(RegExp(r'\s+'), ' '),
     email: _email.text.trim().toLowerCase(),
     hp: _hp.text.replaceAll(RegExp(r'[\s-]'), ''),
@@ -88,17 +118,39 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
       _galatHp == null &&
       _galatKampus == null;
 
-  void _simpan() {
+  Future<void> _simpan() async {
     FocusScope.of(context).unfocus();
     if (!_valid) {
       setState(() => _sudahCoba = true);
       return;
     }
-    profilPenyewa.value = _draf;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Profil disimpan')));
-    Navigator.pop(context);
+    final d = _draf;
+    final ok = await runAction(context, () async {
+      final avatar = identical(d.foto, _awal.foto)
+          ? _profil.avatarPath
+          : (d.foto == null
+                ? null
+                : await deps.storage.upload(StorageBucket.avatars, d.foto!));
+      await deps.auth.updateProfile(
+        _profil.copyWith(
+          name: d.nama,
+          email: d.email,
+          phone: d.hp,
+          campus: d.kampus,
+          avatarPath: avatar,
+        ),
+      );
+      // Foto lama yang diganti/dihapus dibersihkan dari storage.
+      final lama = _profil.avatarPath;
+      if (lama != null && lama != avatar) {
+        try {
+          await deps.storage.delete(lama);
+        } catch (_) {
+          // profil sudah tersimpan; berkas yatim bisa dibersihkan belakangan
+        }
+      }
+    }, done: 'Profil disimpan');
+    if (ok && mounted) Navigator.pop(context);
   }
 
   Future<bool> _bolehKeluar() async =>
@@ -145,6 +197,17 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
                 child: Text(_foto == null ? 'Tambah foto' : 'Ganti foto'),
               ),
             ),
+            if (_foto != null)
+              Center(
+                child: TextButton.icon(
+                  onPressed: () => setState(() => _foto = null),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.danger,
+                  ),
+                  icon: const Icon(LucideIcons300.trash2, size: 16),
+                  label: const Text('Hapus foto'),
+                ),
+              ),
             const SizedBox(height: Gap.x16),
             LabeledField(
               label: 'Nama lengkap',
@@ -161,6 +224,9 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
               icon: LucideIcons300.mail,
               keyboardType: TextInputType.emailAddress,
               controller: _email,
+              readOnly: true,
+              helperText:
+                  'Email dipakai untuk masuk dan tidak bisa diubah di sini.',
               errorText: _sudahCoba ? _galatEmail : null,
               onChanged: (_) => setState(() {}),
             ),
@@ -197,5 +263,28 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
         ),
       ),
     );
+  }
+}
+
+class _Draf {
+  const _Draf({
+    required this.nama,
+    required this.email,
+    required this.hp,
+    required this.kampus,
+    required this.foto,
+  });
+  final String nama, email, hp, kampus;
+  final Uint8List? foto;
+
+  _Draf denganFoto(Uint8List? f) =>
+      _Draf(nama: nama, email: email, hp: hp, kampus: kampus, foto: f);
+
+  String get inisial {
+    final w = nama.trim().split(RegExp(r'\s+'));
+    if (w.first.isEmpty) return '?';
+    if (w.length >= 2) return '${w[0][0]}${w[1][0]}'.toUpperCase();
+    return (w.first.length >= 2 ? w.first.substring(0, 2) : w.first)
+        .toUpperCase();
   }
 }

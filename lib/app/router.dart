@@ -1,0 +1,572 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
+
+import '../core/di/service_locator.dart';
+import '../core/errors.dart';
+import '../domain/account.dart';
+import '../domain/enums.dart';
+import '../domain/venue.dart';
+import '../features/auth/auth_screens.dart';
+import '../features/auth/splash_screen.dart';
+import '../features/bantuan/bantuan_screens.dart';
+import '../features/mitra/mitra_booking_screens.dart';
+import '../features/mitra/mitra_detail_tempat_screen.dart';
+import '../features/mitra/mitra_edit_profil_screen.dart';
+import '../features/mitra/mitra_onboarding_screens.dart';
+import '../features/mitra/mitra_rekening_screen.dart';
+import '../features/mitra/mitra_shell.dart';
+import '../features/mitra/mitra_tempat_screens.dart';
+import '../features/mitra/mitra_uang_screens.dart';
+import '../features/mitra/partner_data.dart';
+import '../features/penyewa/booking_flow_screens.dart';
+import '../features/penyewa/edit_profil_screen.dart';
+import '../features/penyewa/kuitansi_screen.dart';
+import '../features/penyewa/payment_screens.dart';
+import '../features/penyewa/penyewa_shell.dart';
+import '../features/penyewa/renter_data.dart';
+import '../features/penyewa/status_screens.dart';
+import '../features/penyewa/venue_screens.dart';
+import '../features/shared/notifications.dart';
+import '../features/shared/ulasan.dart';
+
+enum Peran { penyewa, mitra }
+
+/// Nama rute aplikasi (path dasar). Rute ber-id: `<dasar>/<id>`; parameter
+/// lain lewat query. Bangun lokasi dengan [navPush]/[navGo]/[navReplace].
+abstract final class Routes {
+  static const splash = '/';
+  static const peran = '/peran';
+
+  /// Argumen: [Peran].
+  static const login = '/login';
+  static const register = '/register';
+  static const lupaPassword = '/lupa-password';
+
+  /// Argumen: kampus (String), [Organization] (ubah), atau `true` (tambah).
+  static const profilOrganisasi = '/profil-organisasi';
+
+  /// Argumen: indeks tab (int).
+  static const penyewa = '/penyewa';
+
+  /// Argumen: id tempat atau [Venue].
+  static const detailTempat = '/tempat';
+  static const favorit = '/akun/favorit';
+
+  /// Argumen: [Venue] atau `(venue: Venue, roomId: String)`.
+  static const pilihSlot = '/slot';
+
+  /// Argumen: [BookingDraft].
+  static const checkout = '/checkout';
+
+  /// Argumen untuk rute berikut: id booking.
+  static const pembayaran = '/bayar';
+  static const detailBooking = '/booking';
+  static const kuitansi = '/kuitansi';
+  static const rating = '/rating';
+  static const notifikasi = '/notifikasi';
+
+  /// Argumen: id tempat.
+  static const ulasan = '/ulasan';
+  static const mitraUlasan = '/mitra/ulasan';
+  static const editProfil = '/akun/edit';
+
+  /// Argumen: [Peran].
+  static const bantuan = '/bantuan';
+  static const chatAdmin = '/bantuan/chat';
+
+  static const mitraRegister = '/mitra/daftar';
+
+  /// Argumen: nama usaha (String, opsional).
+  static const mitraDataTempat = '/mitra/data-tempat';
+  static const mitraRekening = '/mitra/rekening';
+  static const mitraDetailTempat = '/mitra/detail-tempat';
+
+  /// Argumen: indeks tab (int).
+  static const mitra = '/mitra';
+  static const mitraDetailBooking = '/mitra/booking';
+  static const mitraNotifikasi = '/mitra/notifikasi';
+
+  /// Argumen: [Room] (ubah) atau null (baru).
+  static const mitraEditRuang = '/mitra/ruang';
+  static const mitraPromo = '/mitra/promo';
+  static const mitraMenuPaket = '/mitra/menu-paket';
+  static const mitraFotoTempat = '/mitra/foto-tempat';
+
+  /// Argumen: [Promo] (ubah) atau null (baru).
+  static const mitraBuatPromo = '/mitra/promo/baru';
+  static const mitraPendapatan = '/mitra/pendapatan';
+  static const mitraLaporan = '/mitra/laporan';
+  static const mitraEditProfil = '/mitra/akun/edit';
+}
+
+String _q(String path, Map<String, String?> query) {
+  final q = {
+    for (final e in query.entries)
+      if (e.value != null) e.key: e.value!,
+  };
+  return q.isEmpty ? path : Uri(path: path, queryParameters: q).toString();
+}
+
+/// Ubah (rute, argumen) bergaya Navigator menjadi lokasi URL.
+String routeLocation(String route, [Object? a]) {
+  String id() => switch (a) {
+    final String s => s,
+    final Venue v => v.id,
+    _ => throw ArgumentError('Argumen $route harus berupa id: $a'),
+  };
+  return switch (route) {
+    Routes.login => _q(route, {'peran': (a is Peran ? a : Peran.penyewa).name}),
+    Routes.bantuan || Routes.chatAdmin => _q(route, {
+      'peran': (a is Peran ? a : Peran.penyewa).name,
+    }),
+    Routes.penyewa ||
+    Routes.mitra => _q(route, {'tab': a is int && a != 0 ? '$a' : null}),
+    Routes.detailTempat ||
+    Routes.pembayaran ||
+    Routes.detailBooking ||
+    Routes.kuitansi ||
+    Routes.rating ||
+    Routes.ulasan ||
+    Routes.mitraUlasan ||
+    Routes.mitraDetailBooking => '$route/${id()}',
+    Routes.pilihSlot => switch (a) {
+      final Venue v => '$route/${v.id}',
+      final ({Venue venue, String roomId}) r => _q('$route/${r.venue.id}', {
+        'ruang': r.roomId,
+      }),
+      _ => throw ArgumentError('Argumen pilihSlot tidak valid: $a'),
+    },
+    Routes.checkout => switch (a) {
+      final BookingDraft d => _q('$route/${d.venue.id}', {
+        'ruang': d.room.id,
+        'mulai': d.startsAt.toIso8601String(),
+        'selesai': d.endsAt.toIso8601String(),
+      }),
+      _ => throw ArgumentError('Argumen checkout tidak valid: $a'),
+    },
+    Routes.profilOrganisasi => _q(route, {
+      if (a is Organization) 'id': a.id,
+      if (a == true) 'baru': '1',
+      if (a is String && a.isNotEmpty) 'kampus': a,
+    }),
+    Routes.mitraDataTempat => _q(route, {
+      'nama': a is String && a.isNotEmpty ? a : null,
+    }),
+    Routes.mitraEditRuang => _q(route, {'id': a is Room ? a.id : null}),
+    Routes.mitraBuatPromo => _q(route, {'id': a is Promo ? a.id : null}),
+    _ => route,
+  };
+}
+
+/// Setara `Navigator.pushNamed`.
+Future<T?> navPush<T extends Object?>(
+  BuildContext context,
+  String route, {
+  Object? arguments,
+}) => context.push<T>(routeLocation(route, arguments));
+
+/// Setara `pushNamedAndRemoveUntil(..., (_) => false)`: ganti seluruh tumpukan.
+void navGo(BuildContext context, String route, {Object? arguments}) =>
+    context.go(routeLocation(route, arguments));
+
+/// Setara `pushReplacementNamed`.
+void navReplace(BuildContext context, String route, {Object? arguments}) =>
+    context.pushReplacement(routeLocation(route, arguments));
+
+/// Ganti tumpukan dengan [base], lalu buka [route] di atasnya (tombol kembali
+/// kembali ke [base]).
+void navGoThen(
+  BuildContext context,
+  String base,
+  String route, {
+  Object? arguments,
+}) {
+  final router = GoRouter.of(context);
+  final target = routeLocation(route, arguments);
+  router.go(routeLocation(base));
+  WidgetsBinding.instance.addPostFrameCallback((_) => router.push(target));
+}
+
+/// Beranda sesuai peran akun; null bila tak punya beranda (belum masuk/admin).
+String? homeFor(UserRole? role) => switch (role) {
+  UserRole.renter => Routes.penyewa,
+  UserRole.partner => Routes.mitra,
+  _ => null,
+};
+
+/// Hanya path lokal yang diterima sebagai tujuan setelah masuk.
+String? safeDari(String? dari) =>
+    dari != null && dari.startsWith('/') && !dari.startsWith('//')
+    ? dari
+    : null;
+
+const _publicPaths = {
+  Routes.splash,
+  Routes.peran,
+  Routes.login,
+  Routes.register,
+  Routes.lupaPassword,
+  Routes.mitraRegister,
+};
+
+bool _isShared(String loc) =>
+    loc == Routes.bantuan ||
+    loc == Routes.chatAdmin ||
+    loc.startsWith('${Routes.ulasan}/');
+
+/// Penjaga rute: anonim hanya rute publik; penyewa tak boleh `/mitra/*`;
+/// mitra hanya `/mitra/*` dan rute bersama. Mengembalikan null bila boleh.
+String? appRedirect(UserRole? role, Uri uri) {
+  final loc = uri.path;
+  if (role == null || role == UserRole.admin) {
+    if (_publicPaths.contains(loc)) return null;
+    return _q(Routes.login, {
+      'peran': loc.startsWith('/mitra') ? 'mitra' : 'penyewa',
+      'dari': uri.toString(),
+    });
+  }
+  final home = homeFor(role)!;
+  final isMitraPath = loc == Routes.mitra || loc.startsWith('${Routes.mitra}/');
+  // Sudah masuk dengan peran yang dipilih: lewati layar peran/masuk.
+  if (loc == Routes.peran) return home;
+  if (loc == Routes.login) {
+    final want = uri.queryParameters['peran'];
+    final cocok = (role == UserRole.renter) == (want != 'mitra');
+    if (!cocok) return null;
+    final dari = safeDari(uri.queryParameters['dari']);
+    if (dari != null) {
+      final dariMitra = dari == Routes.mitra || dari.startsWith('/mitra/');
+      if (dariMitra == (role == UserRole.partner)) return dari;
+    }
+    return home;
+  }
+  if (_publicPaths.contains(loc) || _isShared(loc)) return null;
+  if (role == UserRole.renter && isMitraPath) return home;
+  if (role == UserRole.partner && !isMitraPath) return home;
+  return null;
+}
+
+/// Jembatan `AuthRepository` (pendengar biasa) → [Listenable] untuk GoRouter.
+class _AuthRefresh extends ChangeNotifier {
+  _AuthRefresh() {
+    deps.auth.addListener(notifyListeners);
+  }
+
+  @override
+  void dispose() {
+    deps.auth.removeListener(notifyListeners);
+    super.dispose();
+  }
+}
+
+Peran _peranDari(GoRouterState s) =>
+    s.uri.queryParameters['peran'] == 'mitra' ? Peran.mitra : Peran.penyewa;
+
+int _tab(GoRouterState s) =>
+    int.tryParse(s.uri.queryParameters['tab'] ?? '') ?? 0;
+
+GoRouter buildAppRouter({Listenable? refresh}) => GoRouter(
+  initialLocation: Routes.splash,
+  refreshListenable: refresh ?? _AuthRefresh(),
+  redirect: (context, state) =>
+      appRedirect(deps.auth.currentUser?.role, state.uri),
+  errorBuilder: (context, state) => const PilihPeranScreen(),
+  routes: [
+    GoRoute(path: Routes.splash, builder: (_, _) => const SplashScreen()),
+    GoRoute(path: Routes.peran, builder: (_, _) => const PilihPeranScreen()),
+    GoRoute(
+      path: Routes.login,
+      builder: (_, s) => LoginScreen(
+        peran: _peranDari(s),
+        dari: safeDari(s.uri.queryParameters['dari']),
+      ),
+    ),
+    GoRoute(path: Routes.register, builder: (_, _) => const RegisterScreen()),
+    GoRoute(
+      path: Routes.lupaPassword,
+      builder: (_, _) => const LupaPasswordScreen(),
+    ),
+    GoRoute(
+      path: Routes.profilOrganisasi,
+      builder: (_, s) {
+        final q = s.uri.queryParameters;
+        final id = q['id'];
+        if (id == null) {
+          return ProfilOrganisasiScreen(
+            tambah: q['baru'] == '1',
+            kampus: q['kampus'],
+          );
+        }
+        return _WaitFor(
+          listenable: renterData,
+          ready: () => !renterData.loading,
+          builder: (_) {
+            final org = renterData.organizations
+                .where((o) => o.id == id)
+                .firstOrNull;
+            return ProfilOrganisasiScreen(edit: org);
+          },
+        );
+      },
+    ),
+    GoRoute(
+      path: Routes.penyewa,
+      builder: (_, s) => PenyewaShell(initialTab: _tab(s)),
+    ),
+    GoRoute(
+      path: '${Routes.detailTempat}/:id',
+      builder: (_, s) => _VenueLoader(
+        id: s.pathParameters['id']!,
+        builder: (v) => DetailTempatScreen(venue: v),
+      ),
+    ),
+    GoRoute(path: Routes.favorit, builder: (_, _) => const FavoritScreen()),
+    GoRoute(
+      path: '${Routes.pilihSlot}/:id',
+      builder: (_, s) => _VenueLoader(
+        id: s.pathParameters['id']!,
+        builder: (v) =>
+            PilihSlotScreen(venue: v, roomId: s.uri.queryParameters['ruang']),
+      ),
+    ),
+    GoRoute(
+      path: '${Routes.checkout}/:id',
+      builder: (_, s) => _VenueLoader(
+        id: s.pathParameters['id']!,
+        builder: (v) {
+          final q = s.uri.queryParameters;
+          final room = v.rooms.where((r) => r.id == q['ruang']).firstOrNull;
+          final mulai = DateTime.tryParse(q['mulai'] ?? '');
+          final selesai = DateTime.tryParse(q['selesai'] ?? '');
+          if (room == null || mulai == null || selesai == null) {
+            return const _NotFound();
+          }
+          return CheckoutScreen(
+            draft: BookingDraft(
+              venue: v,
+              room: room,
+              startsAt: mulai,
+              endsAt: selesai,
+            ),
+          );
+        },
+      ),
+    ),
+    GoRoute(
+      path: '${Routes.pembayaran}/:id',
+      builder: (_, s) => PembayaranScreen(bookingId: s.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '${Routes.detailBooking}/:id',
+      builder: (_, s) =>
+          DetailBookingScreen(bookingId: s.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '${Routes.kuitansi}/:id',
+      builder: (_, s) => KuitansiScreen(bookingId: s.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: Routes.notifikasi,
+      builder: (_, _) => const NotificationsScreen(role: UserRole.renter),
+    ),
+    GoRoute(
+      path: '${Routes.rating}/:id',
+      builder: (_, s) => RatingScreen(bookingId: s.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '${Routes.ulasan}/:id',
+      builder: (_, s) => UlasanTempatScreen(venueId: s.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '${Routes.mitraUlasan}/:id',
+      builder: (_, s) =>
+          UlasanTempatScreen(venueId: s.pathParameters['id']!, bisaBalas: true),
+    ),
+    GoRoute(
+      path: Routes.editProfil,
+      builder: (_, _) => const EditProfilScreen(),
+    ),
+    GoRoute(
+      path: Routes.bantuan,
+      builder: (_, s) => BantuanScreen(peran: _peranDari(s)),
+    ),
+    GoRoute(
+      path: Routes.chatAdmin,
+      builder: (_, s) => ChatAdminScreen(peran: _peranDari(s)),
+    ),
+    GoRoute(
+      path: Routes.mitraRegister,
+      builder: (_, _) => const MitraRegisterScreen(),
+    ),
+    GoRoute(
+      path: Routes.mitraRekening,
+      builder: (_, _) => const MitraRekeningScreen(),
+    ),
+    GoRoute(
+      path: Routes.mitraDetailTempat,
+      builder: (_, _) => const MitraDetailTempatScreen(),
+    ),
+    GoRoute(
+      path: Routes.mitraDataTempat,
+      builder: (_, s) =>
+          MitraDataTempatScreen(initialName: s.uri.queryParameters['nama']),
+    ),
+    GoRoute(
+      path: Routes.mitra,
+      builder: (_, s) => MitraShell(initialTab: _tab(s)),
+    ),
+    GoRoute(
+      path: '${Routes.mitraDetailBooking}/:id',
+      builder: (_, s) =>
+          MitraDetailBookingScreen(bookingId: s.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: Routes.mitraNotifikasi,
+      builder: (_, _) => const NotificationsScreen(role: UserRole.partner),
+    ),
+    GoRoute(
+      path: Routes.mitraEditRuang,
+      builder: (_, s) {
+        final id = s.uri.queryParameters['id'];
+        return _WaitFor(
+          listenable: partnerData,
+          ready: () => !partnerData.loading || partnerData.venue != null,
+          builder: (_) => EditRuangScreen(
+            room: partnerData.venue?.rooms.where((r) => r.id == id).firstOrNull,
+          ),
+        );
+      },
+    ),
+    GoRoute(path: Routes.mitraPromo, builder: (_, _) => const PromoScreen()),
+    GoRoute(
+      path: Routes.mitraMenuPaket,
+      builder: (_, _) => const MitraMenuPaketScreen(),
+    ),
+    GoRoute(
+      path: Routes.mitraFotoTempat,
+      builder: (_, _) => const MitraFotoTempatScreen(),
+    ),
+    GoRoute(
+      path: Routes.mitraBuatPromo,
+      builder: (_, s) {
+        final id = s.uri.queryParameters['id'];
+        return _WaitFor(
+          listenable: partnerData,
+          ready: () => !partnerData.loading || partnerData.venue != null,
+          builder: (_) => BuatPromoScreen(
+            promo: partnerData.venue?.promos
+                .where((p) => p.id == id)
+                .firstOrNull,
+          ),
+        );
+      },
+    ),
+    GoRoute(
+      path: Routes.mitraPendapatan,
+      builder: (_, _) => const PendapatanScreen(),
+    ),
+    GoRoute(
+      path: Routes.mitraLaporan,
+      builder: (_, _) => const LaporanScreen(),
+    ),
+    GoRoute(
+      path: Routes.mitraEditProfil,
+      builder: (_, _) => const MitraEditProfilScreen(),
+    ),
+  ],
+);
+
+/// Muat tempat menurut id sebelum membangun layar (deep link/refresh aman).
+class _VenueLoader extends StatefulWidget {
+  const _VenueLoader({required this.id, required this.builder});
+  final String id;
+  final Widget Function(Venue venue) builder;
+
+  @override
+  State<_VenueLoader> createState() => _VenueLoaderState();
+}
+
+class _VenueLoaderState extends State<_VenueLoader> {
+  late Future<Venue> _f = deps.venues.byId(widget.id);
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Venue>(
+    future: _f,
+    builder: (context, snap) {
+      if (snap.hasData) return widget.builder(snap.data!);
+      if (snap.hasError) {
+        return _ErrorPage(
+          message: errorMessage(snap.error!),
+          onRetry: () => setState(() => _f = deps.venues.byId(widget.id)),
+        );
+      }
+      return const _LoadingPage();
+    },
+  );
+}
+
+/// Tunggu data bersama (mis. [renterData]) selesai dimuat.
+class _WaitFor extends StatelessWidget {
+  const _WaitFor({
+    required this.listenable,
+    required this.ready,
+    required this.builder,
+  });
+  final Listenable listenable;
+  final bool Function() ready;
+  final WidgetBuilder builder;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: listenable,
+    builder: (context, _) => ready() ? builder(context) : const _LoadingPage(),
+  );
+}
+
+class _LoadingPage extends StatelessWidget {
+  const _LoadingPage();
+
+  @override
+  Widget build(BuildContext context) =>
+      const Scaffold(body: Center(child: CircularProgressIndicator()));
+}
+
+class _ErrorPage extends StatelessWidget {
+  const _ErrorPage({required this.message, required this.onRetry});
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: onRetry, child: const Text('Coba lagi')),
+            TextButton(
+              onPressed: () => context.go(
+                homeFor(deps.auth.currentUser?.role) ?? Routes.peran,
+              ),
+              child: const Text('Ke beranda'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _NotFound extends StatelessWidget {
+  const _NotFound();
+
+  @override
+  Widget build(BuildContext context) => _ErrorPage(
+    message: 'Halaman tidak ditemukan.',
+    onRetry: () =>
+        context.go(homeFor(deps.auth.currentUser?.role) ?? Routes.peran),
+  );
+}

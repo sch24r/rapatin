@@ -1,38 +1,38 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+
+import '../widgets/toast.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../data/models.dart';
+import '../domain/booking.dart';
+import '../domain/venue.dart';
 import 'format.dart';
 
 /// Teks booking untuk dikirim ke grup panitia.
-String teksBooking(Booking b) => [
-  '*Slip reservasi Rapatin · ${b.kode}*',
+String teksBooking(BookingView b) => [
+  '*Slip reservasi Rapatin · ${b.code}*',
   '',
-  '${b.acara} · ${b.organisasi}',
-  '📍 ${b.venue.nama} · ${b.room.nama}',
-  '   ${b.venue.alamat}',
-  '🗓️ ${tanggalPendek(b.tanggal)} · ${jam(b.jamMulai)}–${jam(b.jamSelesai)}',
-  '👥 ${b.orang} orang',
+  '${b.booking.eventName} · ${b.organizationName}',
+  '📍 ${b.venue.name} · ${b.room.name}',
+  '   ${b.venue.address}',
+  '🗓️ ${tanggalPendek(b.booking.startsAt)} · ${jamRentang(b.booking.startsAt, b.booking.endsAt)}',
+  '👥 ${b.booking.guestCount} orang',
   '',
-  'Sudah lunas ${rupiah(b.total)} lewat Rapatin. '
-      'Tunjukkan kode ${b.kode} ke kasir saat datang.',
+  'Sudah lunas ${rupiah(b.booking.totalAmount)} lewat Rapatin. '
+      'Tunjukkan kode ${b.code} ke kasir saat datang.',
 ].join('\n');
 
 /// Teks rekomendasi tempat.
 String teksTempat(Venue v) {
-  final ruang = v.rooms.where((r) => r.aktif);
-  final maks = ruang.fold(
-    0,
-    (m, r) => r.kapasitasMaks > m ? r.kapasitasMaks : m,
-  );
+  final ruang = v.rooms.where((r) => r.isActive);
   return [
-    '*${v.nama}* di Rapatin',
-    '📍 ${v.alamat}',
-    '🕙 ${v.jamBuka}',
-    '👥 ${ruang.length} ruang, sampai $maks orang',
-    '⭐ ${v.rating.toStringAsFixed(1).replaceAll('.', ',')} dari ${v.ulasan} ulasan panitia',
+    '*${v.name}* di Rapatin',
+    '📍 ${v.address}',
+    '🕙 ${v.openLabel}',
+    '👥 ${ruang.length} ruang, sampai ${v.maxCapacity} orang',
+    '⭐ ${ratingText(v.rating)} dari ${v.ratingCount} ulasan panitia',
     '',
     'Cek slot dan booking lewat aplikasi Rapatin.',
   ].join('\n');
@@ -97,10 +97,6 @@ Future<void> _bagikan(BuildContext context, ShareParams params) async {
     );
   } catch (_) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Gagal membuka menu bagikan. Coba lagi.')),
-      );
+    showToast(context, 'Gagal membuka menu bagikan. Coba lagi.');
   }
 }

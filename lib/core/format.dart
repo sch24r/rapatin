@@ -1,3 +1,5 @@
+export 'clock_text.dart';
+
 import 'package:flutter/services.dart';
 
 /// Format angka ke Rupiah: 1027573 -> "Rp1.027.573".
@@ -104,4 +106,18 @@ String salamWaktu(DateTime t) {
   if (h >= 11 && h < 15) return 'Selamat siang';
   if (h >= 15 && h < 18) return 'Selamat sore';
   return 'Selamat malam';
+}
+
+/// "19.00–22.00"
+String jamRentang(DateTime start, DateTime end) =>
+    '${jamMenit(start)}–${jamMenit(end)}';
+
+/// Rating satu desimal dengan koma: 4,8.
+String ratingText(double r) => r.toStringAsFixed(1).replaceAll('.', ',');
+
+/// "Budi Santoso" → "B*** S***". Sama dengan `mask_name()` di SQL.
+String maskNama(String nama) {
+  final kata = nama.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+  if (kata.isEmpty) return 'Pengguna';
+  return kata.map((w) => '${String.fromCharCode(w.runes.first)}***').join(' ');
 }
