@@ -73,10 +73,10 @@ class _VerifikasiPageState extends State<VerifikasiPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const PageHeader(
+          PageHeader(
             title: 'Verifikasi pembayaran',
             subtitle:
-                'Cocokkan nominal dan kode unik dengan mutasi rekening QRIS Rapatin. Target ${BookingPolicy.adminVerifyTargetMinutes} menit pada jam kerja ${BookingPolicy.adminHoursLabel}.',
+                'Cocokkan nominal dan kode unik dengan mutasi rekening QRIS (${store.settings.payeeName}). Target ${BookingPolicy.adminVerifyTargetMinutes} menit pada jam kerja ${BookingPolicy.adminHoursLabel}.',
           ),
           BarisRingkas(
             kartu: [
@@ -196,8 +196,13 @@ class _ItemDaftar extends StatelessWidget {
         Row(
           children: [
             Text(v.booking.code, style: AdminText.mono),
-            const Spacer(),
-            status,
+            const SizedBox(width: 8),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: FittedBox(fit: BoxFit.scaleDown, child: status),
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 6),
@@ -353,7 +358,7 @@ class _DetailState extends State<_Detail> {
                     borderRadius: AdminRadii.tileAll,
                   ),
                   title: Text(
-                    'Dana ${rupiah(v.nominalTransfer)} dari ${v.bankPengirim} a.n. ${v.namaPengirim} sudah ada di mutasi rekening Rapatin',
+                    'Dana ${rupiah(v.nominalTransfer)} dari ${v.bankPengirim} a.n. ${v.namaPengirim} sudah ada di mutasi rekening ${store.settings.payeeName}',
                     style: AdminText.body,
                   ),
                   subtitle: Text(

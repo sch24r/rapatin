@@ -229,3 +229,32 @@ const _$VerificationStatusEnumMap = {
   VerificationStatus.verified: 'verified',
   VerificationStatus.rejected: 'rejected',
 };
+
+_VenueReview _$VenueReviewFromJson(Map<String, dynamic> json) => _VenueReview(
+  bookingId: json['booking_id'] as String,
+  value: (json['value'] as num).toInt(),
+  labels:
+      (json['labels'] as List<dynamic>?)?.map((e) => e as String).toList() ??
+      const [],
+  comment: json['comment'] as String?,
+  reviewerName: json['reviewer_name'] as String,
+  anonymous: json['anonymous'] as bool? ?? false,
+  reply: json['reply'] as String?,
+  repliedAt: json['replied_at'] == null
+      ? null
+      : DateTime.parse(json['replied_at'] as String),
+  createdAt: DateTime.parse(json['created_at'] as String),
+);
+
+Map<String, dynamic> _$VenueReviewToJson(_VenueReview instance) =>
+    <String, dynamic>{
+      'booking_id': instance.bookingId,
+      'value': instance.value,
+      'labels': instance.labels,
+      'comment': ?instance.comment,
+      'reviewer_name': instance.reviewerName,
+      'anonymous': instance.anonymous,
+      'reply': ?instance.reply,
+      'replied_at': ?instance.repliedAt?.toIso8601String(),
+      'created_at': instance.createdAt.toIso8601String(),
+    };

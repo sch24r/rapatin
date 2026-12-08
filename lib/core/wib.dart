@@ -17,6 +17,7 @@ DateTime wibDariInstan(DateTime t) {
     u.minute,
     u.second,
     u.millisecond,
+    u.microsecond,
   );
 }
 
@@ -29,6 +30,7 @@ DateTime instanDariWib(DateTime w) => DateTime.utc(
   w.minute,
   w.second,
   w.millisecond,
+  w.microsecond,
 ).subtract(wibOffset);
 
 /// Teks ISO-8601 UTC untuk dikirim ke backend.

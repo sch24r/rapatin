@@ -1324,7 +1324,7 @@ class AkunPenyewaTab extends StatelessWidget {
             ),
             const SizedBox(height: Gap.x12),
             for (final t in [
-              'Pembayaran penuh lewat QRIS Rapatin, lalu diverifikasi admin.',
+              'Pembayaran penuh lewat QRIS, lalu diverifikasi admin.',
               BookingPolicy.copy.cancelPolicy,
               BookingPolicy.copy.refundPolicy,
               BookingPolicy.copy.lateCancelPolicy,
@@ -1556,6 +1556,22 @@ class _PilihOrganisasiSheet extends StatelessWidget {
                                     color: isSelected
                                         ? AppColors.primary
                                         : AppColors.textMuted,
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Ubah organisasi',
+                                    icon: const Icon(
+                                      LucideIcons300.pencil,
+                                      size: 20,
+                                      color: AppColors.textMuted,
+                                    ),
+                                    onPressed: () {
+                                      Navigator.pop(context);
+                                      Navigator.pushNamed(
+                                        context,
+                                        Routes.profilOrganisasi,
+                                        arguments: org,
+                                      );
+                                    },
                                   ),
                                   // Organisasi terakhir tidak bisa dihapus:
                                   // booking selalu butuh satu organisasi.

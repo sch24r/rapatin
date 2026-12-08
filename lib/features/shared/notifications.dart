@@ -84,6 +84,10 @@ import '../../widgets/toast.dart';
         icon: LucideIcons300.star,
         tone: AppColors.accent,
       ),
+      NotificationType.reviewReplied => (
+        icon: LucideIcons300.reply,
+        tone: AppColors.primary,
+      ),
     };
 
 /// "2 mnt lalu", "3 jam lalu", "Kemarin", "12 Nov".

@@ -35,7 +35,7 @@ class PaymentQr extends StatelessWidget {
           return QrisUnavailable(size: size);
         }
         return Semantics(
-          label: 'Kode QRIS Rapatin',
+          label: 'Kode QRIS ${snap.data!.payeeName}',
           image: true,
           child: QrImageView(
             data: data,

@@ -149,7 +149,7 @@ class _DetailBody extends StatelessWidget {
             message: ditolak
                 ? '${view.latestPayment?.rejectReason ?? 'Bukti tidak sesuai.'} '
                       'Unggah ulang sebelum ${batas == null ? '-' : tanggalJam(batas)}.'
-                : 'Bayar lewat QRIS Rapatin sebelum ${batas == null ? '-' : tanggalJam(batas)} agar slot tidak dilepas.',
+                : 'Bayar lewat QRIS sebelum ${batas == null ? '-' : tanggalJam(batas)} agar slot tidak dilepas.',
             trailing: batas == null
                 ? null
                 : Countdown(
@@ -243,14 +243,35 @@ class _DetailBody extends StatelessWidget {
           b.endsAt,
         );
         return [
-          if (view.rating case final r?)
+          if (view.rating case final r?) ...[
             InfoBanner(
-              tone: BannerTone.success,
+              tone: r.hiddenAt == null
+                  ? BannerTone.success
+                  : BannerTone.warning,
               icon: LucideIcons300.star,
               title: 'Kamu memberi ${r.value} bintang',
-              message: r.comment ?? 'Terima kasih atas ulasanmu.',
-            )
-          else
+              message:
+                  '${r.comment ?? 'Terima kasih atas ulasanmu.'}\n'
+                  '${r.hiddenAt != null ? 'Disembunyikan admin dari halaman tempat: ${r.hiddenReason ?? '-'}' : (r.anonymous ? 'Tampil sebagai ${maskNama(deps.auth.currentUser?.name ?? '')}.' : 'Tampil dengan namamu.')}'
+                  '${r.reply == null ? '' : '\nBalasan pemilik tempat: ${r.reply}'}',
+            ),
+            if (r.hiddenAt == null)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: r.anonymous,
+                title: Text('Samarkan namaku', style: AppText.bodyMedium),
+                onChanged: (x) async {
+                  final ok = await runAction(
+                    context,
+                    () => deps.bookings.setRatingAnonymous(b.id, x),
+                    done: x
+                        ? 'Namamu disamarkan di ulasan.'
+                        : 'Namamu tampil di ulasan.',
+                  );
+                  if (ok) await reload();
+                },
+              ),
+          ] else
             FilledButton.icon(
               onPressed: () =>
                   Navigator.pushNamed(context, Routes.rating, arguments: b.id),
@@ -485,7 +506,7 @@ class _DetailBody extends StatelessWidget {
         ),
       (
         'Bukti bayar dikirim',
-        'QRIS Rapatin · ${view.code}',
+        'QRIS · ${view.code}',
         pay?.uploadedAt,
         pay != null,
       ),
@@ -845,6 +866,7 @@ class _RatingScreenState extends State<RatingScreen> {
   final _tag = <String>{};
   final _ulasan = TextEditingController();
   bool _kirim = false;
+  bool _anonim = false;
   static const _label = [
     '',
     'Kurang',
@@ -869,6 +891,7 @@ class _RatingScreenState extends State<RatingScreen> {
         _bintang,
         _tag.toList(),
         _ulasan.text.trim().isEmpty ? null : _ulasan.text.trim(),
+        anonymous: _anonim,
       ),
       done: 'Terima kasih! Ulasanmu membantu panitia lain.',
     );
@@ -967,6 +990,17 @@ class _RatingScreenState extends State<RatingScreen> {
               hint: 'Ceritakan pengalaman panitiamu',
               controller: _ulasan,
               maxLines: 4,
+            ),
+            const SizedBox(height: Gap.x12),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _anonim,
+              onChanged: (x) => setState(() => _anonim = x),
+              title: Text('Samarkan namaku', style: AppText.bodyMedium),
+              subtitle: Text(
+                'Ulasan tampil publik sebagai ${_anonim ? maskNama(deps.auth.currentUser?.name ?? '') : (deps.auth.currentUser?.name ?? 'namamu')}.',
+                style: AppText.caption,
+              ),
             ),
           ],
         ),

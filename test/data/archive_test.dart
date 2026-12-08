@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rapatin/core/di/service_locator.dart';
 import 'package:rapatin/core/errors.dart';
+import 'package:rapatin/core/format.dart';
 import 'package:rapatin/data/repositories/repositories.dart';
 import 'package:rapatin/domain/bank_account.dart';
 import 'package:rapatin/domain/enums.dart';
@@ -95,7 +96,14 @@ void main() {
       final roomId = (await d.bookings.byId(id)).booking.roomId;
       await d.auth.signOut();
       await masuk('mitra1@rapatin.id');
-      await expectLater(d.venues.archiveRoom(roomId), violation('room_in_use'));
+      await expectLater(
+        d.venues.archiveRoom(roomId),
+        throwsA(
+          isA<RuleViolation>()
+              .having((e) => e.code, 'code', 'room_in_use')
+              .having((e) => e.message, 'pesan', contains('Booking: RPT-')),
+        ),
+      );
     });
 
     test('arsip ruang tanpa booking berjalan: nonaktif + archivedAt', () async {
@@ -319,6 +327,156 @@ void main() {
         d.bookings.rate(id, 4, const [], null),
         violation('not_completed'),
       );
+    });
+  });
+
+  group('ulasan publik', () {
+    test(
+      'nama tampil / disamarkan, mitra membalas, penyewa tidak bisa',
+      () async {
+        await masuk('penyewa1@rapatin.id');
+        final nama = d.auth.currentUser!.name;
+        final selesai = (await d.bookings.forRenter()).firstWhere(
+          (b) => b.status == BookingStatus.completed && b.rating == null,
+        );
+        final venueId = selesai.booking.venueId;
+        final id = selesai.booking.id;
+        await d.bookings.rate(id, 4, ['ramah'], 'Nyaman', anonymous: true);
+        var daftar = await d.venues.reviews(venueId);
+        expect(
+          daftar.firstWhere((x) => x.bookingId == id).reviewerName,
+          maskNama(nama),
+        );
+        expect(
+          daftar.firstWhere((x) => x.bookingId == id).reviewerName,
+          isNot(nama),
+        );
+        expect(daftar.firstWhere((x) => x.bookingId == id).anonymous, isTrue);
+        expect(daftar.firstWhere((x) => x.bookingId == id).reply, isNull);
+
+        await expectLater(
+          d.venues.replyReview(id, 'Terima kasih'),
+          violation('forbidden'),
+        );
+        await d.auth.signOut();
+        await masuk('mitra1@rapatin.id');
+        await expectLater(
+          d.venues.replyReview(id, 'x' * 501),
+          violation('reply_too_long'),
+        );
+        await d.venues.replyReview(id, '  Terima kasih!  ');
+        daftar = await d.venues.reviews(venueId);
+        expect(
+          daftar.firstWhere((x) => x.bookingId == id).reply,
+          'Terima kasih!',
+        );
+        expect(
+          daftar.firstWhere((x) => x.bookingId == id).repliedAt,
+          isNotNull,
+        );
+        expect((await d.bookings.byId(id)).rating?.reply, 'Terima kasih!');
+        await d.venues.replyReview(id, '');
+        expect(
+          (await d.venues.reviews(venueId))
+              .firstWhere((x) => x.bookingId == id)
+              .reply,
+          isNull,
+        );
+        await expectLater(
+          d.venues.replyReview('tidak-ada', 'x'),
+          violation('rating_not_found'),
+        );
+      },
+    );
+
+    test('tanpa anonim nama asli tampil; paging bekerja', () async {
+      await masuk('penyewa1@rapatin.id');
+      final nama = d.auth.currentUser!.name;
+      final selesai = (await d.bookings.forRenter()).firstWhere(
+        (b) => b.status == BookingStatus.completed && b.rating == null,
+      );
+      await d.bookings.rate(selesai.booking.id, 5, const [], null);
+      final v = selesai.booking.venueId;
+      final semua = await d.venues.reviews(v);
+      expect(
+        semua.firstWhere((x) => x.bookingId == selesai.booking.id).reviewerName,
+        nama,
+      );
+      expect(await d.venues.reviews(v, limit: 1), hasLength(1));
+      expect(await d.venues.reviews(v, offset: semua.length), isEmpty);
+    });
+
+    test(
+      'balasan mengirim notifikasi; anonim bisa diubah; admin moderasi',
+      () async {
+        await masuk('penyewa1@rapatin.id');
+        final selesai = (await d.bookings.forRenter()).firstWhere(
+          (b) => b.status == BookingStatus.completed && b.rating == null,
+        );
+        final id = selesai.booking.id;
+        final venueId = selesai.booking.venueId;
+        await d.bookings.rate(id, 4, const [], 'Oke', anonymous: true);
+        await d.bookings.setRatingAnonymous(id, false);
+        expect((await d.bookings.byId(id)).rating!.anonymous, isFalse);
+
+        await d.auth.signOut();
+        await masuk('mitra1@rapatin.id');
+        await d.venues.replyReview(id, 'Terima kasih');
+        await d.auth.signOut();
+        await masuk('penyewa1@rapatin.id');
+        final notif = await d.notifications.mine();
+        expect(
+          notif.any(
+            (n) =>
+                n.type == NotificationType.reviewReplied && n.bookingId == id,
+          ),
+          isTrue,
+        );
+        await expectLater(
+          d.bookings.setRatingAnonymous('b-tidak-ada', true),
+          violation('forbidden'),
+        );
+
+        final sebelum = (await d.venues.byId(venueId));
+        await d.auth.signOut();
+        await masuk('mitra1@rapatin.id');
+        await expectLater(
+          d.admin.hideReview(id, hidden: true, reason: 'x'),
+          violation('forbidden'),
+        );
+        await d.auth.signOut();
+        await d.auth.signIn(
+          email: 'admin@rapatin.id',
+          password: 'rapatin-demo',
+        );
+        await expectLater(
+          d.admin.hideReview(id, hidden: true, reason: ' '),
+          violation('reason_required'),
+        );
+        await d.admin.hideReview(id, hidden: true, reason: 'Kata kasar');
+        var v = await d.venues.byId(venueId);
+        expect(v.ratingCount, sebelum.ratingCount - 1);
+        expect(
+          (await d.venues.reviews(venueId)).any((x) => x.bookingId == id),
+          isFalse,
+        );
+        expect(
+          (await d.admin.load()).bookings
+              .firstWhere((b) => b.booking.id == id)
+              .rating!
+              .hiddenAt,
+          isNotNull,
+        );
+        await d.admin.hideReview(id, hidden: false);
+        v = await d.venues.byId(venueId);
+        expect(v.ratingCount, sebelum.ratingCount);
+        expect(v.rating, sebelum.rating);
+      },
+    );
+
+    test('maskNama', () {
+      expect(maskNama('Budi Santoso'), 'B*** S***');
+      expect(maskNama('  '), 'Pengguna');
     });
   });
 

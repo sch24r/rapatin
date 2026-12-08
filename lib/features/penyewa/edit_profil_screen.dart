@@ -126,22 +126,29 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
     }
     final d = _draf;
     final ok = await runAction(context, () async {
+      final avatar = identical(d.foto, _awal.foto)
+          ? _profil.avatarPath
+          : (d.foto == null
+                ? null
+                : await deps.storage.upload(StorageBucket.avatars, d.foto!));
       await deps.auth.updateProfile(
         _profil.copyWith(
           name: d.nama,
           email: d.email,
           phone: d.hp,
           campus: d.kampus,
-          avatarPath: identical(d.foto, _awal.foto)
-              ? _profil.avatarPath
-              : (d.foto == null
-                    ? null
-                    : await deps.storage.upload(
-                        StorageBucket.avatars,
-                        d.foto!,
-                      )),
+          avatarPath: avatar,
         ),
       );
+      // Foto lama yang diganti/dihapus dibersihkan dari storage.
+      final lama = _profil.avatarPath;
+      if (lama != null && lama != avatar) {
+        try {
+          await deps.storage.delete(lama);
+        } catch (_) {
+          // profil sudah tersimpan; berkas yatim bisa dibersihkan belakangan
+        }
+      }
     }, done: 'Profil disimpan');
     if (ok && mounted) Navigator.pop(context);
   }
@@ -190,6 +197,17 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
                 child: Text(_foto == null ? 'Tambah foto' : 'Ganti foto'),
               ),
             ),
+            if (_foto != null)
+              Center(
+                child: TextButton.icon(
+                  onPressed: () => setState(() => _foto = null),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.danger,
+                  ),
+                  icon: const Icon(LucideIcons300.trash2, size: 16),
+                  label: const Text('Hapus foto'),
+                ),
+              ),
             const SizedBox(height: Gap.x16),
             LabeledField(
               label: 'Nama lengkap',

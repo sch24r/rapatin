@@ -18,6 +18,10 @@ abstract interface class AuthRepository {
 
   Profile? get currentUser;
 
+  /// Pulihkan sesi tersimpan saat aplikasi dibuka (Supabase). Dummy: tidak
+  /// melakukan apa-apa. Aman dipanggil berulang.
+  Future<void> restore();
+
   /// Teks bantuan di halaman masuk (akun demo). Null di produksi.
   String? get demoHint;
 
@@ -86,6 +90,17 @@ abstract interface class VenueRepository {
   /// pakai `saveRoom`/`saveMenuItem`/`savePromo`. Tempat baru berstatus
   /// `pending`; tempat yang ditolak diajukan ulang.
   Future<Venue> saveVenue(Venue venue, {VenueContact? contact});
+
+  /// Ulasan publik sebuah tempat, terbaru dulu. Nama sudah disamarkan bila
+  /// penyewa memilih anonim.
+  Future<List<VenueReview>> reviews(
+    String venueId, {
+    int limit = 20,
+    int offset = 0,
+  });
+
+  /// Mitra membalas ulasan di tempatnya; [reply] kosong/null menghapus balasan.
+  Future<void> replyReview(String bookingId, String? reply);
 
   /// Kontak tempat milik mitra (`venue_contacts`, hanya pemilik yang boleh baca).
   Future<VenueContact?> myContact();
@@ -181,12 +196,18 @@ abstract interface class BookingRepository {
     BankAccount account,
   );
   Future<BookingView> requestReschedule(String bookingId, DateTime newStartsAt);
+
+  /// Penyewa mengubah pilihan tampil/samar namanya di ulasan yang sudah ia kirim.
+  Future<void> setRatingAnonymous(String bookingId, bool anonymous);
+
+  /// [anonymous]: nama penyewa disamarkan ("B*** S***") di ulasan publik.
   Future<void> rate(
     String bookingId,
     int value,
     List<String> labels,
-    String? comment,
-  );
+    String? comment, {
+    bool anonymous = false,
+  });
 
   // Mitra
   Future<BookingView> respond(
@@ -245,9 +266,6 @@ abstract interface class SettingsRepository {
   Future<PaymentSettings> paymentSettings();
 }
 
-/// Aksi admin. Umumnya satu metode = satu RPC di SQL (`verifyPayment` →
-/// `verify_payment`); `forceMajeure` dan `cancelBooking` berbagi
-/// `cancel_booking`, dan `load()` menggabungkan beberapa query.
 /// Chat bantuan sisi pengguna (penyewa & mitra). Admin memakai
 /// [AdminRepository.sendSupportMessage].
 abstract interface class SupportRepository {
@@ -266,7 +284,9 @@ abstract interface class SupportRepository {
   Future<void> markRead(String threadId);
 }
 
-/// Aksi admin. Setiap metode = satu RPC bernama sama di SQL.
+/// Aksi admin. Umumnya satu metode = satu RPC di SQL (`verifyPayment` →
+/// `verify_payment`); `forceMajeure` dan `cancelBooking` berbagi
+/// `cancel_booking`, dan `load()` menggabungkan beberapa query.
 abstract interface class AdminRepository {
   Stream<void> get changes;
   Future<AdminSnapshot> load();
@@ -317,6 +337,14 @@ abstract interface class AdminRepository {
     String? reason,
   });
   Future<void> cancelBooking(String bookingId, String reason);
+
+  /// Sembunyikan / tampilkan kembali ulasan di daftar publik. [reason] wajib
+  /// saat menyembunyikan; dicatat di log. Data ulasan tidak dihapus.
+  Future<void> hideReview(
+    String bookingId, {
+    required bool hidden,
+    String? reason,
+  });
 
   /// QRIS: simpan (teks EMV statis), hapus, dan rekening transfer keluar.
   Future<void> setQris(String emv);

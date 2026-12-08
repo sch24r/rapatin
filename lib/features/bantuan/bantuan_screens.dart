@@ -21,7 +21,7 @@ typedef _Faq = (String tanya, String jawab);
 final _faqPenyewa = <_Faq>[
   (
     'Bagaimana cara membayar booking?',
-    '${BookingPolicy.copy.paymentWindowPolicy} Bayar lewat QRIS Rapatin dengan nominal tepat sampai 3 digit terakhir, lalu unggah bukti transfer beserta nama pemilik rekening pengirim di layar Pembayaran.',
+    '${BookingPolicy.copy.paymentWindowPolicy} Bayar lewat QRIS dengan nominal tepat sampai 3 digit terakhir, lalu unggah bukti transfer beserta nama pemilik rekening pengirim di layar Pembayaran.',
   ),
   (
     'Kenapa nominalnya ada 3 digit unik?',

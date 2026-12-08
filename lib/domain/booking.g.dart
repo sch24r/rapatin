@@ -280,6 +280,15 @@ _Rating _$RatingFromJson(Map<String, dynamic> json) => _Rating(
       (json['labels'] as List<dynamic>?)?.map((e) => e as String).toList() ??
       const [],
   comment: json['comment'] as String?,
+  anonymous: json['anonymous'] as bool? ?? false,
+  reply: json['reply'] as String?,
+  repliedAt: json['replied_at'] == null
+      ? null
+      : DateTime.parse(json['replied_at'] as String),
+  hiddenAt: json['hidden_at'] == null
+      ? null
+      : DateTime.parse(json['hidden_at'] as String),
+  hiddenReason: json['hidden_reason'] as String?,
   createdAt: DateTime.parse(json['created_at'] as String),
 );
 
@@ -289,6 +298,11 @@ Map<String, dynamic> _$RatingToJson(_Rating instance) => <String, dynamic>{
   'value': instance.value,
   'labels': instance.labels,
   'comment': ?instance.comment,
+  'anonymous': instance.anonymous,
+  'reply': ?instance.reply,
+  'replied_at': ?instance.repliedAt?.toIso8601String(),
+  'hidden_at': ?instance.hiddenAt?.toIso8601String(),
+  'hidden_reason': ?instance.hiddenReason,
   'created_at': instance.createdAt.toIso8601String(),
 };
 

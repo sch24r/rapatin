@@ -5,6 +5,7 @@ import '../../core/validators.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app.dart';
+import '../../core/bagikan.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/evidence_picker.dart';
 import '../../data/repositories/repositories.dart';
@@ -17,6 +18,7 @@ import '../../domain/booking.dart';
 import '../../domain/enums.dart';
 import '../../domain/venue.dart';
 import '../../widgets/cards.dart';
+import '../shared/ulasan.dart';
 import '../../widgets/common.dart';
 import '../../widgets/live.dart';
 import '../../widgets/slip.dart';
@@ -440,10 +442,73 @@ class _MitraDetail extends StatelessWidget {
             const SizedBox(height: Gap.x12),
             _lunasAksi(context, now, disputeOpen),
           ],
+          // Hanya sebelum penyewa mengirim bukti: setelah itu uangnya mungkin
+          // sudah ditransfer dan harus diputuskan admin.
+          if (view.status == BookingStatus.awaitingPayment) ...[
+            const SizedBox(height: Gap.x16),
+            OutlinedButton.icon(
+              onPressed: () => _cancel(context),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.danger,
+              ),
+              icon: const Icon(LucideIcons300.calendarX, size: 18),
+              label: const Text('Batalkan booking'),
+            ),
+          ],
           if (view.status == BookingStatus.completed ||
               view.status == BookingStatus.noShow) ...[
             const SizedBox(height: Gap.x16),
             if (disputeOpen && _myDispute == null) _reportGuestButton(context),
+            if (view.rating case final r?) ...[
+              const SizedBox(height: Gap.x16),
+              Text('Ulasan penyewa', style: AppText.h3),
+              const SizedBox(height: Gap.x8),
+              if (r.hiddenAt != null)
+                const InfoBanner(
+                  tone: BannerTone.warning,
+                  message:
+                      'Ulasan ini disembunyikan admin dari halaman tempat.',
+                ),
+              KartuUlasan(
+                ulasan: VenueReview(
+                  bookingId: b.id,
+                  value: r.value,
+                  labels: r.labels,
+                  comment: r.comment,
+                  reviewerName: r.anonymous
+                      ? maskNama(view.renterName)
+                      : view.renterName,
+                  anonymous: r.anonymous,
+                  reply: r.reply,
+                  repliedAt: r.repliedAt,
+                  createdAt: r.createdAt,
+                ),
+                onBalas: r.hiddenAt != null
+                    ? null
+                    : () async {
+                        final u = VenueReview(
+                          bookingId: b.id,
+                          value: r.value,
+                          comment: r.comment,
+                          reviewerName: r.anonymous
+                              ? maskNama(view.renterName)
+                              : view.renterName,
+                          reply: r.reply,
+                          createdAt: r.createdAt,
+                        );
+                        final teks = await showBalasUlasan(context, u);
+                        if (teks == null || !context.mounted) return;
+                        final ok = await runAction(
+                          context,
+                          () => deps.venues.replyReview(b.id, teks),
+                          done: teks.isEmpty
+                              ? 'Balasan dihapus.'
+                              : 'Balasan terkirim.',
+                        );
+                        if (ok) await reload();
+                      },
+              ),
+            ],
           ],
           if (reschedule != null &&
               reschedule.status == RescheduleStatus.pending) ...[
@@ -587,6 +652,16 @@ class _MitraDetail extends StatelessWidget {
           ),
         const SizedBox(height: Gap.x8),
         OutlinedButton.icon(
+          onPressed: () => bagikanTeks(
+            context,
+            teksBooking(view),
+            subjek: 'Slip reservasi ${view.code}',
+          ),
+          icon: const Icon(LucideIcons300.share2, size: 18),
+          label: const Text('Bagikan slip'),
+        ),
+        const SizedBox(height: Gap.x8),
+        OutlinedButton.icon(
           onPressed: () => _cancel(context),
           style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
           icon: const Icon(LucideIcons300.calendarX, size: 18),
@@ -624,6 +699,7 @@ class _MitraDetail extends StatelessWidget {
   );
 
   Future<void> _cancel(BuildContext context) async {
+    final sudahLunas = view.status == BookingStatus.paid;
     final reason = await showDialog<String>(
       context: context,
       builder: (_) => _TextDialog(
@@ -631,15 +707,18 @@ class _MitraDetail extends StatelessWidget {
         hint: 'Alasan pembatalan (wajib)',
         action: 'Ya, batalkan',
         danger: true,
-        note:
-            'Penyewa menerima refund 100% (${rupiah(b.totalAmount)}). Kamu mendapat penalti dan dana booking ini tidak dicairkan. ${BookingPolicy.copy.partnerCancelPolicy}',
+        note: sudahLunas
+            ? 'Penyewa menerima refund 100% (${rupiah(b.totalAmount)}). Kamu mendapat penalti dan dana booking ini tidak dicairkan. ${BookingPolicy.copy.partnerCancelPolicy}'
+            : 'Booking ini belum lunas, jadi tidak ada refund dan tidak ada penalti. Slot dibuka kembali dan penyewa diberi tahu.',
       ),
     );
     if (reason == null || !context.mounted) return;
     await runAction(
       context,
       () => deps.bookings.cancelAsPartner(b.id, reason),
-      done: 'Booking dibatalkan. Penalti tercatat.',
+      done: sudahLunas
+          ? 'Booking dibatalkan. Penalti tercatat.'
+          : 'Booking dibatalkan.',
     );
   }
 }

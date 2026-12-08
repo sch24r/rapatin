@@ -10,8 +10,8 @@ import 'core/di/service_locator.dart';
 ///
 /// URL memakai hash (`/#/verifikasi`) supaya bisa di-hosting statis tanpa
 /// aturan rewrite server.
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  setupLocator();
+  await setupBackend();
   runApp(const AdminApp());
 }

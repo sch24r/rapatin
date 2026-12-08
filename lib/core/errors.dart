@@ -7,6 +7,10 @@ import 'policy/booking_policy.dart';
 class RuleViolation implements Exception {
   const RuleViolation(this.code, this.message);
 
+  /// Penolakan karena booking berjalan; [kode] = kode booking (mis. `RPT-0427, RPT-0430`).
+  factory RuleViolation.withBookings(String code, String kode) =>
+      RuleViolation(code, '${ruleMessages[code] ?? _generik} Booking: $kode.');
+
   /// Bentuk dari kode saja; pesan diambil dari [ruleMessages].
   factory RuleViolation.code(String code) =>
       RuleViolation(code, ruleMessages[code] ?? _generik);
@@ -90,6 +94,8 @@ final Map<String, String> ruleMessages = {
   'duplicate': 'Data yang sama sudah ada.',
   'already_rated': 'Kamu sudah memberi rating untuk booking ini.',
   'invalid_rating': 'Pilih 1–5 bintang.',
+  'rating_not_found': 'Ulasan tidak ditemukan.',
+  'reply_too_long': 'Balasan maksimal 500 karakter.',
   'not_completed': 'Rating hanya untuk booking yang sudah selesai.',
   'venue_suspended': 'Tempat ini disuspend admin. Hubungi admin Rapatin untuk membukanya kembali.',
   'venue_not_archived': 'Tempat ini sedang tidak ditutup.',
@@ -99,6 +105,12 @@ final Map<String, String> ruleMessages = {
   'room_in_use': 'Ruang ini masih punya booking berjalan atau mendatang.',
   'venue_in_use': 'Tempat ini masih punya booking berjalan atau mendatang.',
   'account_in_use': 'Akun tidak bisa dihapus selagi ada booking berjalan atau dana belum cair.',
+  'invalid_credentials': 'Email atau kata sandi salah.',
+  'email_taken': 'Email sudah terdaftar.',
+  'weak_password': 'Kata sandi terlalu lemah (minimal 8 karakter).',
+  'invalid_email': 'Format email belum benar.',
+  'unauthenticated': 'Silakan masuk.',
+  'email_confirmation_required': 'Cek emailmu untuk konfirmasi, lalu masuk.',
   'session_expired': 'Sesi berakhir. Silakan masuk lagi.',
   'invalid_file': 'Berkas tidak diizinkan (JPG/PNG/WebP, maks. 5 MB).',
 };
@@ -116,7 +128,12 @@ Object mapBackendError({String? message, String? sqlState, Object? cause}) {
   if (ruleMessages.containsKey(m)) return RuleViolation.code(m);
   for (final code in ruleMessages.keys) {
     if (RegExp('(^|[^a-z_])${RegExp.escape(code)}([^a-z_]|\$)').hasMatch(m)) {
-      return RuleViolation.code(code);
+      // `venue_in_use: RPT-0427, RPT-0430` → sebut booking yang menghalangi.
+      final rinci = RegExp('${RegExp.escape(code)}: (RPT-[0-9A-Za-z, -]+)')
+          .firstMatch(m);
+      return rinci == null
+          ? RuleViolation.code(code)
+          : RuleViolation.withBookings(code, rinci.group(1)!.trim());
     }
   }
   switch (sqlState) {

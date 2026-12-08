@@ -1,6 +1,12 @@
 import 'package:get_it/get_it.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/dummy/in_memory_backend.dart';
+import '../../data/supabase/supabase_admin_repository.dart';
+import '../../data/supabase/supabase_auth_repository.dart';
+import '../../data/supabase/supabase_repositories.dart';
+import '../storage/supabase_file_storage.dart';
+import '../wib.dart';
 import '../../data/dummy/in_memory_repositories.dart';
 import '../../data/dummy/seed_data.dart';
 import '../../data/repositories/repositories.dart';
@@ -25,6 +31,7 @@ class AppDependencies {
     required this.support,
     required this.storage,
     this.backend,
+    this.clock,
   });
 
   final AppConfig config;
@@ -43,8 +50,36 @@ class AppDependencies {
   /// Hanya ada pada mode dummy; dipakai panel dev untuk memajukan jam.
   final InMemoryBackend? backend;
 
+  /// Jam khusus (mode Supabase: jam server dalam WIB). Null = jam perangkat.
+  final DateTime Function()? clock;
+
   /// Jam aplikasi. Mode dummy memakai jam backend (bisa dimajukan panel dev).
-  DateTime now() => backend?.clockNow ?? DateTime.now();
+  DateTime now() => backend?.clockNow ?? clock?.call() ?? DateTime.now();
+
+  /// Backend Supabase. [client] sudah diinisialisasi (`Supabase.initialize`);
+  /// [serverOffset] = jam server − jam perangkat (lihat [selarasJamServer]).
+  factory AppDependencies.supabase({
+    required AppConfig config,
+    required SupabaseClient client,
+    Duration serverOffset = Duration.zero,
+  }) {
+    final storage = SupabaseFileStorage(client);
+    return AppDependencies(
+      config: config,
+      auth: SupabaseAuthRepository(client),
+      organizations: SupabaseOrganizationRepository(client),
+      venues: SupabaseVenueRepository(client),
+      bookings: SupabaseBookingRepository(client, storage),
+      payouts: SupabasePayoutRepository(client),
+      notifications: SupabaseNotificationRepository(client),
+      favorites: SupabaseFavoriteRepository(client),
+      settings: SupabaseSettingsRepository(client),
+      admin: SupabaseAdminRepository(client),
+      support: SupabaseSupportRepository(client),
+      storage: storage,
+      clock: () => wibDariInstan(DateTime.now().add(serverOffset)),
+    );
+  }
 
   /// Backend in-memory berisi [SeedData]. [clock] bisa diganti di test.
   factory AppDependencies.dummy({
@@ -83,7 +118,6 @@ void setupLocator({AppConfig? config, AppDependencies? deps}) {
     getIt.unregister<AppDependencies>();
   }
   final cfg = config ?? AppConfig.fromEnvironment();
-  // Integrasi Supabase menyusul: saat ini selalu backend dummy.
   final d = deps ?? AppDependencies.dummy(config: cfg);
   getIt.registerSingleton<AppDependencies>(d);
   photoResolver = d.storage.imageOf;
@@ -93,3 +127,46 @@ AppDependencies get deps => getIt<AppDependencies>();
 
 /// Jam aplikasi saat ini (lihat [AppDependencies.now]).
 DateTime appNow() => deps.now();
+
+/// Pasang backend sesuai [AppConfig]: Supabase bila `USE_DUMMY=false` dan URL
+/// + kunci terisi, selain itu dummy. Dipanggil di `main` sebelum `runApp`.
+Future<void> setupBackend({AppConfig? config}) async {
+  final cfg = config ?? AppConfig.fromEnvironment();
+  if (cfg.useDummy) {
+    setupLocator(config: cfg);
+    return;
+  }
+  if (!cfg.hasSupabase) {
+    throw StateError(
+      'USE_DUMMY=false tetapi SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY kosong. '
+      'Isi lewat --dart-define-from-file=.env.json (lihat .env.json.example).',
+    );
+  }
+  await Supabase.initialize(
+    url: cfg.supabaseUrl,
+    publishableKey: cfg.supabasePublishableKey,
+  );
+  final client = Supabase.instance.client;
+  final offset = await selarasJamServer(client);
+  final d = AppDependencies.supabase(
+    config: cfg,
+    client: client,
+    serverOffset: offset,
+  );
+  setupLocator(config: cfg, deps: d);
+  await d.auth.restore();
+}
+
+/// Selisih jam server dengan jam perangkat. Gagal (offline) → nol.
+Future<Duration> selarasJamServer(SupabaseClient client) async {
+  try {
+    final t0 = DateTime.now();
+    final res = await client.rpc('server_now');
+    final t1 = DateTime.now();
+    final server = DateTime.parse(res as String);
+    final tengah = t0.add(t1.difference(t0) ~/ 2);
+    return server.difference(tengah);
+  } catch (_) {
+    return Duration.zero;
+  }
+}

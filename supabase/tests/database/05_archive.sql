@@ -10,8 +10,7 @@ insert into auth.users (id, email, raw_user_meta_data) values (tests.id(1, 91), 
 insert into ctx select 'b', tests.new_booking(1, 40, 10)::text;
 
 -- Organisasi
-select throws_ok(format($q$select tests.call(%L, $x$select public.archive_organization(%L)$x$)$q$, tests.renter(1), tests.id(2,1)),
-  'org_in_use', 'organisasi dengan booking berjalan tidak bisa dihapus');
+select throws_like(format($q$select tests.call(%L, $x$select public.archive_organization(%L)$x$)$q$, tests.renter(1), tests.id(2,1)), 'org_in_use%', 'organisasi dengan booking berjalan tidak bisa dihapus');
 select throws_ok(format($q$select tests.call(%L, $x$select public.archive_organization(%L)$x$)$q$, tests.renter(2), tests.id(2,1)),
   'forbidden', 'organisasi orang lain tidak bisa dihapus');
 select is(tests.dml(tests.renter(1), format($q$delete from public.organizations where id = %L$q$, tests.id(2,1))), 0,
@@ -20,8 +19,7 @@ select throws_ok(format($q$select tests.call(%L, $x$update public.organizations 
   'forbidden', 'arsip organisasi hanya lewat RPC');
 
 -- Ruang
-select throws_ok(format($q$select tests.call(%L, $x$select public.archive_room(%L)$x$)$q$, tests.partner(1), tests.id(4,2)),
-  'room_in_use', 'ruang dengan booking berjalan tidak bisa diarsipkan');
+select throws_like(format($q$select tests.call(%L, $x$select public.archive_room(%L)$x$)$q$, tests.partner(1), tests.id(4,2)), 'room_in_use%', 'ruang dengan booking berjalan tidak bisa diarsipkan');
 select throws_ok(format($q$select tests.call(%L, $x$select public.archive_room(%L)$x$)$q$, tests.partner(2), tests.id(4,2)),
   'forbidden', 'mitra lain tidak bisa mengarsipkan ruang ini');
 select is(tests.dml(tests.partner(1), format($q$delete from public.rooms where id = %L$q$, tests.id(4,2))), 0,
@@ -46,14 +44,12 @@ select throws_ok(format($q$select tests.call(%L, $x$select public.archive_promo(
   'forbidden', 'mitra lain tidak bisa mengarsipkan promo');
 
 -- Tempat
-select throws_ok(format($q$select tests.call(%L, $x$select public.archive_venue(%L)$x$)$q$, tests.partner(1), tests.id(3,1)),
-  'venue_in_use', 'mitra tidak bisa menutup tempat saat ada booking berjalan');
+select throws_like(format($q$select tests.call(%L, $x$select public.archive_venue(%L)$x$)$q$, tests.partner(1), tests.id(3,1)), 'venue_in_use%', 'mitra tidak bisa menutup tempat saat ada booking berjalan');
 select throws_ok(format($q$select tests.call(%L, $x$select public.archive_venue(%L)$x$)$q$, tests.partner(2), tests.id(3,1)),
   'forbidden', 'mitra lain tidak bisa menutup tempat ini');
 select throws_ok(format($q$select tests.call(%L, $x$select public.archive_venue(%L)$x$)$q$, tests.admin(), tests.id(3,1)),
   'reason_required', 'admin wajib mengisi alasan suspend');
-select throws_ok(format($q$select tests.call(%L, $x$select public.archive_venue(%L, 'Pelanggaran berulang')$x$)$q$, tests.admin(), tests.id(3,1)),
-  'venue_in_use', 'admin: booking berjalan harus dibatalkan dulu');
+select throws_like(format($q$select tests.call(%L, $x$select public.archive_venue(%L, 'Pelanggaran berulang')$x$)$q$, tests.admin(), tests.id(3,1)), 'venue_in_use%', 'admin: booking berjalan harus dibatalkan dulu');
 select throws_ok(format($q$select tests.call(%L, $x$update public.venues set archived_at = now() where id = %L$x$)$q$, tests.partner(1), tests.id(3,1)),
   'forbidden', 'arsip tempat hanya lewat RPC');
 
@@ -108,8 +104,7 @@ select cmp_ok(tests.as_user(tests.renter(2), 'select count(*) from public.notifi
 
 -- Akun
 select throws_ok(format($q$select tests.call(%L, $x$select public.delete_account()$x$)$q$, tests.admin()), 'forbidden', 'admin tidak bisa menghapus akunnya');
-select throws_ok(format($q$select tests.call(%L, $x$select public.delete_account()$x$)$q$, tests.renter(1)),
-  'account_in_use', 'penyewa dengan booking berjalan tidak bisa menghapus akun');
+select throws_like(format($q$select tests.call(%L, $x$select public.delete_account()$x$)$q$, tests.renter(1)), 'account_in_use%', 'penyewa dengan booking berjalan tidak bisa menghapus akun');
 insert into auth.users (id, email, raw_user_meta_data) values (tests.id(1, 90), 'baru@tes.id', '{"role":"renter","name":"Baru"}');
 select is((select count(*)::int from public.profiles where id = tests.id(1, 90)), 1, 'akun baru membuat profil');
 select lives_ok(format($q$select tests.call(%L, $x$select public.delete_account()$x$)$q$, tests.id(1, 90)), 'akun tanpa booking bisa dihapus');
@@ -198,6 +193,54 @@ select is((select count(*)::int from public.room_busy_slots(tests.id(4,2), tests
             where starts_at = tests.at(69, 18)), 1, 'blok mingguan berulang di minggu berikutnya');
 select is((select count(*)::int from public.room_busy_slots(tests.id(4,2), tests.at(63, 0), tests.at(64, 0))
             where starts_at = tests.at(63, 18)), 0, 'blok mingguan tidak muncul di hari lain');
+
+-- Rekening: tak bisa diubah lewat UPDATE langsung
+select throws_ok(format($q$select tests.call(%L, $x$update public.profiles set bank_account_number = '999' where id = %L$x$)$q$, tests.renter(1), tests.renter(1)), 'forbidden', 'penyewa tak bisa mengubah kolom bank_* langsung');
+select throws_ok(format($q$select tests.call(%L, $x$update public.profiles set bank_name = 'X' where id = %L$x$)$q$, tests.partner(1), tests.partner(1)), 'forbidden', 'mitra juga harus lewat set_payout_account');
+select lives_ok(format($q$select tests.call(%L, $x$update public.profiles set name = 'Nama Baru' where id = %L$x$)$q$, tests.renter(1), tests.renter(1)), 'kolom lain tetap bisa diubah');
+
+-- Mengubah data tempat terverifikasi tidak memicu verifikasi ulang
+select is((select verification::text from public.venues where id = tests.id(3,1)), 'verified', 'tempat awal terverifikasi');
+select lives_ok(format($q$select tests.call(%L, $x$update public.venues set description = 'Deskripsi baru', address = 'Jl. Pindah No. 1', name = 'Nama Baru' where id = %L$x$)$q$, tests.partner(1), tests.id(3,1)), 'mengubah deskripsi/alamat/nama');
+select is((select verification::text from public.venues where id = tests.id(3,1)), 'verified', 'tetap terverifikasi setelah data berubah');
+select throws_ok(format($q$select tests.call(%L, $x$update public.venues set verification = 'pending' where id = %L$x$)$q$, tests.partner(1), tests.id(3,1)), 'forbidden', 'mitra tetap tak bisa mengubah kolom verifikasi');
+
+-- Ulasan publik: nama bisa disamarkan, mitra membalas
+select is(public.mask_name('Budi Santoso'), 'B*** S***', 'mask_name menyensor tiap kata');
+select is(public.mask_name('  '), 'Pengguna', 'mask_name nama kosong');
+insert into ctx select 'rv', (select venue_id::text from public.bookings where id = (select v from ctx where k = 'done')::uuid);
+select is((select count(*)::int from public.venue_reviews((select v from ctx where k = 'rv')::uuid) where booking_id = (select v from ctx where k = 'done')::uuid), 1, 'ulasan tampil di daftar publik');
+select is((select reviewer_name from public.venue_reviews((select v from ctx where k = 'rv')::uuid) where booking_id = (select v from ctx where k = 'done')::uuid),
+  (select name::text from public.profiles where id = tests.renter(1)), 'nama tampil bila tidak anonim');
+update public.ratings set anonymous = true where booking_id = (select v from ctx where k = 'done')::uuid;
+select is((select reviewer_name from public.venue_reviews((select v from ctx where k = 'rv')::uuid) where booking_id = (select v from ctx where k = 'done')::uuid),
+  public.mask_name((select name::text from public.profiles where id = tests.renter(1))), 'nama disamarkan bila anonim');
+select throws_ok(format($q$select tests.call(%L, $x$select public.reply_rating(%L, 'Terima kasih')$x$)$q$, tests.renter(1), (select v from ctx where k = 'done')::uuid),
+  'forbidden', 'penyewa tak bisa membalas');
+select throws_ok(format($q$select tests.call(%L, $x$select public.reply_rating(%L, 'x')$x$)$q$, tests.partner(1), gen_random_uuid()),
+  'rating_not_found', 'balasan untuk ulasan yang tidak ada');
+select lives_ok(format($q$select tests.call(%L, $x$select public.reply_rating(%L, 'Terima kasih!')$x$)$q$, (select partner_id from public.venues where id = (select v from ctx where k = 'rv')::uuid), (select v from ctx where k = 'done')::uuid),
+  'mitra pemilik membalas');
+select is((select reply from public.ratings where booking_id = (select v from ctx where k = 'done')::uuid), 'Terima kasih!', 'balasan tersimpan');
+select throws_ok(format($q$select tests.call(%L, $x$select public.reply_rating(%L, %L)$x$)$q$, (select partner_id from public.venues where id = (select v from ctx where k = 'rv')::uuid), (select v from ctx where k = 'done')::uuid, repeat('a', 501)),
+  'reply_too_long', 'balasan maksimal 500 karakter');
+select tests.call((select partner_id from public.venues where id = (select v from ctx where k = 'rv')::uuid), $x$update public.ratings set reply = 'x', value = 1$x$);
+select is((select reply from public.ratings where booking_id = (select v from ctx where k = 'done')::uuid), 'Terima kasih!', 'update langsung ke ratings tidak mengubah apa pun (tanpa policy update)');
+
+-- Notifikasi balasan, ubah anonim, moderasi admin
+select is((select count(*)::int from public.notifications where type = 'review_replied' and booking_id = (select v from ctx where k = 'done')::uuid and recipient_id = tests.renter(1)), 1, 'penyewa dinotifikasi saat mitra membalas');
+select throws_ok(format($q$select tests.call(%L, $x$select public.set_rating_anonymous(%L, false)$x$)$q$, tests.renter(2), (select v from ctx where k = 'done')::uuid), 'forbidden', 'hanya penyewa pemilik yang mengubah anonim');
+select lives_ok(format($q$select tests.call(%L, $x$select public.set_rating_anonymous(%L, false)$x$)$q$, tests.renter(1), (select v from ctx where k = 'done')::uuid), 'penyewa mengubah jadi tampil nama');
+select is((select anonymous from public.ratings where booking_id = (select v from ctx where k = 'done')::uuid), false, 'anonim berubah');
+insert into ctx select 'rc', (select rating_count::text from public.venues where id = (select v from ctx where k = 'rv')::uuid);
+select throws_ok(format($q$select tests.call(%L, $x$select public.hide_rating(%L, true, 'Kasar')$x$)$q$, tests.partner(1), (select v from ctx where k = 'done')::uuid), 'forbidden', 'mitra tak bisa menyembunyikan ulasan');
+select throws_ok(format($q$select tests.call(%L, $x$select public.hide_rating(%L, true, '')$x$)$q$, tests.admin(), (select v from ctx where k = 'done')::uuid), 'reason_required', 'alasan wajib saat menyembunyikan');
+select lives_ok(format($q$select tests.call(%L, $x$select public.hide_rating(%L, true, 'Kata kasar')$x$)$q$, tests.admin(), (select v from ctx where k = 'done')::uuid), 'admin menyembunyikan ulasan');
+select is((select count(*)::int from public.venue_reviews((select v from ctx where k = 'rv')::uuid) where booking_id = (select v from ctx where k = 'done')::uuid), 0, 'ulasan tersembunyi hilang dari daftar publik');
+select is((select rating_count from public.venues where id = (select v from ctx where k = 'rv')::uuid), (select v::int - 1 from ctx where k = 'rc'), 'jumlah ulasan tempat berkurang satu');
+select lives_ok(format($q$select tests.call(%L, $x$select public.hide_rating(%L, false)$x$)$q$, tests.admin(), (select v from ctx where k = 'done')::uuid), 'admin menampilkan kembali');
+select is((select rating_count from public.venues where id = (select v from ctx where k = 'rv')::uuid), (select v::int from ctx where k = 'rc'), 'jumlah ulasan pulih');
+select is((select count(*)::int from public.admin_logs where action in ('hide_rating', 'unhide_rating')), 2, 'moderasi dicatat di log');
 
 select * from finish();
 rollback;

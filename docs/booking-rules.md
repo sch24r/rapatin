@@ -65,6 +65,16 @@ Riwayat tidak pernah dihapus: booking, pembayaran, pembatalan, pencairan, sengke
 | Pengguna | `delete_account` (sendiri), `set_user_suspended` (admin) | tolak `account_in_use` bila ada booking berjalan/dana belum cair; PII dianonimkan, `auth.users` dibanned |
 | Notifikasi | `dismiss_notification`, `dismiss_all_notifications` | milik sendiri |
 | Rekening pencairan | `set_payout_account` | ikut memperbarui payout `held`/`ready` |
+
+Data tempat (nama, alamat, dst.) yang sudah terverifikasi boleh diubah mitra tanpa verifikasi ulang; hanya kolom verifikasi/rating yang dikunci.
+
+## Ulasan publik
+- Satu ulasan per booking `completed` (`rate_booking`). Penyewa memilih `anonymous`: nama tampil apa adanya atau disamarkan `B*** S***` (`mask_name`, juga `maskNama` di Dart).
+- Daftar publik hanya lewat RPC `venue_reviews(venue, limit, offset)`; penyamaran dilakukan di server sehingga nama asli ulasan anonim tak pernah sampai ke klien.
+- Mitra pemilik tempat membalas lewat `reply_rating` (maks. 500 karakter, boleh diubah atau dikosongkan). Penyewa tidak bisa membalas; tabel `ratings` tidak punya policy UPDATE.
+
+## Penerima pembayaran QRIS
+Nama merchant (tag 59) dan NMID diekstrak dari QRIS statis admin (`set_qris` / `QrisCodec.info`) dan disimpan di `payment_settings`. Layar penyewa menampilkannya (`PaymentSettings.payeeName`) menggantikan teks tetap "QRIS Rapatin"; teks itu hanya cadangan saat QRIS belum dipasang.
 | Favorit | tabel `venue_favorites` (RLS milik sendiri) | — |
 | Force majeure massal | `force_majeure_bulk` | atomik; tolak `invalid_status` bila ada yang bukan `paid` |
 

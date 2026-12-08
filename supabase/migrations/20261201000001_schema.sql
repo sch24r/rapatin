@@ -38,7 +38,7 @@ create type public.notification_type as enum (
   'booking_cancelled_force_majeure', 'refund_processing', 'refund_done',
   'event_reminder_renter', 'event_reminder_partner', 'event_started', 'no_show',
   'dispute_opened', 'dispute_resolved', 'payout_ready', 'payout_paid',
-  'venue_approved', 'venue_rejected', 'partner_penalty', 'rating_request'
+  'venue_approved', 'venue_rejected', 'partner_penalty', 'rating_request', 'review_replied'
 );
 
 -- ---------------------------------------------------------------------
@@ -377,6 +377,13 @@ create table public.ratings (
   value integer not null check (value between 1 and 5),
   labels text[] not null default '{}',
   comment text,
+  -- Ulasan tampil publik; penyewa memilih menampilkan atau menyamarkan namanya.
+  anonymous boolean not null default false,
+  reply text check (reply is null or char_length(reply) <= 500),
+  replied_at timestamptz,
+  -- Moderasi admin: ulasan disembunyikan dari daftar publik (data tetap tersimpan).
+  hidden_at timestamptz,
+  hidden_reason text,
   created_at timestamptz not null default now()
 );
 

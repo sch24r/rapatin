@@ -40,6 +40,9 @@ class InMemoryAuthRepository implements AuthRepository {
   Profile? get currentUser => _user;
 
   @override
+  Future<void> restore() async {}
+
+  @override
   String? get demoHint =>
       'Akun demo (kata sandi rapatin-demo): penyewa1@rapatin.id, '
       'mitra1@rapatin.id, admin@rapatin.id';
@@ -162,7 +165,12 @@ class InMemoryAuthRepository implements AuthRepository {
       throw const RuleViolation('forbidden', 'Tidak diizinkan.');
     }
     // Peran tidak boleh berubah (trigger `profiles_role_immutable`).
-    final u = profile.copyWith(role: cur.role, email: cur.email);
+    // Rekening pencairan hanya lewat updatePayoutAccount (RPC set_payout_account).
+    final u = profile.copyWith(
+      role: cur.role,
+      email: cur.email,
+      payoutAccount: cur.payoutAccount,
+    );
     _db.profiles[u.id] = u;
     _user = u;
     _db.notify();
@@ -196,7 +204,11 @@ class InMemoryAuthRepository implements AuthRepository {
         'Lengkapi bank, nomor rekening, dan nama pemilik rekening.',
       );
     }
-    final u = await updateProfile(cur.copyWith(payoutAccount: account));
+    await _wait();
+    final u = cur.copyWith(payoutAccount: account);
+    _db.profiles[u.id] = u;
+    _user = u;
+    notifyListeners();
     _db.setPayoutRecipients(cur.id, account);
     return u;
   }
@@ -221,7 +233,16 @@ class InMemoryOrganizationRepository implements OrganizationRepository {
     final id = o.id.isEmpty
         ? Ids.of('organization', 100 + _db.organizations.length)
         : o.id;
-    final u = o.copyWith(id: id, ownerId: _uid(_auth));
+    final lama = _db.organizations[id];
+    if (lama != null && lama.ownerId != _uid(_auth)) {
+      throw RuleViolation.code('forbidden'); // RLS: hanya pemilik
+    }
+    // Arsip hanya lewat archive(); mengedit tidak menghidupkan kembali.
+    final u = o.copyWith(
+      id: id,
+      ownerId: _uid(_auth),
+      archivedAt: lama?.archivedAt,
+    );
     _db.organizations[id] = u;
     _db.notify();
     return u;
@@ -389,6 +410,25 @@ class InMemoryVenueRepository implements VenueRepository {
     );
     return m;
   }
+
+  @override
+  Future<List<VenueReview>> reviews(
+    String venueId, {
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    final v = _db.venues[venueId];
+    final bisaLihat =
+        v != null &&
+        ((v.verification == VerificationStatus.verified && !v.isArchived) ||
+            v.partnerId == _uid(_auth));
+    if (!bisaLihat) return const [];
+    return _db.reviewsOf(venueId).skip(offset).take(limit).toList();
+  }
+
+  @override
+  Future<void> replyReview(String bookingId, String? reply) async => _db
+      .replyRating(partnerId: _uid(_auth), bookingId: bookingId, reply: reply);
 
   @override
   Future<void> deleteMenuItem(String id) async {
@@ -653,18 +693,24 @@ class InMemoryBookingRepository implements BookingRepository {
   }
 
   @override
+  Future<void> setRatingAnonymous(String bookingId, bool anonymous) async =>
+      _db.setRatingAnonymous(_uid(_auth), bookingId, anonymous);
+
+  @override
   Future<void> rate(
     String bookingId,
     int value,
     List<String> labels,
-    String? comment,
-  ) async {
+    String? comment, {
+    bool anonymous = false,
+  }) async {
     _db.rateBooking(
       renterId: _uid(_auth),
       bookingId: bookingId,
       value: value,
       labels: labels,
       comment: comment,
+      anonymous: anonymous,
     );
   }
 
@@ -1037,6 +1083,18 @@ class InMemoryAdminRepository implements AdminRepository {
       reason: reason,
     );
   }
+
+  @override
+  Future<void> hideReview(
+    String bookingId, {
+    required bool hidden,
+    String? reason,
+  }) async => _db.hideRating(
+    adminId: _admin,
+    bookingId: bookingId,
+    hidden: hidden,
+    reason: reason,
+  );
 
   @override
   Future<void> cancelBooking(String bookingId, String reason) async {

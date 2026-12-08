@@ -764,6 +764,9 @@ class _ProfilOrganisasiScreenState extends State<ProfilOrganisasiScreen> {
   late final TextEditingController _namaController;
   late final TextEditingController _jabatanController;
   late final TextEditingController _kampusController;
+  late final TextEditingController _anggotaController;
+  late final TextEditingController _anggaranController;
+  Organization? _edit;
   bool _initialized = false;
 
   @override
@@ -772,6 +775,8 @@ class _ProfilOrganisasiScreenState extends State<ProfilOrganisasiScreen> {
     _namaController = TextEditingController();
     _jabatanController = TextEditingController();
     _kampusController = TextEditingController();
+    _anggotaController = TextEditingController();
+    _anggaranController = TextEditingController();
   }
 
   @override
@@ -780,8 +785,19 @@ class _ProfilOrganisasiScreenState extends State<ProfilOrganisasiScreen> {
     if (!_initialized) {
       _initialized = true;
       final arg = ModalRoute.of(context)?.settings.arguments;
+      if (arg is Organization) {
+        _edit = arg;
+        _namaController.text = arg.name;
+        _jabatanController.text = arg.position;
+        _kampusController.text = arg.campus ?? '';
+        _jenis = arg.type;
+        _anggotaController.text = arg.groupSize?.toString() ?? '';
+        _anggaranController.text = arg.budgetPerPerson == null
+            ? ''
+            : rupiah(arg.budgetPerPerson!, withPrefix: false);
+      }
       final kampus = arg is String ? arg : deps.auth.currentUser?.campus;
-      if (kampus != null && kampus.isNotEmpty) {
+      if (_edit == null && kampus != null && kampus.isNotEmpty) {
         _kampusController.text = kampus;
       }
     }
@@ -792,6 +808,8 @@ class _ProfilOrganisasiScreenState extends State<ProfilOrganisasiScreen> {
     _namaController.dispose();
     _jabatanController.dispose();
     _kampusController.dispose();
+    _anggotaController.dispose();
+    _anggaranController.dispose();
     super.dispose();
   }
 
@@ -806,21 +824,45 @@ class _ProfilOrganisasiScreenState extends State<ProfilOrganisasiScreen> {
     }
     final user = deps.auth.currentUser;
     if (user == null) return;
-    final ok = await runAction(context, () async {
-      final saved = await deps.organizations.save(
-        Organization(
-          id: '',
-          ownerId: user.id,
-          name: nama,
-          type: _jenis,
-          position: jabatan.isEmpty ? 'Anggota' : jabatan,
-          campus: kampus.isEmpty ? user.campus : kampus,
-        ),
-      );
-      renterData.selectOrganization(saved);
-    }, done: isTambah ? 'Organisasi "$nama" berhasil ditambahkan.' : null);
+    final anggotaTeks = _anggotaController.text.trim();
+    final anggota = anggotaTeks.isEmpty ? null : int.tryParse(anggotaTeks);
+    final anggaranTeks = _anggaranController.text.trim();
+    final anggaran = anggaranTeks.isEmpty ? null : angkaDariTeks(anggaranTeks);
+    if ((anggotaTeks.isNotEmpty && (anggota == null || anggota < 1)) ||
+        (anggaranTeks.isNotEmpty && (anggaran == null || anggaran < 0))) {
+      showToast(context, 'Jumlah anggota dan anggaran harus berupa angka.');
+      return;
+    }
+    final edit = _edit;
+    final ok = await runAction(
+      context,
+      () async {
+        final saved = await deps.organizations.save(
+          Organization(
+            id: edit?.id ?? '',
+            ownerId: user.id,
+            name: nama,
+            type: _jenis,
+            position: jabatan.isEmpty ? 'Anggota' : jabatan,
+            campus: kampus.isEmpty ? user.campus : kampus,
+            groupSize: anggota,
+            budgetPerPerson: anggaran,
+          ),
+        );
+        if (edit == null || renterData.activeOrganization?.id == saved.id) {
+          renterData.selectOrganization(saved);
+        }
+      },
+      done: edit != null
+          ? 'Organisasi diperbarui.'
+          : isTambah
+          ? 'Organisasi "$nama" berhasil ditambahkan.'
+          : null,
+    );
     if (!ok || !mounted) return;
-    if (isTambah) {
+    if (edit != null) await renterData.refresh();
+    if (!mounted) return;
+    if (isTambah || edit != null) {
       Navigator.pop(context);
     } else {
       Navigator.pushNamedAndRemoveUntil(context, Routes.penyewa, (_) => false);
@@ -829,11 +871,19 @@ class _ProfilOrganisasiScreenState extends State<ProfilOrganisasiScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isTambah = ModalRoute.of(context)?.settings.arguments == true;
+    final arg = ModalRoute.of(context)?.settings.arguments;
+    final isTambah = arg == true;
+    final isEdit = arg is Organization;
     return AuthScaffold(
       brand: false,
-      title: isTambah ? 'Tambah organisasi' : 'Profil organisasi',
-      subtitle: isTambah
+      title: isEdit
+          ? 'Ubah organisasi'
+          : isTambah
+          ? 'Tambah organisasi'
+          : 'Profil organisasi',
+      subtitle: isEdit
+          ? 'Perubahan tampil di booking berikutnya; booking lama tidak berubah.'
+          : isTambah
           ? 'Organisasi baru akan otomatis menjadi organisasi aktifmu.'
           : 'Nama organisasi muncul di slip reservasi dan dilihat mitra.',
       fields: [
@@ -878,10 +928,34 @@ class _ProfilOrganisasiScreenState extends State<ProfilOrganisasiScreen> {
           controller: _kampusController,
           icon: LucideIcons300.school,
         ),
+        const SizedBox(height: Gap.x16),
+        LabeledField(
+          label: 'Jumlah anggota (opsional)',
+          hint: 'Misal: 40',
+          controller: _anggotaController,
+          icon: LucideIcons300.users,
+          keyboardType: TextInputType.number,
+        ),
+        const SizedBox(height: Gap.x16),
+        LabeledField(
+          label: 'Anggaran per orang (opsional)',
+          hint: '25.000',
+          controller: _anggaranController,
+          icon: LucideIcons300.wallet,
+          prefixText: 'Rp',
+          keyboardType: TextInputType.number,
+          inputFormatters: const [RupiahInputFormatter()],
+        ),
       ],
       cta: FilledButton(
         onPressed: () => _simpan(isTambah),
-        child: Text(isTambah ? 'Simpan organisasi' : 'Simpan dan mulai'),
+        child: Text(
+          isEdit
+              ? 'Simpan perubahan'
+              : isTambah
+              ? 'Simpan organisasi'
+              : 'Simpan dan mulai',
+        ),
       ),
     );
   }

@@ -311,8 +311,43 @@ class _MitraFotoTempatScreenState extends State<MitraFotoTempatScreen> {
       await deps.venues.saveVenue(
         v.copyWith(photos: [...v.photos]..removeAt(i)),
       );
+      // Berkasnya ikut dihapus dari storage; galat di sini tak membatalkan.
+      try {
+        await deps.storage.delete(path);
+      } catch (_) {}
     }, done: 'Foto dihapus.');
   }
+
+  Future<void> _konfirmasiHapus(Venue v, int i) async {
+    final ok = await confirmDialog(
+      context,
+      title: i == 0 ? 'Hapus foto sampul?' : 'Hapus foto ini?',
+      message: [
+        if (i == 0 && v.photos.length > 1)
+          'Foto berikutnya jadi sampul tempat.'
+        else if (v.photos.length == 1)
+          'Tempat jadi tanpa foto (tampil kotak kosong untuk penyewa).',
+        'Foto juga dilepas dari ruang atau menu yang memakainya dan dihapus dari penyimpanan.',
+      ].join(' '),
+      confirmLabel: 'Hapus',
+      destructive: true,
+    );
+    if (ok && mounted) await _hapusFoto(context, v, i);
+  }
+
+  Future<void> _jadikanSampul(Venue v, int i) => runAction(
+    context,
+    () => deps.venues.saveVenue(
+      v.copyWith(
+        photos: [
+          v.photos[i],
+          for (final (j, f) in v.photos.indexed)
+            if (j != i) f,
+        ],
+      ),
+    ),
+    done: 'Foto dijadikan sampul.',
+  );
 
   Future<void> _tambahFoto(Venue v) async {
     setState(() => _memilih = true);
@@ -324,7 +359,7 @@ class _MitraFotoTempatScreenState extends State<MitraFotoTempatScreen> {
             StorageBucket.venueAssets,
             data,
           );
-          await deps.venues.saveVenue(v.copyWith(photos: [path, ...v.photos]));
+          await deps.venues.saveVenue(v.copyWith(photos: [...v.photos, path]));
         });
       }
     } finally {
@@ -350,64 +385,161 @@ class _MitraFotoTempatScreenState extends State<MitraFotoTempatScreen> {
               label: const Text('Tambah foto'),
             ),
           ),
-          body: SafeArea(
-            child: GridView.extent(
-              maxCrossAxisExtent: 240,
-              padding: const EdgeInsets.all(Gap.x16),
-              mainAxisSpacing: Gap.x12,
-              crossAxisSpacing: Gap.x12,
-              children: [
-                for (final (i, foto) in v.photos.indexed)
-                  AppCard(
-                    padding: EdgeInsets.zero,
-                    onTap: () => showDialog<void>(
-                      context: context,
-                      builder: (context) => Dialog(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: InteractiveViewer(
-                                child: Image(
-                                  image: photoProvider(foto),
-                                  fit: BoxFit.contain,
-                                ),
-                              ),
-                            ),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                if (v.photos.length > 1)
-                                  TextButton(
-                                    onPressed: () {
-                                      Navigator.pop(context);
-                                      _hapusFoto(this.context, v, i);
-                                    },
-                                    child: const Text('Hapus'),
-                                  ),
-                                TextButton(
-                                  onPressed: () => Navigator.pop(context),
-                                  child: const Text('Tutup'),
-                                ),
-                              ],
-                            ),
-                          ],
+          body: v.photos.isEmpty
+              ? const EmptyState(
+                  icon: LucideIcons300.image,
+                  title: 'Belum ada foto',
+                  message: 'Tambahkan foto agar penyewa melihat tempatmu. Foto pertama jadi sampul.',
+                )
+              : SafeArea(
+                  child: GridView.extent(
+                    maxCrossAxisExtent: 240,
+                    padding: const EdgeInsets.all(Gap.x16),
+                    mainAxisSpacing: Gap.x12,
+                    crossAxisSpacing: Gap.x12,
+                    children: [
+                      for (final (i, foto) in v.photos.indexed)
+                        _KartuFotoTempat(
+                          foto: foto,
+                          label: 'Foto ${v.name} ${i + 1}',
+                          sampul: i == 0,
+                          onHapus: () => _konfirmasiHapus(v, i),
+                          onJadikanSampul: i == 0
+                              ? null
+                              : () => _jadikanSampul(v, i),
                         ),
-                      ),
-                    ),
-                    child: Image(
-                      image: photoProvider(foto),
-                      fit: BoxFit.cover,
-                      semanticLabel: 'Foto ${v.name} ${i + 1}',
-                    ),
+                    ],
                   ),
-              ],
-            ),
-          ),
+                ),
         );
       },
     );
   }
+}
+
+/// Kartu foto tempat: tombol hapus selalu terlihat, penanda "Sampul", dan
+/// "Jadikan sampul" untuk foto lain. Ketuk = pratinjau besar.
+class _KartuFotoTempat extends StatelessWidget {
+  const _KartuFotoTempat({
+    required this.foto,
+    required this.label,
+    required this.sampul,
+    required this.onHapus,
+    required this.onJadikanSampul,
+  });
+
+  final String foto;
+  final String label;
+  final bool sampul;
+  final VoidCallback onHapus;
+  final VoidCallback? onJadikanSampul;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          GestureDetector(
+            onTap: () => showDialog<void>(
+              context: context,
+              builder: (c) => Dialog(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: InteractiveViewer(
+                        child: Image(
+                          image: photoProvider(foto),
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.pop(c),
+                      child: const Text('Tutup'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            child: Image(
+              image: photoProvider(foto),
+              fit: BoxFit.cover,
+              semanticLabel: label,
+            ),
+          ),
+          if (sampul)
+            Positioned(
+              left: 8,
+              top: 8,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  'Sampul',
+                  style: AppText.caption.copyWith(color: AppColors.onPrimary),
+                ),
+              ),
+            ),
+          Positioned(
+            right: 4,
+            top: 4,
+            child: IconButton.filled(
+              tooltip: 'Hapus foto',
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.card,
+                foregroundColor: AppColors.danger,
+              ),
+              icon: const Icon(LucideIcons300.trash2, size: 18),
+              onPressed: onHapus,
+            ),
+          ),
+          if (onJadikanSampul != null)
+            Positioned(
+              left: 4,
+              right: 4,
+              bottom: 4,
+              child: FilledButton.tonal(
+                onPressed: onJadikanSampul,
+                child: const Text('Jadikan sampul'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Hapus menu: konfirmasi dengan dampaknya, lalu hapus + bersihkan foto khusus
+/// menu dari penyimpanan. Mengembalikan true bila terhapus.
+Future<bool> hapusMenuDenganKonfirmasi(
+  BuildContext context,
+  Venue v,
+  MenuItem m,
+) async {
+  final ok = await confirmDialog(
+    context,
+    title: 'Hapus ${m.name}?',
+    message: 'Menu dihapus permanen dan tidak tampil lagi untuk penyewa. Booking yang sudah ada tidak terpengaruh karena booking tidak menyimpan daftar menu. Foto menu ikut dihapus.',
+    confirmLabel: 'Hapus',
+    destructive: true,
+  );
+  if (!ok || !context.mounted) return false;
+  return runAction(context, () async {
+    await deps.venues.deleteMenuItem(m.id);
+    // Foto khusus menu ikut dihapus; foto galeri tempat tetap.
+    final f = m.photo;
+    if (f != null && !v.photos.contains(f)) {
+      try {
+        await deps.storage.delete(f);
+      } catch (_) {}
+    }
+  }, done: 'Menu dihapus.');
 }
 
 class MitraMenuPaketScreen extends StatelessWidget {
@@ -451,34 +583,9 @@ class MitraMenuPaketScreen extends StatelessWidget {
                   padding: const EdgeInsets.all(Gap.x16),
                   itemCount: v.menu.length,
                   separatorBuilder: (_, _) => const SizedBox(height: Gap.x12),
-                  itemBuilder: (_, index) => Dismissible(
-                    key: ValueKey(v.menu[index].id),
-                    direction: DismissDirection.endToStart,
-                    background: Container(
-                      color: AppColors.dangerSoft,
-                      alignment: Alignment.centerRight,
-                      padding: const EdgeInsets.only(right: Gap.x16),
-                      child: const Icon(
-                        LucideIcons300.trash2,
-                        color: AppColors.danger,
-                      ),
-                    ),
-                    confirmDismiss: (_) => confirmDialog(
-                      context,
-                      title: 'Hapus ${v.menu[index].name}?',
-                      message: 'Menu ini tidak tampil lagi untuk penyewa.',
-                      confirmLabel: 'Hapus',
-                      destructive: true,
-                    ),
-                    onDismissed: (_) => runAction(
-                      context,
-                      () => deps.venues.deleteMenuItem(v.menu[index].id),
-                      done: 'Menu dihapus.',
-                    ),
-                    child: GestureDetector(
-                      onTap: () => _bukaForm(context, v.menu[index]),
-                      child: MenuCard(menu: v.menu[index]),
-                    ),
+                  itemBuilder: (_, index) => GestureDetector(
+                    onTap: () => _bukaForm(context, v.menu[index]),
+                    child: MenuCard(menu: v.menu[index]),
                   ),
                 ),
         );
@@ -647,6 +754,27 @@ class _TambahMenuScreenState extends State<_TambahMenuScreen> {
                       },
                 child: const Text('Simpan'),
               ),
+              if (widget.menu case final m?) ...[
+                const SizedBox(height: Gap.x8),
+                OutlinedButton.icon(
+                  onPressed: _memilihFoto
+                      ? null
+                      : () async {
+                          final nav = Navigator.of(context);
+                          final hapus = await hapusMenuDenganKonfirmasi(
+                            context,
+                            partnerData.venue!,
+                            m,
+                          );
+                          if (hapus) nav.pop();
+                        },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.danger,
+                  ),
+                  icon: const Icon(LucideIcons300.trash2, size: 18),
+                  label: const Text('Hapus menu'),
+                ),
+              ],
             ],
           ),
         ),
@@ -746,7 +874,7 @@ class _EditRuangScreenState extends State<EditRuangScreen> {
       isActive: _aktif,
     );
     final photos = foto != null && !v.photos.contains(foto)
-        ? [foto, ...v.photos]
+        ? [...v.photos, foto]
         : v.photos;
     setState(() => _simpan_ = true);
     final ok = await runAction(context, () async {
