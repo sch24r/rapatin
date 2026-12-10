@@ -5,6 +5,10 @@ abstract final class BookingPolicy {
   static const serviceFee = 3000;
   static const partnerFee = 20000;
 
+  /// Sewa ruang per jam minimal = biaya mitra, supaya payout (gross − biaya
+  /// mitra) tak pernah negatif.
+  static const minRoomRate = partnerFee;
+
   // Slot
   static const slotMinutes = 30;
   static const cleaningBufferMinutes = 30;

@@ -114,8 +114,8 @@ GoRouter buatRouter(AuthService auth) => GoRouter(
 
 /// Aplikasi dashboard admin.
 ///
-/// [auth] dan [repository] bisa diganti (mis. implementasi Supabase di
-/// tahap 2, atau tiruan di test). Default: versi dummy.
+/// [auth] dan [repository] bisa diganti (mis. tiruan di test). Default: yang
+/// dipilih `setupBackend()` (Supabase, atau dummy bila `USE_DUMMY=true`).
 class AdminApp extends StatefulWidget {
   const AdminApp({super.key, this.auth, this.repository});
 

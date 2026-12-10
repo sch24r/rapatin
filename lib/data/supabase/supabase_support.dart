@@ -50,6 +50,15 @@ Object mapAuthError(AuthException e) {
     rule = 'email_confirmation_required';
   } else if (code == 'user_banned' || m.contains('banned')) {
     rule = 'account_suspended';
+  } else if (code == 'otp_expired') {
+    rule = 'link_expired';
+  } else if (code == 'same_password' ||
+      m.contains('different from the old password')) {
+    rule = 'same_password';
+  } else if (code == 'over_email_send_rate_limit' ||
+      code == 'over_request_rate_limit' ||
+      m.contains('rate limit')) {
+    rule = 'rate_limited';
   } else if (code == 'session_expired' ||
       code == 'refresh_token_not_found' ||
       m.contains('jwt expired')) {

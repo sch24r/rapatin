@@ -6,6 +6,8 @@ import '../core/errors.dart';
 import '../domain/account.dart';
 import '../domain/enums.dart';
 import '../domain/venue.dart';
+import '../data/repositories/repositories.dart';
+import '../features/auth/auth_link_screens.dart';
 import '../features/auth/auth_screens.dart';
 import '../features/auth/splash_screen.dart';
 import '../features/bantuan/bantuan_screens.dart';
@@ -44,6 +46,13 @@ abstract final class Routes {
   /// Argumen: `({String email, Peran peran})`. Layar "Cek emailmu" setelah daftar.
   static const cekEmail = '/cek-email';
   static const lupaPassword = '/lupa-password';
+
+  /// Tujuan tautan email: atur kata sandi baru (sesi pemulihan aktif).
+  static const aturSandi = '/atur-sandi';
+  static const emailTerkonfirmasi = '/email-terkonfirmasi';
+
+  /// Query `alasan`: `link_expired` | `link_other_device` | …
+  static const tautanTidakBerlaku = '/tautan-tidak-berlaku';
 
   /// Argumen: kampus (String), [Organization] (ubah), atau `true` (tambah).
   static const profilOrganisasi = '/profil-organisasi';
@@ -217,6 +226,7 @@ const _publicPaths = {
   Routes.register,
   Routes.cekEmail,
   Routes.lupaPassword,
+  Routes.tautanTidakBerlaku,
   Routes.mitraRegister,
 };
 
@@ -227,8 +237,33 @@ bool _isShared(String loc) =>
 
 /// Penjaga rute: anonim hanya rute publik; penyewa tak boleh `/mitra/*`;
 /// mitra hanya `/mitra/*` dan rute bersama. Mengembalikan null bila boleh.
-String? appRedirect(UserRole? role, Uri uri) {
+String? appRedirect(UserRole? role, Uri uri, {AuthLink? link}) {
   final loc = uri.path;
+  // Hasil tautan email menang atas aturan lain: reset kata sandi wajib
+  // diselesaikan, dan tautan rusak dijelaskan.
+  if (link != null) {
+    switch (link.event) {
+      case AuthLinkEvent.passwordRecovery:
+        return loc == Routes.aturSandi ? null : Routes.aturSandi;
+      case AuthLinkEvent.emailConfirmed:
+        if (role != null) {
+          return loc == Routes.emailTerkonfirmasi
+              ? null
+              : Routes.emailTerkonfirmasi;
+        }
+      case AuthLinkEvent.linkInvalid:
+        if (loc != Routes.tautanTidakBerlaku) {
+          return _q(Routes.tautanTidakBerlaku, {
+            if (link.reason != null) 'alasan': link.reason!,
+          });
+        }
+        return null;
+    }
+  }
+  if (loc == Routes.aturSandi || loc == Routes.emailTerkonfirmasi) {
+    // Tanpa tautan yang menunggu, layar ini tak bermakna.
+    return role == null ? Routes.login : homeFor(role) ?? Routes.peran;
+  }
   // Tautan konfirmasi email (`rapatin://auth-callback?...`): supabase_flutter
   // menukar kode jadi sesi sendiri; layar peran meneruskan ke beranda bila
   // sudah masuk.
@@ -285,8 +320,11 @@ int _tab(GoRouterState s) =>
 GoRouter buildAppRouter({Listenable? refresh}) => GoRouter(
   initialLocation: Routes.splash,
   refreshListenable: refresh ?? _AuthRefresh(),
-  redirect: (context, state) =>
-      appRedirect(deps.auth.currentUser?.role, state.uri),
+  redirect: (context, state) => appRedirect(
+    deps.auth.currentUser?.role,
+    state.uri,
+    link: deps.auth.pendingLink,
+  ),
   errorBuilder: (context, state) => const PilihPeranScreen(),
   routes: [
     GoRoute(path: Routes.splash, builder: (_, _) => const SplashScreen()),
@@ -305,6 +343,16 @@ GoRouter buildAppRouter({Listenable? refresh}) => GoRouter(
         email: s.uri.queryParameters['email'] ?? '',
         peran: _peranDari(s),
       ),
+    ),
+    GoRoute(path: Routes.aturSandi, builder: (_, _) => const AturSandiScreen()),
+    GoRoute(
+      path: Routes.emailTerkonfirmasi,
+      builder: (_, _) => const EmailTerkonfirmasiScreen(),
+    ),
+    GoRoute(
+      path: Routes.tautanTidakBerlaku,
+      builder: (_, s) =>
+          TautanTidakBerlakuScreen(alasan: s.uri.queryParameters['alasan']),
     ),
     GoRoute(
       path: Routes.lupaPassword,

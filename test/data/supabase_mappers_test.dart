@@ -6,7 +6,8 @@ import 'package:rapatin/core/errors.dart';
 import 'package:rapatin/core/wib.dart';
 import 'package:rapatin/data/supabase/mappers.dart';
 import 'package:rapatin/data/supabase/supabase_admin_repository.dart';
-import 'package:rapatin/data/supabase/supabase_repositories.dart' show snake;
+import 'package:rapatin/data/supabase/supabase_repositories.dart'
+    show isiNull, snake;
 import 'package:rapatin/data/supabase/supabase_support.dart';
 import 'package:rapatin/domain/enums.dart';
 import 'package:rapatin/domain/venue.dart';
@@ -279,5 +280,53 @@ void main() {
         reason: 'enum ${e.key} tidak sinkron SQL ↔ Dart',
       );
     }
+  });
+
+  test(
+    'promoDariBaris memetakan satu baris promo + ruangnya (tanpa baris tempat)',
+    () {
+      final p = promoDariBaris({
+        'id': 'p1',
+        'venue_id': 'v1',
+        'name': 'Promo Siang',
+        'start_minute': 600,
+        'end_minute': 900,
+        'weekdays': [1, 2],
+        'percent': 15,
+        'min_guests': null,
+        'is_active': true,
+        'promo_rooms': [
+          {'room_id': 'r1'},
+          {'room_id': 'r2'},
+        ],
+      });
+      expect(p.id, 'p1');
+      expect(p.percent, 15);
+      expect(p.minGuests, isNull);
+      expect(p.roomIds, ['r1', 'r2']);
+      expect(
+        promoDariBaris({
+          ...{
+            'id': 'p2',
+            'venue_id': 'v1',
+            'name': 'X',
+            'start_minute': 0,
+            'end_minute': 60,
+            'weekdays': <int>[],
+            'percent': 5,
+            'is_active': true,
+          },
+        }).roomIds,
+        isEmpty,
+        reason: 'tanpa promo_rooms = semua ruang',
+      );
+    },
+  );
+
+  test('isiNull menulis null eksplisit untuk kolom nullable yang hilang', () {
+    final m = isiNull({'name': 'A', 'photo': 'x'}, ['photo', 'description']);
+    expect(m['photo'], 'x', reason: 'nilai yang ada tidak ditimpa');
+    expect(m.containsKey('description'), isTrue);
+    expect(m['description'], isNull);
   });
 }

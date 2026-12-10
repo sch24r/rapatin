@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rapatin/app/router.dart';
+import 'package:rapatin/data/repositories/repositories.dart';
 import 'package:rapatin/domain/enums.dart';
 
 void main() {
@@ -84,6 +85,39 @@ void main() {
 
     test('id tak valid melempar', () {
       expect(() => routeLocation(Routes.detailBooking, 1), throwsArgumentError);
+    });
+  });
+
+  group('appRedirect dengan hasil tautan email', () {
+    String? r(UserRole? role, String loc, AuthLink? link) =>
+        appRedirect(role, Uri.parse(loc), link: link);
+    const reset = AuthLink(AuthLinkEvent.passwordRecovery);
+
+    test('reset sandi: semua rute dibelokkan ke atur-sandi', () {
+      expect(r(UserRole.renter, '/penyewa', reset), Routes.aturSandi);
+      expect(r(null, '/login', reset), Routes.aturSandi);
+      expect(r(UserRole.renter, Routes.aturSandi, reset), isNull);
+    });
+
+    test('email terkonfirmasi: layar sambutan, hanya bila sudah masuk', () {
+      const c = AuthLink(AuthLinkEvent.emailConfirmed);
+      expect(r(UserRole.renter, '/penyewa', c), Routes.emailTerkonfirmasi);
+      expect(r(UserRole.renter, Routes.emailTerkonfirmasi, c), isNull);
+      expect(r(null, '/login', c), isNull);
+    });
+
+    test('tautan rusak: layar penjelasan membawa alasan, tanpa login', () {
+      const bad = AuthLink(AuthLinkEvent.linkInvalid, reason: 'link_expired');
+      final u = Uri.parse(r(null, '/', bad)!);
+      expect(u.path, Routes.tautanTidakBerlaku);
+      expect(u.queryParameters['alasan'], 'link_expired');
+      expect(r(null, Routes.tautanTidakBerlaku, bad), isNull);
+    });
+
+    test('tanpa tautan: layar tautan tak bisa dibuka manual', () {
+      expect(r(null, Routes.aturSandi, null), Routes.login);
+      expect(r(UserRole.renter, Routes.emailTerkonfirmasi, null), '/penyewa');
+      expect(r(null, Routes.tautanTidakBerlaku, null), isNull);
     });
   });
 }

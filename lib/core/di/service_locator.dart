@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:get_it/get_it.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -145,6 +146,9 @@ Future<void> setupBackend({AppConfig? config}) async {
   await Supabase.initialize(
     url: cfg.supabaseUrl,
     publishableKey: cfg.supabasePublishableKey,
+    // Web: tautan email diproses `handleAuthLink` di bawah (setelah repository
+    // berlangganan), supaya hasilnya — termasuk galat — sampai ke layar.
+    authOptions: const FlutterAuthClientOptions(detectSessionInUri: !kIsWeb),
   );
   final client = Supabase.instance.client;
   final offset = await selarasJamServer(client);
@@ -154,6 +158,7 @@ Future<void> setupBackend({AppConfig? config}) async {
     serverOffset: offset,
   );
   setupLocator(config: cfg, deps: d);
+  if (kIsWeb) await d.auth.handleAuthLink(Uri.base);
   await d.auth.restore();
 }
 

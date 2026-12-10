@@ -16,6 +16,7 @@ import '../../core/storage/file_storage.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/errors.dart';
+import '../../widgets/toast.dart';
 import '../../domain/bank_account.dart';
 import '../../domain/enums.dart';
 import '../../domain/venue.dart';
@@ -243,6 +244,8 @@ class _MitraDataTempatScreenState extends State<MitraDataTempatScreen> {
         final path = await deps.storage.upload(StorageBucket.venueAssets, data);
         if (mounted) setState(() => _foto.add(path));
       }
+    } catch (e) {
+      if (mounted) showToast(context, errorMessage(e), error: true);
     } finally {
       if (mounted) setState(() => _memilih = false);
     }

@@ -9,6 +9,7 @@ Zona waktu semua aturan: Asia/Jakarta; semua waktu disimpan `timestamptz` (`star
 | Aturan | Nilai |
 |---|---|
 | Lead time minimum | Booking harus mulai ≥ 3 jam dari sekarang (agar respons 60 mnt + bayar 30 mnt masuk akal). |
+| Harga ruang minimum | Sewa per jam minimal Rp20.000 (= `platform_settings.partner_fee`, `BookingPolicy.minRoomRate`), supaya payout `gross − partner_fee` tak negatif. Ditegakkan trigger `rooms_guard_rate` (ruang baru/tarif diubah) dan `bookings_guard_gross` (gross setelah diskon < Rp20.000 ditolak `below_minimum`). Ruang lama tidak diubah. |
 | Slot | Mulai/selesai kelipatan 30 menit; durasi min 1 jam, maks `rooms.max_duration_hours`; harga = tarif/jam × durasi; jeda 30 menit antar booking per ruang (`booking_range`/`slot_taken`; konstanta tetap 30 menit, `cleaning_buffer_minutes` hanya informatif). `room_busy_slots` mengembalikan booking aktif, blok sekali, dan blok mingguan (diurai per tanggal, WIB). |
 | Respons mitra | 60 menit **jam buka kafe** (`business_deadline`); di luar jam buka/hari libur tidak dihitung, lanjut saat buka. Lewat/ diam → `expired` + notifikasi. Tolak wajib alasan enum `full` / `closed` / `event`. Pengingat ke mitra di menit ke-50. |
 | Diterima mitra | `awaiting_payment`, slot dikunci (dijaga `slot_taken` di dalam RPC), kode unik 3 digit dibuat (mengurangi total; unik per nilai dasar `room_fee + min_order − diskon + service_fee` di antara booking `awaiting_payment`/`awaiting_verification` lewat partial unique index `bookings_unique_code_idx`). Kode booking `RPT-` + 4 digit (unik). |

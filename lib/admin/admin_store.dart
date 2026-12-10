@@ -169,8 +169,8 @@ class AdminStore extends ChangeNotifier {
 
   // ───────── Turunan untuk tampilan ─────────
 
-  BookingView booking(String kode) =>
-      bookings.firstWhere((b) => b.code == kode);
+  BookingView? booking(String kode) =>
+      bookings.where((b) => b.code == kode).firstOrNull;
 
   BookingView? bookingById(String id) =>
       bookings.where((b) => b.booking.id == id).firstOrNull;

@@ -24,7 +24,7 @@ select throws_ok(format($q$select tests.call(%L, $x$select public.archive_room(%
   'forbidden', 'mitra lain tidak bisa mengarsipkan ruang ini');
 select is(tests.dml(tests.partner(1), format($q$delete from public.rooms where id = %L$q$, tests.id(4,2))), 0,
   'hapus langsung ruang tidak berpengaruh');
-select lives_ok(format($q$select tests.call(%L, $x$insert into public.rooms (id, venue_id, name, capacity_min, capacity_max, hourly_rate) values (%L, %L, 'Ruang Uji', 2, 10, 10000)$x$)$q$,
+select lives_ok(format($q$select tests.call(%L, $x$insert into public.rooms (id, venue_id, name, capacity_min, capacity_max, hourly_rate) values (%L, %L, 'Ruang Uji', 2, 10, 25000)$x$)$q$,
   tests.partner(1), tests.id(4,99), tests.id(3,1)), 'mitra menambah ruang');
 select lives_ok(format($q$select tests.call(%L, $x$select public.archive_room(%L)$x$)$q$, tests.partner(1), tests.id(4,99)),
   'ruang tanpa booking bisa diarsipkan');
@@ -107,7 +107,11 @@ select throws_ok(format($q$select tests.call(%L, $x$select public.delete_account
 select throws_like(format($q$select tests.call(%L, $x$select public.delete_account()$x$)$q$, tests.renter(1)), 'account_in_use%', 'penyewa dengan booking berjalan tidak bisa menghapus akun');
 insert into auth.users (id, email, raw_user_meta_data) values (tests.id(1, 90), 'baru@tes.id', '{"role":"renter","name":"Baru"}');
 select is((select count(*)::int from public.profiles where id = tests.id(1, 90)), 1, 'akun baru membuat profil');
+insert into auth.identities (user_id, provider_id, provider, identity_data) values (tests.id(1, 90), tests.id(1, 90)::text, 'email', '{"email":"baru@tes.id"}');
 select lives_ok(format($q$select tests.call(%L, $x$select public.delete_account()$x$)$q$, tests.id(1, 90)), 'akun tanpa booking bisa dihapus');
+select is((select count(*)::int from auth.identities where user_id = tests.id(1, 90)), 0, 'identitas email dilepas (email bisa daftar ulang)');
+select is((select banned_until < 'infinity' and banned_until > now() from auth.users where id = tests.id(1, 90)), true, 'diblokir dengan tanggal terbatas (GoTrue tak bisa baca infinity)');
+select is((select count(*)::int from auth.sessions where user_id = tests.id(1, 90)), 0, 'sesi dicabut');
 select is((select name from public.profiles where id = tests.id(1, 90)), 'Pengguna terhapus', 'nama dianonimkan');
 select isnt((select deleted_at from public.profiles where id = tests.id(1, 90)), null, 'deleted_at terisi');
 select is((select email from auth.users where id = tests.id(1, 90)) like 'deleted-%', true, 'email auth dilepas');

@@ -153,6 +153,9 @@ class DataGate extends StatelessWidget {
 
 bool _busy = false;
 
+/// Ada aksi lain yang sedang berjalan di balik lapisan "memproses".
+bool get aksiSedangBerjalan => _busy;
+
 /// Jalankan [action] di balik lapisan "memproses" yang menahan semua ketukan,
 /// supaya tombol tidak bisa terpencet dua kali. Dipakai bersama oleh aplikasi
 /// penyewa/mitra ([runAction]) dan admin (`jalankanAksi`). Mengembalikan

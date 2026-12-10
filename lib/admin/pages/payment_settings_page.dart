@@ -43,13 +43,7 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
 
   void _isiAwal(PaymentSettings s) {
     if (_terisi) return;
-    if (s.disbursementAccount == null) {
-      // Belum ada rekening: usulkan nama merchant dari QRIS.
-      if (s.merchantName != null && _accountName.text.isEmpty) {
-        _accountName.text = s.merchantName!;
-      }
-      return;
-    }
+    if (s.disbursementAccount == null) return;
     _terisi = true;
     _bank = s.disbursementAccount!.bank;
     _accountName.text = s.disbursementAccount!.accountName;
@@ -202,7 +196,20 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
             spacing: 24,
             runSpacing: 16,
             children: [
-              if (s.hasQris) _currentQris(s),
+              if (pending != null)
+                _qrisPreview(
+                  emv: pending.emv,
+                  name: pending.name,
+                  nmid: pending.nmid,
+                  label: 'Pratinjau QRIS baru · belum disimpan',
+                )
+              else if (s.hasQris)
+                _qrisPreview(
+                  emv: s.qrisEmv!,
+                  name: s.merchantName,
+                  nmid: s.nmid,
+                  label: 'QRIS aktif',
+                ),
               SizedBox(width: 420, child: _qrisForm(pending, s.hasQris)),
             ],
           ),
@@ -211,11 +218,18 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
     );
   }
 
-  Widget _currentQris(PaymentSettings s) => SizedBox(
+  Widget _qrisPreview({
+    required String emv,
+    required String? name,
+    required String? nmid,
+    required String label,
+  }) => SizedBox(
     width: 220,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Text(label, style: AdminText.caption),
+        const SizedBox(height: 6),
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
@@ -224,14 +238,14 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
             borderRadius: BorderRadius.circular(12),
           ),
           child: QrImageView(
-            data: s.qrisEmv!,
+            data: emv,
             size: 194,
             errorCorrectionLevel: QrErrorCorrectLevel.M,
           ),
         ),
         const SizedBox(height: 8),
-        Text(s.merchantName ?? '-', style: AdminText.label),
-        if (s.nmid != null) Text('NMID ${s.nmid}', style: AdminText.caption),
+        Text(name ?? '-', style: AdminText.label),
+        if (nmid != null) Text('NMID $nmid', style: AdminText.caption),
       ],
     ),
   );
@@ -375,18 +389,6 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
                   labelText: 'Nama pemilik rekening',
                 ),
               ),
-              if (context.read<AdminStore>().settings.merchantName
-                  case final m?)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: () => setState(() => _accountName.text = m),
-                    child: Text(
-                      'Pakai nama merchant QRIS ($m'
-                      '${context.read<AdminStore>().settings.nmid == null ? '' : ' · NMID ${context.read<AdminStore>().settings.nmid}'})',
-                    ),
-                  ),
-                ),
               const SizedBox(height: 14),
               Align(
                 alignment: Alignment.centerLeft,

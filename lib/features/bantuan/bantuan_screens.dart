@@ -254,7 +254,7 @@ class _ChatAdminScreenState extends State<ChatAdminScreen> {
     final kunci = '${t.id}:${t.messages.length}';
     if (_terbaca == kunci) return;
     _terbaca = kunci;
-    deps.support.markRead(t.id);
+    deps.support.markRead(t.id).catchError((_) {});
   }
 
   @override

@@ -1397,13 +1397,9 @@ Future<TransferInfo?> mintaReferensi(
   required String ringkasan,
   required String tombol,
   BankAccount? akunAwal,
-  String? namaMerchant,
 }) {
   final ctrl = TextEditingController();
-  // Tanpa rekening tersimpan, nama diusulkan dari nama merchant QRIS (tag 59).
-  final namaCtrl = TextEditingController(
-    text: akunAwal?.accountName ?? namaMerchant ?? '',
-  );
+  final namaCtrl = TextEditingController(text: akunAwal?.accountName ?? '');
   final formKey = GlobalKey<FormState>();
   var bank = akunAwal?.bank ?? kBanks.first;
   return showDialog<TransferInfo>(
@@ -1435,7 +1431,7 @@ Future<TransferInfo?> mintaReferensi(
                     Text(ringkasan, style: AdminText.body),
                     const SizedBox(height: 16),
                     Text(
-                      'Dikirim dari rekening ${akunAwal?.accountName ?? namaMerchant ?? 'admin'}',
+                      'Dikirim dari rekening ${akunAwal?.accountName ?? 'admin'}',
                       style: AdminText.label,
                     ),
                     const SizedBox(height: 6),
@@ -1502,6 +1498,8 @@ Future<bool> jalankanAksi(
   String? sukses,
 }) async {
   final pesan = ScaffoldMessenger.of(context);
+  // Aksi lain masih berjalan: jangan jalankan, dan jangan melapor sukses.
+  if (aksiSedangBerjalan) return false;
   try {
     await withBusyOverlay(context, aksi);
   } catch (e) {

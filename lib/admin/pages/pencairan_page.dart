@@ -45,7 +45,6 @@ class _PencairanPageState extends State<PencairanPage> {
           '${ikut.length} booking, total ${rupiah(total)} ke ${rek.bank} ${rek.nomor} a.n. ${rek.atasNama}.',
       tombol: 'Sudah ditransfer',
       akunAwal: context.read<AdminStore>().settings.disbursementAccount,
-      namaMerchant: context.read<AdminStore>().settings.merchantName,
     );
     if (ref == null || !mounted) return;
     final store = context.read<AdminStore>();

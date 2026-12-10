@@ -3,6 +3,7 @@ import '../../core/photo_store.dart';
 import 'dart:async';
 
 import '../../core/errors.dart';
+import '../../core/policy/booking_policy.dart';
 import '../../core/qris/qris_codec.dart';
 import '../../domain/account.dart';
 import '../../domain/bank_account.dart';
@@ -41,6 +42,73 @@ class InMemoryAuthRepository implements AuthRepository {
 
   @override
   Future<void> restore() async {}
+
+  AuthLink? _link;
+
+  @override
+  AuthLink? get pendingLink => _link;
+
+  @override
+  void clearPendingLink() {
+    if (_link == null) return;
+    _link = null;
+    notifyListeners();
+  }
+
+  /// Dummy: tautan disimulasikan lewat `?type=recovery|signup&email=` atau
+  /// `?error=…` pada URI (dipakai test dan demo).
+  @override
+  Future<void> handleAuthLink(Uri uri) async {
+    final q = uri.queryParameters;
+    if (q.containsKey('error') || q.containsKey('error_code')) {
+      _link = AuthLink(
+        AuthLinkEvent.linkInvalid,
+        reason: q['error_code'] == 'otp_expired'
+            ? 'link_expired'
+            : 'link_other_device',
+      );
+      notifyListeners();
+      return;
+    }
+    final e = q['email']?.trim().toLowerCase();
+    final p = e == null
+        ? null
+        : _db.profiles.values
+              .where((x) => x.email.toLowerCase() == e)
+              .firstOrNull;
+    if (p == null) return;
+    if (q['type'] == 'recovery') {
+      _user = p;
+      _link = const AuthLink(AuthLinkEvent.passwordRecovery);
+      notifyListeners();
+    } else if (q['type'] == 'signup') {
+      _user = p;
+      _link = const AuthLink(AuthLinkEvent.emailConfirmed);
+      notifyListeners();
+    }
+  }
+
+  @override
+  Future<void> setNewPassword(String newPassword) async {
+    await _wait();
+    final u = _user;
+    if (u == null) throw RuleViolation.code('session_expired');
+    if (newPassword.length < 8) throw RuleViolation.code('weak_password');
+    if (_db.passwords[u.email.toLowerCase()] == newPassword) {
+      throw RuleViolation.code('same_password');
+    }
+    _db.passwords[u.email.toLowerCase()] = newPassword;
+    _link = null;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> resendConfirmation(String email) async {
+    await _wait();
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.trim())) {
+      throw RuleViolation.code('invalid_email');
+    }
+  }
 
   @override
   String? get demoHint =>
@@ -119,6 +187,7 @@ class InMemoryAuthRepository implements AuthRepository {
   @override
   Future<void> signOut() async {
     _user = null;
+    _link = null;
     notifyListeners();
   }
 
@@ -381,6 +450,12 @@ class InMemoryVenueRepository implements VenueRepository {
     final id = room.id.isEmpty ? Ids.of('room', 1000 + _seq++) : room.id;
     final r = room.copyWith(id: id, venueId: v.id);
     final has = v.rooms.any((x) => x.id == id);
+    // Sama dengan trigger rooms_guard_rate: baru atau tarif berubah.
+    final lama = has ? v.rooms.firstWhere((x) => x.id == id).hourlyRate : null;
+    if ((lama == null || lama != r.hourlyRate) &&
+        r.hourlyRate < BookingPolicy.minRoomRate) {
+      throw RuleViolation.code('min_rate');
+    }
     final saved = await _persist(
       v.copyWith(
         rooms: has

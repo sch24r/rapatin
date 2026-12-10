@@ -528,14 +528,65 @@ class _LoginScreenState extends State<LoginScreen> {
 /// 03 · Register Penyewa.
 /// Layar "Cek emailmu": tampil setelah daftar/masuk saat email belum
 /// dikonfirmasi, menggantikan galat di bawah kolom kata sandi.
-class CekEmailScreen extends StatelessWidget {
+class CekEmailScreen extends StatefulWidget {
   const CekEmailScreen({super.key, required this.email, required this.peran});
 
   final String email;
   final Peran peran;
 
   @override
+  State<CekEmailScreen> createState() => _CekEmailScreenState();
+}
+
+class _CekEmailScreenState extends State<CekEmailScreen> {
+  static const _jeda = 60;
+  bool _mengirim = false;
+  int _sisaDetik = _jeda; // email pertama baru saja dikirim saat mendaftar
+  Timer? _hitungMundur;
+
+  @override
+  void initState() {
+    super.initState();
+    _mulaiHitung();
+  }
+
+  @override
+  void dispose() {
+    _hitungMundur?.cancel();
+    super.dispose();
+  }
+
+  void _mulaiHitung() {
+    _sisaDetik = _jeda;
+    _hitungMundur?.cancel();
+    _hitungMundur = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted || _sisaDetik <= 1) {
+        t.cancel();
+        if (mounted) setState(() => _sisaDetik = 0);
+        return;
+      }
+      setState(() => _sisaDetik--);
+    });
+  }
+
+  Future<void> _kirimUlang() async {
+    setState(() => _mengirim = true);
+    try {
+      await deps.auth.resendConfirmation(widget.email);
+      if (!mounted) return;
+      setState(() => _mengirim = false);
+      _mulaiHitung();
+      showToast(context, 'Email konfirmasi dikirim ulang');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _mengirim = false);
+      showToast(context, errorMessage(e), error: true);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final email = widget.email;
     return Scaffold(
       appBar: const TopBar(title: ''),
       body: ListView(
@@ -553,14 +604,27 @@ class CekEmailScreen extends StatelessWidget {
           ),
           const SizedBox(height: Gap.x8),
           Text(
-            'Buka tautan itu, lalu masuk. Tidak ketemu? Periksa folder spam.',
+            'Buka tautan itu di browser yang sama dengan tempat kamu mendaftar. '
+            'Tidak ketemu? Periksa folder spam.',
             style: AppText.body.muted,
           ),
           const SizedBox(height: Gap.x24),
           FilledButton(
-            onPressed: () => navGo(context, Routes.login, arguments: peran),
+            onPressed: () =>
+                navGo(context, Routes.login, arguments: widget.peran),
             child: const Text('Ke halaman masuk'),
           ),
+          if (email.isNotEmpty) ...[
+            const SizedBox(height: Gap.x8),
+            TextButton(
+              onPressed: _sisaDetik > 0 || _mengirim ? null : _kirimUlang,
+              child: Text(
+                _sisaDetik > 0
+                    ? 'Kirim ulang dalam $_sisaDetik detik'
+                    : 'Kirim ulang email konfirmasi',
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -937,7 +1001,7 @@ class _ProfilOrganisasiScreenState extends State<ProfilOrganisasiScreen> {
           : null,
     );
     if (!ok || !mounted) return;
-    if (edit != null) await renterData.refresh();
+    await renterData.refresh();
     if (!mounted) return;
     if (isTambah || edit != null) {
       Navigator.pop(context);

@@ -233,7 +233,9 @@ class _RuangChatState extends State<_RuangChat> {
     super.initState();
     // Tandai dibaca setelah frame pertama (tidak boleh notify saat build).
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<AdminStore>().tandaiDibaca(widget.c);
+      if (mounted) {
+        context.read<AdminStore>().tandaiDibaca(widget.c).catchError((_) {});
+      }
     });
   }
 
