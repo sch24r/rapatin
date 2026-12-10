@@ -41,6 +41,15 @@ Profile profileDariBaris(Map<String, dynamic> row) {
   );
 }
 
+/// Satu baris `promos` (+ `promo_rooms(room_id)`) → [Promo]. Kosong = semua ruang.
+Promo promoDariBaris(Map<String, dynamic> row) => Promo.fromJson({
+  ...Map<String, dynamic>.from(row)..remove('promo_rooms'),
+  'room_ids': [
+    for (final pr in (row['promo_rooms'] as List? ?? const []))
+      (pr as Map)['room_id'] as String,
+  ],
+});
+
 Venue venueDariBaris(Map<String, dynamic> row) {
   final rooms = [
     for (final r in (row['rooms'] as List? ?? const []))
@@ -52,13 +61,7 @@ Venue venueDariBaris(Map<String, dynamic> row) {
   ];
   final promos = [
     for (final p in (row['promos'] as List? ?? const []))
-      Promo.fromJson({
-        ...Map<String, dynamic>.from(p as Map),
-        'room_ids': [
-          for (final pr in (p['promo_rooms'] as List? ?? const []))
-            (pr as Map)['room_id'] as String,
-        ],
-      }),
+      promoDariBaris(Map<String, dynamic>.from(p as Map)),
   ];
   final base = {...row}
     ..remove('rooms')

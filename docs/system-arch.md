@@ -1,6 +1,6 @@
 # Arsitektur sistem
 
-Diagram ini menggambarkan target (setelah integrasi Supabase). Saat ini lapisan data memakai backend in-memory yang menirukan RPC dan `pg_cron` yang sama persis (`lib/data/dummy/`); integrasi Supabase hanya menambah implementasi repository.
+Diagram ini menggambarkan arsitektur produksi: repository Supabase (`lib/data/supabase/`) dengan RPC dan `pg_cron` di database. Backend in-memory (`lib/data/dummy/`) meniru perilaku yang sama untuk demo dan test.
 
 ```mermaid
 flowchart TB
@@ -19,7 +19,7 @@ flowchart TB
 
     subgraph Impl["Implementasi repository"]
         MEM["In-memory backend (USE_DUMMY)<br/>RPC + cron tiruan"]
-        SB["Supabase (fase integrasi)<br/>supabase_flutter"]
+        SB["Supabase<br/>supabase_flutter"]
     end
 
     subgraph Supabase["Supabase"]
@@ -35,7 +35,7 @@ flowchart TB
     APP --> VM
     ADM --> VM
     REPO --> MEM
-    REPO -. "nanti" .-> SB
+    REPO -. "produksi" .-> SB
     SB --> AUTH
     SB --> DB
     SB --> ST

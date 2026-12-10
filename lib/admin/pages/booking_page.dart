@@ -101,15 +101,27 @@ class _BookingPageState extends State<BookingPage> {
     super.initState();
     final kode = widget.kodeAwal;
     if (kode != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final b = context
-            .read<AdminStore>()
-            .bookings
-            .where((b) => b.code == kode)
-            .firstOrNull;
-        if (b != null && mounted) _buka(b);
-      });
+      WidgetsBinding.instance.addPostFrameCallback((_) => _bukaKodeAwal(kode));
     }
+  }
+
+  /// Buka detail dari tautan `?kode=`. Pada muat dingin data belum ada, jadi
+  /// tunggu muat pertama selesai (berhasil atau gagal) sebelum mencari.
+  void _bukaKodeAwal(String kode) {
+    if (!mounted) return;
+    final store = context.read<AdminStore>();
+    if (store.status == StatusMuat.memuat) {
+      void tunggu() {
+        if (store.status == StatusMuat.memuat) return;
+        store.removeListener(tunggu);
+        _bukaKodeAwal(kode);
+      }
+
+      store.addListener(tunggu);
+      return;
+    }
+    final b = store.booking(kode);
+    if (b != null) _buka(b);
   }
 
   @override
@@ -401,6 +413,7 @@ class _DetailBooking extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = context.watch<AdminStore>();
     final b = store.booking(kode);
+    if (b == null) return const SizedBox.shrink();
     return Material(
       color: AdminColors.panel,
       borderRadius: const BorderRadius.horizontal(

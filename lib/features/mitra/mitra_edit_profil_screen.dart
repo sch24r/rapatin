@@ -33,7 +33,14 @@ class _MitraEditProfilScreenState extends State<MitraEditProfilScreen> {
   late final _email = TextEditingController(text: _awal.email);
   late final _hp = TextEditingController(text: _awal.hp);
   late String _peran = _awal.peran;
-  late Uint8List? _foto = _awal.foto;
+  late Uint8List? _fotoNilai = _awal.foto;
+  // Diubah pengguna (ganti/hapus) sebelum unduhan foto lama selesai.
+  bool _fotoDisentuh = false;
+  Uint8List? get _foto => _fotoNilai;
+  set _foto(Uint8List? v) {
+    _fotoNilai = v;
+    _fotoDisentuh = true;
+  }
 
   /// Galat baru ditampilkan setelah user mencoba menyimpan.
   bool _sudahCoba = false;
@@ -48,12 +55,17 @@ class _MitraEditProfilScreenState extends State<MitraEditProfilScreen> {
   /// draf awal (bukan perubahan).
   Future<void> _muatFotoLama() async {
     final path = _profil.avatarPath;
-    if (path == null || _foto != null) return;
-    final b = await deps.storage.read(path);
-    if (!mounted || b == null || _foto != null) return;
+    if (path == null || _fotoDisentuh) return;
+    final Uint8List? b;
+    try {
+      b = await deps.storage.read(path);
+    } catch (_) {
+      return; // gagal unduh: foto tetap kosong, bisa diganti manual
+    }
+    if (!mounted || b == null || _fotoDisentuh) return;
     setState(() {
       _awal = _awal.denganFoto(b);
-      _foto = b;
+      _fotoNilai = b;
     });
   }
 

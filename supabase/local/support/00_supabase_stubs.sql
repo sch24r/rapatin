@@ -8,6 +8,7 @@ end $$;
 
 create schema if not exists auth;
 create table if not exists auth.users (
+  instance_id uuid,
   id uuid primary key default gen_random_uuid(),
   email text,
   raw_user_meta_data jsonb not null default '{}',
@@ -20,6 +21,9 @@ create table if not exists auth.users (
 create table if not exists auth.identities (
   id uuid primary key default gen_random_uuid(), user_id uuid references auth.users (id) on delete cascade,
   provider_id text, identity_data jsonb, provider text, created_at timestamptz, updated_at timestamptz, last_sign_in_at timestamptz
+);
+create table if not exists auth.sessions (
+  id uuid primary key default gen_random_uuid(), user_id uuid references auth.users (id) on delete cascade
 );
 create schema if not exists extensions;
 create extension if not exists pgcrypto with schema extensions;

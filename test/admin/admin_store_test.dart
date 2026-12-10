@@ -96,7 +96,7 @@ void main() {
       final s = await _store();
       final v = s.verifikasiMenunggu.first;
       await s.terimaPembayaran(v);
-      final b = s.booking(v.booking.code);
+      final b = s.booking(v.booking.code)!;
       expect(b.status, BookingStatus.paid);
       expect(
         s.verifikasi.firstWhere((x) => x.payment.id == v.payment.id).status,
@@ -109,7 +109,7 @@ void main() {
       final s = await _store();
       final v = s.verifikasiMenunggu.first;
       await s.tolakPembayaran(v, 'Nominal tidak sesuai');
-      final b = s.booking(v.booking.code);
+      final b = s.booking(v.booking.code)!;
       expect(b.status, BookingStatus.awaitingPayment);
       expect(b.booking.reuploadDeadline, isNotNull);
     });

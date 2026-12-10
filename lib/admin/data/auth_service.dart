@@ -22,7 +22,7 @@ class AdminUser {
 /// Autentikasi dashboard admin. Dipakai GoRouter (`refreshListenable`)
 /// untuk mengarahkan ke `/login` saat belum masuk.
 ///
-/// Implementasi Supabase (tahap 2):
+/// Implementasi Supabase:
 /// - [masuk]: `auth.signInWithPassword`, lalu baca `profiles.role`. Bila
 ///   bukan `admin`, panggil `signOut` dan lempar [RuleViolation]
 ///   "Akun ini tidak punya akses admin."

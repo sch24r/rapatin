@@ -33,6 +33,15 @@ Map<String, dynamic> _payload(
   return m;
 }
 
+/// `toJson()` membuang kunci bernilai null (`include_if_null: false`), sehingga
+/// kolom nullable tak pernah bisa dikosongkan lewat `update`. Tulis null eksplisit.
+Map<String, dynamic> isiNull(Map<String, dynamic> m, Iterable<String> kolom) =>
+    {
+      ...m,
+      for (final k in kolom)
+        if (!m.containsKey(k)) k: null,
+    };
+
 String _ekstensi(String nama) {
   final i = nama.lastIndexOf('.');
   final e = i < 0 ? 'jpg' : nama.substring(i + 1).toLowerCase();
@@ -89,7 +98,16 @@ class SupabaseOrganizationRepository implements OrganizationRepository {
 // ───────────────────────── Tempat ─────────────────────────
 
 class SupabaseVenueRepository implements VenueRepository {
-  SupabaseVenueRepository(this._c) : _signal = RealtimeSignal(_c, ['venues']);
+  SupabaseVenueRepository(this._c)
+    : _signal = RealtimeSignal(_c, [
+        'venues',
+        'rooms',
+        'menu_items',
+        'promos',
+        'promo_rooms',
+        'slot_blocks',
+        'venue_contacts',
+      ]);
   final sb.SupabaseClient _c;
   final RealtimeSignal _signal;
 
@@ -256,12 +274,15 @@ class SupabaseVenueRepository implements VenueRepository {
   @override
   Future<Room> saveRoom(Room r) => guard(() async {
     final venueId = await _venueId();
-    final data = _payload(
-      {
-        ...r.toJson(),
-        'facilities': [for (final f in r.facilities) snake(f)],
-      },
-      buang: const ['archived_at', 'venue_id'],
+    final data = isiNull(
+      _payload(
+        {
+          ...r.toJson(),
+          'facilities': [for (final f in r.facilities) snake(f)],
+        },
+        buang: const ['archived_at', 'venue_id'],
+      ),
+      const ['photo'],
     );
     final row = r.id.isEmpty
         ? await _c
@@ -301,7 +322,10 @@ class SupabaseVenueRepository implements VenueRepository {
   @override
   Future<MenuItem> saveMenuItem(MenuItem m) => guard(() async {
     final venueId = await _venueId();
-    final data = _payload(m.toJson(), buang: const ['venue_id']);
+    final data = isiNull(
+      _payload(m.toJson(), buang: const ['venue_id']),
+      const ['description', 'photo'],
+    );
     final row = m.id.isEmpty
         ? await _c
               .from('menu_items')
@@ -324,9 +348,12 @@ class SupabaseVenueRepository implements VenueRepository {
   @override
   Future<Promo> savePromo(Promo p) => guard(() async {
     final venueId = await _venueId();
-    final data = _payload(
-      p.toJson(),
-      buang: const ['archived_at', 'room_ids', 'venue_id'],
+    final data = isiNull(
+      _payload(
+        p.toJson(),
+        buang: const ['archived_at', 'room_ids', 'venue_id'],
+      ),
+      const ['min_guests'],
     );
     final row = p.id.isEmpty
         ? await _c
@@ -353,15 +380,7 @@ class SupabaseVenueRepository implements VenueRepository {
         .select('*, promo_rooms(room_id)')
         .eq('id', id)
         .single();
-    return venueDariBaris({
-      'id': venueId,
-      'partner_id': '',
-      'name': '',
-      'address': '',
-      'open_minute': 0,
-      'close_minute': 1,
-      'promos': [baris(lengkap)],
-    }).promos.single;
+    return promoDariBaris(baris(lengkap));
   });
 
   @override

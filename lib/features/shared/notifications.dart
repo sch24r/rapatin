@@ -168,8 +168,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               if (items.any((n) => n.isUnread))
                 TextButton(
                   onPressed: () async {
-                    await deps.notifications.markAllRead();
-                    await reload();
+                    try {
+                      await deps.notifications.markAllRead();
+                      await reload();
+                    } catch (e) {
+                      if (context.mounted) {
+                        showToast(context, errorMessage(e), error: true);
+                      }
+                    }
                   },
                   child: const Text('Tandai dibaca'),
                 ),
@@ -227,7 +233,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       child: AppCard(
                         onTap: () async {
                           final target = notificationTarget(n, role);
-                          await deps.notifications.markRead(n.id);
+                          try {
+                            await deps.notifications.markRead(n.id);
+                          } catch (_) {
+                            // Gagal menandai dibaca tidak boleh menghalangi navigasi.
+                          }
                           if (target != null && context.mounted) {
                             navPush(
                               context,

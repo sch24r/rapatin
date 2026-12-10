@@ -6,9 +6,33 @@ import '../../domain/booking.dart';
 import '../../domain/enums.dart';
 import '../../domain/venue.dart';
 
-/// Antarmuka data. Implementasi sekarang: `lib/data/dummy/` (in-memory,
-/// meniru RPC & cron). Implementasi Supabase menyusul tanpa mengubah UI.
+/// Antarmuka data. Implementasi: `lib/data/supabase/` (produksi) dan
+/// `lib/data/dummy/` (in-memory, meniru RPC & cron; demo dan test).
 /// Setiap metode ke backend melempar `RuleViolation` bila aturan dilanggar.
+
+/// Hasil membuka tautan dari email (konfirmasi daftar / reset kata sandi) yang
+/// menunggu ditampilkan UI. Penjaga rute mengarahkan ke layar yang sesuai
+/// sampai [AuthRepository.clearPendingLink] dipanggil.
+enum AuthLinkEvent {
+  /// Tautan konfirmasi daftar berhasil dan sesi sudah terbuka.
+  emailConfirmed,
+
+  /// Tautan reset kata sandi berhasil; pengguna wajib menetapkan kata sandi baru.
+  passwordRecovery,
+
+  /// Tautan tak bisa dipakai (sudah dipakai, kedaluwarsa, atau dibuka di
+  /// browser/perangkat lain dari tempat memintanya).
+  linkInvalid,
+}
+
+class AuthLink {
+  const AuthLink(this.event, {this.reason});
+  final AuthLinkEvent event;
+
+  /// Kode aturan (`errors.dart`) untuk [AuthLinkEvent.linkInvalid]:
+  /// `link_expired` atau `link_other_device`.
+  final String? reason;
+}
 
 abstract interface class AuthRepository {
   /// Pendengar perubahan sesi (masuk/keluar/ubah profil). Sengaja bukan
@@ -21,6 +45,22 @@ abstract interface class AuthRepository {
   /// Pulihkan sesi tersimpan saat aplikasi dibuka (Supabase). Dummy: tidak
   /// melakukan apa-apa. Aman dipanggil berulang.
   Future<void> restore();
+
+  /// Tautan email yang baru dibuka dan belum ditangani UI; null bila tak ada.
+  AuthLink? get pendingLink;
+
+  /// UI sudah menangani [pendingLink] (layar tujuan ditutup).
+  void clearPendingLink();
+
+  /// Proses tautan masuk (web: URL halaman saat dibuka). Mengabaikan URL yang
+  /// bukan tautan auth. Hasilnya muncul di [pendingLink].
+  Future<void> handleAuthLink(Uri uri);
+
+  /// Tetapkan kata sandi baru pada sesi hasil tautan reset ([AuthLinkEvent.passwordRecovery]).
+  Future<void> setNewPassword(String newPassword);
+
+  /// Kirim ulang email konfirmasi daftar.
+  Future<void> resendConfirmation(String email);
 
   /// Teks bantuan di halaman masuk (akun demo). Null di produksi.
   String? get demoHint;

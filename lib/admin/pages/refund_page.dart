@@ -45,7 +45,6 @@ class _RefundPageState extends State<RefundPage> {
           'Pastikan ${rupiah(r.nominal)} sudah ditransfer ke ${r.rekening.bank} ${r.rekening.nomor} a.n. ${r.rekening.atasNama}.',
       tombol: 'Refund selesai',
       akunAwal: context.read<AdminStore>().settings.disbursementAccount,
-      namaMerchant: context.read<AdminStore>().settings.merchantName,
     );
     if (ref == null || !mounted) return;
     final store = context.read<AdminStore>();

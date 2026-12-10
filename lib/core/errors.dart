@@ -41,6 +41,7 @@ final Map<String, String> ruleMessages = {
   'already_processed': 'Pembayaran ini sudah diproses.',
   'body_required': 'Tulis pesan.',
   'booking_not_found': 'Booking tidak ditemukan.',
+  'below_minimum': 'Total sewa setelah diskon di bawah Rp20.000. Pilih durasi lebih lama atau ruang lain.',
   'capacity': 'Jumlah orang tidak sesuai kapasitas ruang.',
   'description_required': 'Jelaskan masalahnya (min. 10 karakter).',
   'dispute_exists': 'Kamu sudah melapor untuk booking ini.',
@@ -75,6 +76,7 @@ final Map<String, String> ruleMessages = {
   'reschedule_limit': 'Jadwal ulang hanya boleh 1 kali.',
   'reschedule_pending': 'Masih ada permintaan yang menunggu.',
   'response_expired': 'Batas respons sudah lewat.',
+  'min_rate': 'Sewa per jam minimal Rp20.000.',
   'role_immutable': 'Peran akun tidak bisa diubah.',
   'room_not_found': 'Ruang tidak ditemukan.',
   'room_unavailable': 'Ruang ini sedang tidak tersedia.',
@@ -112,6 +114,11 @@ final Map<String, String> ruleMessages = {
   'unauthenticated': 'Silakan masuk.',
   'email_confirmation_required': 'Cek emailmu untuk konfirmasi, lalu masuk.',
   'session_expired': 'Sesi berakhir. Silakan masuk lagi.',
+  'link_expired': 'Tautan sudah dipakai atau kedaluwarsa.',
+  'link_other_device': 'Tautan dibuka di browser atau perangkat yang berbeda dari tempat kamu memintanya.',
+  'same_password': 'Kata sandi baru harus berbeda dari yang lama.',
+  'rate_limited':
+      'Terlalu sering meminta email. Tunggu beberapa saat lalu coba lagi.',
   'invalid_file': 'Berkas tidak diizinkan (JPG/PNG/WebP, maks. 5 MB).',
 };
 

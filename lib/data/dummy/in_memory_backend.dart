@@ -287,6 +287,9 @@ class InMemoryBackend {
         break;
       }
     }
+    if (roomFee + minOrder - discount < BookingPolicy.partnerFee) {
+      _fail('below_minimum', 'Total sewa di bawah Rp20.000.');
+    }
     final id = _id('booking');
     final price = PriceBreakdown(
       roomFee: roomFee,

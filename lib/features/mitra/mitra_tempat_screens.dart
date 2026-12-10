@@ -10,6 +10,8 @@ import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import '../../app.dart';
 import '../../core/format.dart';
 import '../../core/di/service_locator.dart';
+import '../../core/errors.dart';
+import '../../core/policy/booking_policy.dart';
 import '../../core/photo_picker.dart';
 import '../../core/photo_store.dart';
 import '../../core/storage/file_storage.dart';
@@ -557,20 +559,42 @@ Future<bool> hapusMenuDenganKonfirmasi(
   }, done: 'Menu dihapus.');
 }
 
+/// Hasil form menu: unggah & simpan dilakukan pemanggil (di bawah `runAction`).
+class _HasilMenu {
+  const _HasilMenu(this.item, {this.fotoBaru, this.fotoLama});
+  final MenuItem item;
+  final Uint8List? fotoBaru;
+  final String? fotoLama;
+}
+
 class MitraMenuPaketScreen extends StatelessWidget {
   const MitraMenuPaketScreen({super.key});
 
   Future<void> _bukaForm(BuildContext context, [MenuItem? menu]) async {
-    final paket = await Navigator.push<MenuItem>(
+    final hasil = await Navigator.push<_HasilMenu>(
       context,
       MaterialPageRoute(builder: (_) => _TambahMenuScreen(menu: menu)),
     );
-    if (paket != null && context.mounted) {
-      await runAction(
-        context,
-        () => deps.venues.saveMenuItem(paket),
-        done: menu == null ? 'Menu ditambahkan.' : 'Menu diperbarui.',
-      );
+    if (hasil != null && context.mounted) {
+      await runAction(context, () async {
+        // Unggah dulu; simpan; baru bersihkan foto lama. Bila simpan gagal,
+        // hapus unggahan baru supaya tidak jadi berkas yatim.
+        String? baru;
+        if (hasil.fotoBaru case final bytes?) {
+          baru = await deps.storage.upload(StorageBucket.venueAssets, bytes);
+        }
+        final foto = baru ?? hasil.fotoLama;
+        try {
+          await deps.venues.saveMenuItem(hasil.item.copyWith(photo: foto));
+        } catch (_) {
+          if (baru != null) await deps.storage.delete(baru).catchError((_) {});
+          rethrow;
+        }
+        final lama = menu?.photo;
+        if (lama != null && lama != foto) {
+          await deps.storage.delete(lama).catchError((_) {});
+        }
+      }, done: menu == null ? 'Menu ditambahkan.' : 'Menu diperbarui.');
     }
   }
 
@@ -744,26 +768,19 @@ class _TambahMenuScreenState extends State<_TambahMenuScreen> {
                     : () async {
                         if (!_form.currentState!.validate()) return;
                         _form.currentState!.save();
-                        final nav = Navigator.of(context);
-                        final foto = _foto == null
-                            ? _fotoLama
-                            : await deps.storage.upload(
-                                StorageBucket.venueAssets,
-                                _foto!,
-                              );
-                        // Foto lama yang diganti/dihapus dibersihkan dari storage.
-                        final lama = widget.menu?.photo;
-                        if (lama != null && lama != foto) {
-                          await deps.storage.delete(lama);
-                        }
-                        nav.pop(
-                          MenuItem(
-                            id: widget.menu?.id ?? '',
-                            venueId: partnerData.venue?.id ?? '',
-                            name: _nama,
-                            description: _deskripsi.isEmpty ? null : _deskripsi,
-                            price: _harga,
-                            photo: foto,
+                        Navigator.of(context).pop(
+                          _HasilMenu(
+                            MenuItem(
+                              id: widget.menu?.id ?? '',
+                              venueId: partnerData.venue?.id ?? '',
+                              name: _nama,
+                              description: _deskripsi.isEmpty
+                                  ? null
+                                  : _deskripsi,
+                              price: _harga,
+                            ),
+                            fotoBaru: _foto,
+                            fotoLama: _fotoLama,
                           ),
                         );
                       },
@@ -839,6 +856,8 @@ class _EditRuangScreenState extends State<EditRuangScreen> {
         _fotoRuang = path;
         _pilihanFoto.insert(0, path);
       });
+    } catch (e) {
+      if (mounted) showToast(context, errorMessage(e), error: true);
     } finally {
       if (mounted) setState(() => _memilihFoto = false);
     }
@@ -869,6 +888,9 @@ class _EditRuangScreenState extends State<EditRuangScreen> {
       pesan = 'Nama ruang sudah digunakan.';
     } else if (sewa == null || minimum == null) {
       pesan = 'Isi tarif dengan angka rupiah, misalnya 30.000.';
+    } else if (sewa < BookingPolicy.minRoomRate &&
+        sewa != widget.room?.hourlyRate) {
+      pesan = 'Sewa per jam minimal ${rupiah(BookingPolicy.minRoomRate)}.';
     }
     if (pesan != null) {
       showToast(context, pesan);

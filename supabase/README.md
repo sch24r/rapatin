@@ -46,3 +46,30 @@ Cara kerja di sisi app:
 - Realtime: `RealtimeSignal` memicu muat ulang per kelompok tabel; tabel harus ada di publikasi (`…08`, `…09`).
 
 `AdminRepository.load()` membaca tiap tabel per halaman 1000 baris (`range`) sampai habis. Snapshot penuh tetap dimuat ke memori; bila data sudah ratusan ribu baris, pindahkan ringkasan dashboard ke RPC agregat.
+
+## Autentikasi: tautan email (daftar & lupa kata sandi)
+
+Alur di app: tautan email → app memproses (`SupabaseAuthRepository.handleAuthLink`)
+→ layar **Email terkonfirmasi**, **Buat kata sandi baru**, atau **Tautan tidak
+berlaku** (kedaluwarsa / sudah dipakai / dibuka di browser lain). Kirim ulang email
+konfirmasi tersedia di layar "Cek emailmu".
+
+Pengaturan dashboard (tidak bisa lewat migrasi) — Authentication → URL Configuration:
+
+- **Site URL**: origin web produksi (lokal: `http://localhost:3000`).
+- **Redirect URLs**: `http://localhost:*` (dev), origin produksi, `rapatin://auth-callback` (Android).
+  Origin yang tidak terdaftar diganti Supabase dengan Site URL.
+
+Catatan:
+
+- Web dev harus jalan di port tetap: `flutter run -d chrome --web-port=3000 --dart-define-from-file=.env.json`
+  (atau konfigurasi "Rapatin (web :3000)" di VS Code). Port acak membuat tautan menuju origin lain.
+- Alur PKCE menyimpan *code verifier* di browser yang meminta. Tautan harus dibuka di
+  **browser & profil yang sama**; kalau tidak, app menampilkan "Tautan tidak berlaku".
+- Tautan sekali pakai. Pemindai tautan email (Gmail/antivirus) yang membukanya lebih dulu
+  menghabiskannya → `otp_expired`. Pencegahnya: templat email berbasis `token_hash`
+  (tanpa verifier, bisa dibuka di perangkat lain), app sudah mendukungnya:
+  - Confirm signup: `{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=signup`
+  - Reset password: `{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=recovery`
+  Tempel di Authentication → Email Templates.
+- Aktifkan *Leaked password protection* di Authentication → Providers → Email.
