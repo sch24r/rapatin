@@ -95,7 +95,7 @@ void main() {
     test('terima pembayaran: lunas + payout dibuat', () async {
       final s = await _store();
       final v = s.verifikasiMenunggu.first;
-      await s.terimaPembayaran(v);
+      await s.terimaPembayaran(v, v.sisaTagihan);
       final b = s.booking(v.booking.code)!;
       expect(b.status, BookingStatus.paid);
       expect(
@@ -153,11 +153,27 @@ void main() {
       expect(s.pendapatanRapatin(b), 0);
     });
 
-    test('verifikasi: cocok hanya bila nominal sama persis', () async {
+    test('terima sebagian: dibayar sebagian, QRIS sisa, lalu lunas', () async {
       final s = await _store();
-      for (final v in s.verifikasi) {
-        expect(v.cocok, v.nominalTransfer == v.booking.total);
-      }
+      final v = s.verifikasiMenunggu.first;
+      final sebagian = v.sisaTagihan ~/ 2 ~/ 1000 * 1000;
+      await s.terimaPembayaran(v, sebagian);
+      var b = s.booking(v.booking.code)!;
+      expect(b.status, BookingStatus.partiallyPaid);
+      expect(b.booking.paidAmount, sebagian);
+      expect(b.booking.topupAmount, isNull);
+      await s.terbitkanQrisSisa(b.booking.id);
+      b = s.booking(v.booking.code)!;
+      expect(b.booking.topupAmount, b.booking.totalAmount - sebagian);
+    });
+
+    test('nominal melebihi sisa ditolak', () async {
+      final s = await _store();
+      final v = s.verifikasiMenunggu.first;
+      expect(
+        () => s.terimaPembayaran(v, v.sisaTagihan + 1),
+        throwsA(isA<RuleViolation>()),
+      );
     });
   });
 

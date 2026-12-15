@@ -22,6 +22,9 @@ import '../features/mitra/mitra_uang_screens.dart';
 import '../features/mitra/partner_data.dart';
 import '../features/penyewa/booking_flow_screens.dart';
 import '../features/penyewa/edit_profil_screen.dart';
+import '../features/mitra/mitra_laporan_saya_screen.dart';
+import '../features/mitra/mitra_penalti_screen.dart';
+import '../features/penyewa/peringatan_screen.dart';
 import '../features/penyewa/kuitansi_screen.dart';
 import '../features/penyewa/payment_screens.dart';
 import '../features/penyewa/penyewa_shell.dart';
@@ -81,6 +84,7 @@ abstract final class Routes {
   static const ulasan = '/ulasan';
   static const mitraUlasan = '/mitra/ulasan';
   static const editProfil = '/akun/edit';
+  static const peringatan = '/akun/peringatan';
 
   /// Argumen: [Peran].
   static const bantuan = '/bantuan';
@@ -108,6 +112,8 @@ abstract final class Routes {
   static const mitraBuatPromo = '/mitra/promo/baru';
   static const mitraPendapatan = '/mitra/pendapatan';
   static const mitraLaporan = '/mitra/laporan';
+  static const mitraLaporanSaya = '/mitra/laporan-saya';
+  static const mitraPenalti = '/mitra/penalti';
   static const mitraEditProfil = '/mitra/akun/edit';
 }
 
@@ -459,6 +465,10 @@ GoRouter buildAppRouter({Listenable? refresh}) => GoRouter(
       builder: (_, _) => const EditProfilScreen(),
     ),
     GoRoute(
+      path: Routes.peringatan,
+      builder: (_, _) => const PeringatanScreen(),
+    ),
+    GoRoute(
       path: Routes.bantuan,
       builder: (_, s) => BantuanScreen(peran: _peranDari(s)),
     ),
@@ -536,6 +546,14 @@ GoRouter buildAppRouter({Listenable? refresh}) => GoRouter(
     GoRoute(
       path: Routes.mitraPendapatan,
       builder: (_, _) => const PendapatanScreen(),
+    ),
+    GoRoute(
+      path: Routes.mitraPenalti,
+      builder: (_, _) => const MitraPenaltiScreen(),
+    ),
+    GoRoute(
+      path: Routes.mitraLaporanSaya,
+      builder: (_, _) => const MitraLaporanSayaScreen(),
     ),
     GoRoute(
       path: Routes.mitraLaporan,

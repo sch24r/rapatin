@@ -72,6 +72,8 @@ insert into ctx select 'h2', tests.paid_booking(21, 10, 'h2')::text;
 update public.bookings set starts_at = now() - interval '20 minutes', ends_at = now() + interval '100 minutes' where id = pg_temp.b('h2');
 insert into ctx select 'd2', tests.as_user(tests.partner(1), format($q$select (public.open_dispute(%L, 'Tamu merusak kursi ruangan', array['dispute-evidence/k.jpg'])).id$q$, (select v from ctx where k='h2')));
 select is((select held_by_dispute from public.payouts where booking_id = pg_temp.b('h2')), false, 'laporan mitra tidak menahan dana');
+select throws_ok(format($q$select tests.call(%L, $x$select public.resolve_dispute(%L, 'warning')$x$)$q$, tests.admin(), (select v from ctx where k='d2')), 'await_response', 'admin menunggu tanggapan penyewa');
+select lives_ok(format($q$select tests.call(%L, $x$select public.respond_dispute(%L, 'Itu bukan ulah kami', array[]::text[])$x$)$q$, tests.renter(1), (select v from ctx where k='d2')), 'penyewa menanggapi laporan mitra');
 select throws_ok(format($q$select tests.call(%L, $x$select public.resolve_dispute(%L, 'full_refund')$x$)$q$, tests.admin(), (select v from ctx where k='d2')), 'invalid_outcome', 'laporan mitra tak bisa refund');
 select lives_ok(format($q$select tests.call(%L, $x$select public.resolve_dispute(%L, 'warning')$x$)$q$, tests.admin(), (select v from ctx where k='d2')), 'admin memberi peringatan');
 

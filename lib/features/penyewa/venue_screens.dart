@@ -156,7 +156,9 @@ class _DetailTempatScreenState extends State<DetailTempatScreen> {
                     const SizedBox(height: Gap.x8),
                     IconLine(
                       Icons.star_rounded,
-                      '${ratingText(v.rating)} · ${v.ratingCount} ulasan dari panitia',
+                      v.ratingCount == 0
+                          ? 'Baru · belum ada ulasan'
+                          : '${ratingText(v.rating)} · ${v.ratingCount} ulasan dari panitia',
                       color: AppColors.accent,
                       style: AppText.body,
                     ),

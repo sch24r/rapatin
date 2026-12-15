@@ -24,8 +24,15 @@ Sumber kebenaran: tabel `notifications` (`type`, `recipient_id`, `booking_id`, `
 | `event_reminder_partner` | mitra | 2 jam sebelum mulai (pasang tanda Reserved) | detail booking mitra |
 | `event_started` | penyewa | mulai acara; tombol "Laporkan Masalah" aktif | detail booking |
 | `no_show` | penyewa, mitra | toleransi 30 mnt lewat tanpa check-in | detail booking |
-| `dispute_opened` | mitra (bila penyewa melapor), admin | laporan masuk (mitra 24 jam menanggapi) | sengketa |
+| `dispute_opened` | mitra (laporan penyewa), penyewa (laporan mitra), admin | laporan masuk (mitra 24 jam menanggapi) | sengketa |
 | `dispute_resolved` | pelapor, pihak lain | admin memutuskan | sengketa |
+| `payment_partial` | penyewa | admin menerima nominal sebagian / mengoreksi nominal | detail booking |
+| `topup_issued` | penyewa | admin menerbitkan QRIS untuk sisa tagihan | pembayaran |
+| `dispute_responded` | admin | pihak lawan menanggapi sengketa | sengketa |
+| `dispute_overdue` | admin | tenggat tanggapan 24 jam lewat tanpa tanggapan | sengketa |
+| `refund_account_needed` | penyewa | admin menyetujui refund sengketa; isi rekening tujuan | detail booking |
+| `renter_warning` | penyewa | peringatan dicatat (laporan mitra terbukti / ganti rugi menunggak) | detail booking |
+| `damage_claim` | penyewa, mitra, admin | ganti rugi diputuskan / dibayar / diteruskan / dibebaskan / menunggak; bukti masuk (admin) | detail booking |
 | `payout_ready` / `payout_paid` | mitra | dana siap / ditransfer | pendapatan |
 | `venue_approved` / `venue_rejected` | mitra | verifikasi tempat | tempat |
 | `partner_penalty` | mitra | penalti dicatat | akun |

@@ -35,6 +35,7 @@ class BerandaPage extends StatelessWidget {
         s.tempatMenunggu.length +
         s.refundMenunggu.length +
         s.pencairanMenunggu.length +
+        s.sengketaPerluTindakan.length +
         s.chatPerluDibalas;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(8, 12, 8, 24),
@@ -119,6 +120,29 @@ class _QuickStats extends StatelessWidget {
         label: 'Pencairan\nke mitra',
         alert: _adaTerlambat(s.pencairanMenunggu.map((p) => p.tenggat)),
         onTap: () => context.go('/pencairan'),
+      ),
+      StatTile(
+        icon: LucideIcons300.shieldAlert,
+        value: '${s.sengketaTerbuka.length}',
+        label: 'Sengketa\nterbuka',
+        alert: _adaTerlambat(
+          s.sengketaTerbuka.map((x) => x.dispute.adminDeadline),
+        ),
+        onTap: () => context.go('/sengketa'),
+      ),
+      StatTile(
+        icon: LucideIcons300.receiptText,
+        value: '${s.gantiRugiMenunggu.length}',
+        label: 'Bukti ganti rugi\nmenunggu',
+        alert: s.gantiRugiMenunggu.isNotEmpty,
+        onTap: () => context.go('/sengketa'),
+      ),
+      StatTile(
+        icon: LucideIcons300.triangleAlert,
+        value: '${s.gantiRugiMenunggak.length}',
+        label: 'Ganti rugi\nmenunggak',
+        alert: s.gantiRugiMenunggak.isNotEmpty,
+        onTap: () => context.go('/sengketa'),
       ),
       StatTile(
         icon: LucideIcons300.messagesSquare,
@@ -489,21 +513,21 @@ class _BarisAntrian extends StatelessWidget {
                 Row(
                   children: [
                     Text(v.booking.code, style: AdminText.mono),
-                    if (!v.cocok) ...[
+                    if (v.booking.booking.paidAmount > 0) ...[
                       const SizedBox(width: 6),
                       const Tooltip(
-                        message: 'Nominal transfer tidak sama',
+                        message: 'Pelunasan sisa tagihan',
                         child: Icon(
-                          LucideIcons300.circleAlert,
+                          LucideIcons300.coins,
                           size: 14,
-                          color: AdminColors.danger,
+                          color: AdminColors.warning,
                         ),
                       ),
                     ],
                   ],
                 ),
                 Text(
-                  '${v.namaPenyewa} · ${rupiah(v.nominalTransfer)}',
+                  '${v.namaPenyewa} · tagihan ${rupiah(v.sisaTagihan)}',
                   style: AdminText.caption,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

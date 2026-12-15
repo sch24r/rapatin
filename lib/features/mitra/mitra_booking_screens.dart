@@ -151,7 +151,11 @@ class _BookingMasukTabState extends State<BookingMasukTab> {
     ('Perlu konfirmasi', {BookingStatus.pendingConfirmation}),
     (
       'Menunggu bayar',
-      {BookingStatus.awaitingPayment, BookingStatus.awaitingVerification},
+      {
+        BookingStatus.awaitingPayment,
+        BookingStatus.awaitingVerification,
+        BookingStatus.partiallyPaid,
+      },
     ),
     ('Lunas', {BookingStatus.paid}),
     (
@@ -420,7 +424,7 @@ class _MitraDetail extends StatelessWidget {
                 PriceRow('Pendapatan kotor', rupiah(price.gross)),
                 PriceRow(
                   'Fee Rapatin (flat)',
-                  '−${rupiah(BookingPolicy.partnerFee)}',
+                  '−${rupiah(price.partnerFee)}',
                   discount: true,
                 ),
                 const Padding(
@@ -566,9 +570,7 @@ class _MitraDetail extends StatelessWidget {
                   ? BannerTone.success
                   : BannerTone.warning,
               title: 'Laporanmu',
-              message: _myDispute!.status == DisputeStatus.resolved
-                  ? 'Dicatat admin: ${_myDispute!.outcome?.label ?? '-'}. Tidak ada dana yang berpindah.'
-                  : 'Laporan tercatat. Admin menindaklanjuti; dana tidak ditahan.',
+              message: _laporanMitra(_myDispute!),
             ),
           ],
           if (showDev) ...[
@@ -683,15 +685,20 @@ class _MitraDetail extends StatelessWidget {
           title: 'Laporkan masalah penyewa',
           hint: 'Mis. kerusakan, tamu melebihi kapasitas (min. 10 karakter)',
           action: 'Kirim laporan',
-          note: 'Laporan hanya dicatat admin sebagai catatan/peringatan. Tidak ada dana yang ditahan atau dipotong.',
+          note: 'Penyewa diberi tahu dan boleh menanggapi satu kali dalam 24 jam. Admin memutuskan: dicatat, peringatan, atau ganti rugi. Tidak ada dana booking yang ditahan.',
           minPhotos: BookingPolicy.disputeMinPhotos,
         ),
       );
       if (r == null || !context.mounted) return;
+      final minta = await showDialog<int?>(
+        context: context,
+        builder: (_) => const GantiRugiDialog(),
+      );
+      if (!context.mounted) return;
       await runAction(
         context,
-        () => deps.bookings.openDispute(b.id, r.text, r.files),
-        done: 'Laporan dicatat.',
+        () => deps.bookings.openDispute(b.id, r.text, r.files, damages: minta),
+        done: 'Laporan terkirim. Penyewa diberi tahu dan boleh menanggapi.',
       );
     },
     icon: const Icon(LucideIcons300.triangleAlert, size: 18),
@@ -721,6 +728,88 @@ class _MitraDetail extends StatelessWidget {
           : 'Booking dibatalkan.',
     );
   }
+}
+
+String _laporanMitra(Dispute d) {
+  final tanggapan = d.renterResponse != null
+      ? ' Tanggapan penyewa: "${d.renterResponse}".'
+      : '';
+  if (d.status != DisputeStatus.resolved) {
+    return 'Laporan terkirim. Penyewa menanggapi sebelum ${tanggalJam(d.partnerDeadline)}; '
+        'admin memutuskan setelahnya (final).$tanggapan';
+  }
+  final ganti = !d.hasDamages
+      ? ''
+      : d.damagesWaivedAt != null
+      ? ' Ganti rugi dibebaskan admin.'
+      : d.damagesForwardedAt != null
+      ? ' Ganti rugi ${rupiah(d.damagesAmount!)} sudah ditransfer ke rekeningmu.'
+      : d.damagesRemaining <= 0
+      ? ' Ganti rugi lunas; admin segera meneruskan.'
+      : ' Penyewa membayar ganti rugi ${rupiah(d.damagesAmount!)} sebelum ${tanggalJam(d.damagesDueAt!)}.';
+  return 'Diputuskan admin (final): ${d.outcome?.label ?? '-'}.$ganti$tanggapan';
+}
+
+/// Dialog opsional: nominal ganti rugi yang diminta mitra (kosong = tanpa).
+class GantiRugiDialog extends StatefulWidget {
+  const GantiRugiDialog({super.key});
+
+  @override
+  State<GantiRugiDialog> createState() => GantiRugiDialogState();
+}
+
+class GantiRugiDialogState extends State<GantiRugiDialog> {
+  final _c = TextEditingController();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  int? get _nilai => angkaDariTeks(_c.text);
+  bool get _sah =>
+      _c.text.trim().isEmpty ||
+      (_nilai != null && _nilai! > 0 && _nilai! <= BookingPolicy.maxDamages);
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Minta ganti rugi?'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Opsional, untuk kerusakan. Admin menetapkan nominal akhir (maks. sesuai permintaanmu). '
+          'Penyewa membayar lewat Rapatin dan dana diteruskan tanpa fee.',
+          style: AppText.body.muted,
+        ),
+        const SizedBox(height: Gap.x12),
+        TextField(
+          controller: _c,
+          keyboardType: TextInputType.number,
+          inputFormatters: const [RupiahInputFormatter()],
+          decoration: InputDecoration(
+            prefixText: 'Rp',
+            labelText: 'Nominal (maks. ${rupiah(BookingPolicy.maxDamages)})',
+          ),
+          onChanged: (_) => setState(() {}),
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context, null),
+        child: const Text('Tanpa ganti rugi'),
+      ),
+      FilledButton(
+        onPressed: _sah && _c.text.trim().isNotEmpty
+            ? () => Navigator.pop(context, _nilai)
+            : null,
+        child: const Text('Minta'),
+      ),
+    ],
+  );
 }
 
 class _DisputeSection extends StatelessWidget {

@@ -2,10 +2,12 @@ import '../../core/photo_store.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
 import '../../core/policy/booking_policy.dart';
+import '../../domain/booking.dart';
 import '../../domain/enums.dart';
 import '../admin_data.dart';
 import '../admin_store.dart';
@@ -28,8 +30,8 @@ class _SengketaPageState extends State<SengketaPage> {
   Sengketa? _pilih;
 
   List<Sengketa> _daftar(AdminStore s) => _filter == _Filter.terbuka
-      ? s.sengketaTerbuka
-      : (s.sengketa.where((x) => !x.terbuka).toList()..sort(
+      ? s.sengketaPerluTindakan
+      : (s.sengketa.where((x) => !x.perluTindakan).toList()..sort(
           (a, b) => (b.dispute.resolvedAt ?? b.dispute.openedAt).compareTo(
             a.dispute.resolvedAt ?? a.dispute.openedAt,
           ),
@@ -62,7 +64,7 @@ class _SengketaPageState extends State<SengketaPage> {
             title: 'Sengketa',
             subtitle:
                 'Mitra menanggapi ${BookingPolicy.disputePartnerRespondHours} jam, admin memutuskan '
-                '${BookingPolicy.disputeAdminDecideHours} jam sejak laporan. Laporan mitra hanya dicatat.',
+                '${BookingPolicy.disputeAdminDecideHours} jam sejak laporan. Laporan mitra: dicatat, peringatan, atau ganti rugi.',
           ),
           BarisRingkas(
             kartu: [
@@ -82,6 +84,18 @@ class _SengketaPageState extends State<SengketaPage> {
                 'Lewat tenggat keputusan',
                 bahaya: terlambat > 0,
               ),
+              KartuRingkas(
+                LucideIcons300.receiptText,
+                '${store.gantiRugiMenunggu.length}',
+                'Bukti ganti rugi menunggu',
+                bahaya: store.gantiRugiMenunggu.isNotEmpty,
+              ),
+              KartuRingkas(
+                LucideIcons300.userX,
+                '${store.gantiRugiMenunggak.length}',
+                'Ganti rugi menunggak',
+                bahaya: store.gantiRugiMenunggak.isNotEmpty,
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -98,7 +112,10 @@ class _SengketaPageState extends State<SengketaPage> {
                   children: [
                     SegmenPil<_Filter>(
                       pilihan: [
-                        (_Filter.terbuka, 'Terbuka · ${terbuka.length}'),
+                        (
+                          _Filter.terbuka,
+                          'Perlu tindakan · ${store.sengketaPerluTindakan.length}',
+                        ),
                         (_Filter.selesai, 'Selesai'),
                       ],
                       nilai: _filter,
@@ -113,7 +130,7 @@ class _SengketaPageState extends State<SengketaPage> {
                           ? KosongState(
                               icon: LucideIcons300.circleCheck,
                               judul: _filter == _Filter.terbuka
-                                  ? 'Tidak ada sengketa terbuka'
+                                  ? 'Tidak ada sengketa yang perlu ditindak'
                                   : 'Belum ada sengketa selesai',
                               pesan: 'Laporan masalah dari penyewa atau mitra muncul di sini.',
                             )
@@ -167,6 +184,18 @@ class _Item extends StatelessWidget {
           const Spacer(),
           if (s.terbuka)
             SlaPill(tenggat: s.dispute.adminDeadline)
+          else if (s.menungguVerifikasiGantiRugi)
+            const Pill(
+              'Bukti menunggu',
+              fg: AdminColors.warning,
+              bg: AdminColors.warningSoft,
+            )
+          else if (s.gantiRugiMenunggak)
+            const Pill(
+              'Menunggak',
+              fg: AdminColors.danger,
+              bg: AdminColors.dangerSoft,
+            )
           else
             Pill(
               s.dispute.outcome?.label ?? 'Selesai',
@@ -204,6 +233,7 @@ class _DetailState extends State<_Detail> {
   late DisputeOutcome _hasil = _pilihan.first;
   final _sebagian = TextEditingController();
   final _catatan = TextEditingController();
+  final _gantiRugi = TextEditingController();
   String? _galat;
 
   bool get _dariPenyewa => widget.s.dispute.reporterRole == UserRole.renter;
@@ -214,7 +244,11 @@ class _DetailState extends State<_Detail> {
           DisputeOutcome.fullRefund,
           DisputeOutcome.partialRefund,
         ]
-      : const [DisputeOutcome.noted, DisputeOutcome.warning];
+      : const [
+          DisputeOutcome.noted,
+          DisputeOutcome.warning,
+          DisputeOutcome.damages,
+        ];
 
   /// Bagian bersih mitra: batas refund sebagian.
   int get _bersih {
@@ -230,10 +264,21 @@ class _DetailState extends State<_Detail> {
   void dispose() {
     _sebagian.dispose();
     _catatan.dispose();
+    _gantiRugi.dispose();
     super.dispose();
   }
 
   Future<void> _putuskan() async {
+    final d = widget.s.dispute;
+    if (d.reporterRole == UserRole.renter &&
+        d.partnerRespondedAt == null &&
+        !DateTime.now().isAfter(d.partnerDeadline)) {
+      setState(
+        () => _galat =
+            'Tunggu mitra menanggapi atau tenggat ${tanggalJam(d.partnerDeadline)} lewat.',
+      );
+      return;
+    }
     int? sebagian;
     if (_hasil == DisputeOutcome.partialRefund) {
       sebagian = angkaDariTeks(_sebagian.text);
@@ -242,6 +287,15 @@ class _DetailState extends State<_Detail> {
           () => _galat =
               'Isi nominal 1–${rupiah(_bersih)} (maks. bagian bersih mitra).',
         );
+        return;
+      }
+    }
+    int? gantiRugi;
+    if (_hasil == DisputeOutcome.damages) {
+      gantiRugi = angkaDariTeks(_gantiRugi.text);
+      final maks = d.damagesRequested ?? BookingPolicy.maxDamages;
+      if (gantiRugi == null || gantiRugi <= 0 || gantiRugi > maks) {
+        setState(() => _galat = 'Isi ganti rugi 1–${rupiah(maks)}.');
         return;
       }
     }
@@ -258,6 +312,7 @@ class _DetailState extends State<_Detail> {
         _hasil,
         sebagian: sebagian,
         catatan: _catatan.text.trim(),
+        gantiRugi: gantiRugi,
       ),
       sukses:
           'Keputusan ${widget.s.booking.code} dicatat. Kedua pihak diberi tahu.',
@@ -310,17 +365,43 @@ class _DetailState extends State<_Detail> {
           isi: d.description,
           bukti: d.evidencePaths,
         ),
+        if (!s.terbuka &&
+            b.cancellation != null &&
+            b.cancellation!.hasRefund) ...[
+          const SizedBox(height: 12),
+          _PetunjukRefund(booking: b),
+        ],
         const SizedBox(height: 12),
-        _Blok(
-          judul: 'Tanggapan mitra',
-          isi:
-              d.partnerResponse ??
-              (_dariPenyewa
-                  ? 'Belum menanggapi (batas ${tanggalJam(d.partnerDeadline)}). '
-                        'Bila diam, keputusan diambil dari bukti penyewa.'
-                  : 'Laporan dari mitra tidak perlu ditanggapi.'),
-          bukti: d.partnerEvidencePaths,
-        ),
+        if (_dariPenyewa)
+          _Blok(
+            judul: 'Tanggapan mitra',
+            isi:
+                d.partnerResponse ??
+                'Belum menanggapi (batas ${tanggalJam(d.partnerDeadline)}). '
+                    'Bila diam, keputusan diambil dari bukti penyewa.',
+            bukti: d.partnerEvidencePaths,
+          )
+        else ...[
+          _Blok(
+            judul: 'Tanggapan penyewa',
+            isi:
+                d.renterResponse ??
+                'Belum menanggapi (batas ${tanggalJam(d.partnerDeadline)}). '
+                    'Bila diam, keputusan diambil dari bukti mitra.',
+            bukti: d.renterEvidencePaths,
+          ),
+          if (d.damagesRequested != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Mitra meminta ganti rugi ${rupiah(d.damagesRequested!)}.',
+              style: AdminText.caption,
+            ),
+          ],
+        ],
+        if (d.hasDamages) ...[
+          const SizedBox(height: 16),
+          _PanelGantiRugi(s: s),
+        ],
         const SizedBox(height: 20),
         Wrap(
           spacing: 32,
@@ -331,6 +412,12 @@ class _DetailState extends State<_Detail> {
             InfoItem('Penyewa', '${b.renterName} · ${b.organizationName}'),
             InfoItem('Total dibayar', rupiah(b.total)),
             InfoItem('Bagian bersih mitra', rupiah(_bersih)),
+            InfoItem(
+              'Peringatan penyewa',
+              store.penyewaBermasalah(b.booking.renterId)
+                  ? '${store.peringatanPenyewa(b.booking.renterId)} · penyewa bermasalah'
+                  : '${store.peringatanPenyewa(b.booking.renterId)}',
+            ),
             InfoItem(
               'Penalti mitra',
               penalti >= AdminPolicy.penaltyWarning
@@ -350,6 +437,19 @@ class _DetailState extends State<_Detail> {
             nilai: _hasil,
             onChanged: (o) => setState(() => _hasil = o),
           ),
+          if (_hasil == DisputeOutcome.damages) ...[
+            const SizedBox(height: 12),
+            TextField(
+              controller: _gantiRugi,
+              keyboardType: TextInputType.number,
+              inputFormatters: const [RupiahInputFormatter()],
+              decoration: InputDecoration(
+                prefixText: 'Rp',
+                labelText:
+                    'Nominal ganti rugi (maks. ${rupiah(d.damagesRequested ?? BookingPolicy.maxDamages)})',
+              ),
+            ),
+          ],
           if (_hasil == DisputeOutcome.partialRefund) ...[
             const SizedBox(height: 12),
             TextField(
@@ -385,6 +485,7 @@ class _DetailState extends State<_Detail> {
             DisputeOutcome.partialRefund => 'Refund diambil dari bagian bersih mitra; sisanya dicairkan. Mitra mendapat 1 penalti.',
             DisputeOutcome.noted => 'Hanya dicatat. Tidak ada uang bergerak.',
             DisputeOutcome.warning => 'Dicatat dan peringatan dikirim ke penyewa. Tidak ada uang bergerak.',
+            DisputeOutcome.damages => 'Penyewa diminta membayar ganti rugi lewat QRIS, lalu diteruskan ke mitra, dan mendapat 1 peringatan.',
           }, style: AdminText.caption),
         ],
       ],
@@ -468,4 +569,233 @@ class _Blok extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Ganti rugi dari keputusan sengketa: verifikasi bukti bayar penyewa, teruskan
+/// ke mitra, atau bebaskan (admin). Tenggat 3 hari; lewat = blokir booking baru.
+class _PanelGantiRugi extends StatefulWidget {
+  const _PanelGantiRugi({required this.s});
+  final Sengketa s;
+
+  @override
+  State<_PanelGantiRugi> createState() => _PanelGantiRugiState();
+}
+
+class _PanelGantiRugiState extends State<_PanelGantiRugi> {
+  final _nominal = TextEditingController();
+  final _alasan = TextEditingController();
+  final _ref = TextEditingController();
+  final _bebas = TextEditingController();
+  String? _galat;
+
+  @override
+  void dispose() {
+    _nominal.dispose();
+    _alasan.dispose();
+    _ref.dispose();
+    _bebas.dispose();
+    super.dispose();
+  }
+
+  Future<void> _jalan(Future<void> Function(AdminStore) aksi, String ok) async {
+    final store = context.read<AdminStore>();
+    await jalankanAksi(context, () => aksi(store), sukses: ok);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s;
+    final d = s.dispute;
+    final store = context.watch<AdminStore>();
+    // Sengketa diambil ulang dari store supaya status terbaru tampil.
+    final b =
+        store.bookings
+            .where((x) => x.booking.id == s.booking.booking.id)
+            .firstOrNull ??
+        s.booking;
+    final terkini = b.disputes.where((x) => x.id == d.id).firstOrNull ?? d;
+    final bukti = b.damagesPayments.where((p) => p.disputeId == d.id).toList();
+    final menunggu = bukti
+        .where((p) => p.status == PaymentStatus.pending)
+        .firstOrNull;
+    final status = terkini.damagesWaivedAt != null
+        ? 'Dibebaskan'
+        : terkini.damagesRemaining <= 0
+        ? (terkini.damagesForwardedAt != null
+              ? 'Lunas · diteruskan ke mitra'
+              : 'Lunas · belum diteruskan')
+        : terkini.damagesOverdueAt != null
+        ? 'Menunggak · penyewa diblokir booking baru'
+        : 'Menunggu pembayaran';
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        border: Border.all(color: AdminColors.line),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Ganti rugi · $status', style: AdminText.panelTitle),
+          const SizedBox(height: 6),
+          Text(
+            '${rupiah(terkini.damagesPaid)} dari ${rupiah(terkini.damagesAmount!)} · '
+            'tenggat ${tanggalJam(terkini.damagesDueAt!)}',
+            style: AdminText.caption,
+          ),
+          if (menunggu != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Bukti dari ${menunggu.senderAccountName} (${menunggu.senderBank}) menunggu verifikasi.',
+              style: AdminText.body,
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _nominal,
+              keyboardType: TextInputType.number,
+              inputFormatters: const [RupiahInputFormatter()],
+              decoration: InputDecoration(
+                prefixText: 'Rp',
+                labelText:
+                    'Nominal masuk (maks. ${rupiah(terkini.damagesRemaining)})',
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _alasan,
+              decoration: const InputDecoration(
+                labelText: 'Alasan (bila ditolak)',
+              ),
+            ),
+            if (_galat != null)
+              Text(
+                _galat!,
+                style: AdminText.caption.copyWith(color: AdminColors.danger),
+              ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                InkButton(
+                  label: 'Terima',
+                  onPressed: () {
+                    final n = angkaDariTeks(_nominal.text);
+                    if (n == null || n <= 0 || n > terkini.damagesRemaining) {
+                      setState(
+                        () => _galat =
+                            'Isi nominal 1–${rupiah(terkini.damagesRemaining)}.',
+                      );
+                      return;
+                    }
+                    setState(() => _galat = null);
+                    _jalan(
+                      (st) => st.terimaGantiRugi(menunggu, n),
+                      'Pembayaran ganti rugi diterima.',
+                    );
+                  },
+                ),
+                const SizedBox(width: 8),
+                InkButton(
+                  label: 'Tolak',
+                  onPressed: () {
+                    if (_alasan.text.trim().isEmpty) {
+                      setState(() => _galat = 'Isi alasan penolakan.');
+                      return;
+                    }
+                    setState(() => _galat = null);
+                    _jalan(
+                      (st) => st.tolakGantiRugi(menunggu, _alasan.text.trim()),
+                      'Bukti ditolak.',
+                    );
+                  },
+                ),
+              ],
+            ),
+          ],
+          if (terkini.damagesWaivedAt == null &&
+              terkini.damagesRemaining <= 0 &&
+              terkini.damagesForwardedAt == null) ...[
+            const SizedBox(height: 12),
+            TextField(
+              controller: _ref,
+              decoration: const InputDecoration(
+                labelText: 'Referensi transfer ke mitra',
+              ),
+            ),
+            const SizedBox(height: 8),
+            InkButton(
+              label: 'Teruskan ke mitra (tanpa fee)',
+              onPressed: () {
+                if (_ref.text.trim().length < 4) {
+                  setState(() => _galat = 'Isi referensi transfer.');
+                  return;
+                }
+                _jalan(
+                  (st) => st.teruskanGantiRugi(s, _ref.text.trim()),
+                  'Ganti rugi diteruskan ke mitra.',
+                );
+              },
+            ),
+          ],
+          if (!terkini.damagesSettled) ...[
+            const SizedBox(height: 12),
+            TextField(
+              controller: _bebas,
+              decoration: const InputDecoration(labelText: 'Alasan pembebasan'),
+            ),
+            const SizedBox(height: 8),
+            InkButton(
+              label: 'Bebaskan ganti rugi',
+              onPressed: () {
+                if (_bebas.text.trim().isEmpty) {
+                  setState(() => _galat = 'Isi alasan pembebasan.');
+                  return;
+                }
+                _jalan(
+                  (st) => st.bebaskanGantiRugi(s, _bebas.text.trim()),
+                  'Ganti rugi dibebaskan.',
+                );
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Refund dari keputusan sengketa dijalankan di halaman Refund (dua langkah:
+/// penyewa mengisi rekening, lalu admin mentransfer dan mencatat referensi).
+class _PetunjukRefund extends StatelessWidget {
+  const _PetunjukRefund({required this.booking});
+  final BookingView booking;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = booking.cancellation!;
+    final selesai = c.status == RefundStatus.done;
+    final butuhRekening = (c.refundAccountNumber ?? '').isEmpty;
+    final pesan = selesai
+        ? 'Refund ${rupiah(c.refundAmount)} sudah ditransfer (ref. ${c.transferReference ?? '-'}).'
+        : butuhRekening
+        ? 'Refund ${rupiah(c.refundAmount)} menunggu penyewa mengisi rekening tujuan.'
+        : 'Rekening penyewa sudah ada. Transfer ${rupiah(c.refundAmount)} dan catat referensinya di halaman Refund.';
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        border: Border.all(color: AdminColors.line),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          Expanded(child: Text(pesan, style: AdminText.body)),
+          if (!selesai)
+            GhostButton(
+              label: 'Buka Refund',
+              icon: LucideIcons300.arrowRight,
+              onPressed: () => context.go('/refund'),
+            ),
+        ],
+      ),
+    );
+  }
 }

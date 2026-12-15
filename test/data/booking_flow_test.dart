@@ -69,7 +69,6 @@ void main() {
         id,
         PaymentProofInput(
           bytes: Uint8List.fromList(List.generate(64, (i) => i * 3 % 251)),
-          transferredAmount: v.booking.totalAmount,
           senderBank: 'BCA',
           senderAccountName: 'Penyewa Uji',
         ),
@@ -83,7 +82,14 @@ void main() {
           .firstWhere((b) => b.booking.id == id)
           .payments
           .single;
-      await d.admin.verifyPayment(bayar.id, accept: true);
+      await d.admin.verifyPayment(
+        bayar.id,
+        accept: true,
+        amount: snap.bookings
+            .firstWhere((b) => b.booking.id == id)
+            .booking
+            .totalAmount,
+      );
 
       await d.auth.signOut();
       await masuk('penyewa1@rapatin.id');
@@ -102,12 +108,10 @@ void main() {
     await d.auth.signOut();
     await masuk('penyewa1@rapatin.id');
     final bytes = Uint8List.fromList(List.generate(64, (i) => (i * 7) % 251));
-    final v = await d.bookings.byId(a);
     await d.bookings.submitProof(
       a,
       PaymentProofInput(
         bytes: bytes,
-        transferredAmount: v.booking.totalAmount,
         senderBank: 'BCA',
         senderAccountName: 'Penyewa Uji',
       ),
@@ -137,13 +141,11 @@ void main() {
     await d.bookings.respond(b2, accept: true);
     await d.auth.signOut();
     await masuk('penyewa1@rapatin.id');
-    final v2 = await d.bookings.byId(b2);
     expect(
       d.bookings.submitProof(
         b2,
         PaymentProofInput(
           bytes: bytes,
-          transferredAmount: v2.booking.totalAmount,
           senderBank: 'BCA',
           senderAccountName: 'Penyewa Uji',
         ),
@@ -167,12 +169,10 @@ void main() {
     await d.bookings.respond(id, accept: true);
     await d.auth.signOut();
     await masuk('penyewa1@rapatin.id');
-    final v = await d.bookings.byId(id);
     await d.bookings.submitProof(
       id,
       PaymentProofInput(
         bytes: Uint8List.fromList(List.generate(64, (i) => i * 5 % 251)),
-        transferredAmount: v.booking.totalAmount,
         senderBank: 'BCA',
         senderAccountName: 'Penyewa Uji',
       ),

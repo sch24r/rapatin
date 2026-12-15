@@ -27,6 +27,12 @@ abstract class Booking with _$Booking {
     @Default(3000) int serviceFee,
     @Default(0) int uniqueCode,
     required int totalAmount,
+
+    /// Total nominal valid yang sudah masuk (ditetapkan admin per bukti).
+    @Default(0) int paidAmount,
+
+    /// Nominal QRIS sisa yang diterbitkan admin; null = belum diterbitkan.
+    int? topupAmount,
     required DateTime createdAt,
     @Default(BookingStatus.pendingConfirmation) BookingStatus status,
     String? promoId,
@@ -56,6 +62,9 @@ abstract class Booking with _$Booking {
   int get durationMinutes => endsAt.difference(startsAt).inMinutes;
   double get durationHours => durationMinutes / 60;
 
+  /// Sisa tagihan yang belum dibayar.
+  int get remainingAmount => (totalAmount - paidAmount).clamp(0, totalAmount);
+
   PriceBreakdown get price => PriceBreakdown(
     roomFee: roomFee,
     minOrderTotal: minOrderTotal,
@@ -71,7 +80,9 @@ abstract class Payment with _$Payment {
     required String bookingId,
     required String proofPath,
     required String proofHash,
-    required int transferredAmount,
+
+    /// Nominal yang ditetapkan admin saat verifikasi (null sampai diverifikasi).
+    int? confirmedAmount,
     required String senderBank,
     required String senderAccountName,
     @Default(PaymentStatus.pending) PaymentStatus status,
@@ -79,6 +90,9 @@ abstract class Payment with _$Payment {
     String? adminId,
     required DateTime uploadedAt,
     DateTime? verifiedAt,
+
+    /// Terisi bila pembayaran ini untuk ganti rugi sengketa (bukan booking).
+    String? disputeId,
   }) = _Payment;
 
   factory Payment.fromJson(Map<String, dynamic> json) =>
@@ -184,6 +198,19 @@ abstract class Dispute with _$Dispute {
     String? partnerResponse,
     @Default([]) List<String> partnerEvidencePaths,
     DateTime? partnerRespondedAt,
+    @Default(false) bool respondOverdue,
+    String? renterResponse,
+    @Default([]) List<String> renterEvidencePaths,
+    DateTime? renterRespondedAt,
+    int? damagesRequested,
+    int? damagesAmount,
+    @Default(0) int damagesPaid,
+    DateTime? damagesDueAt,
+    DateTime? damagesOverdueAt,
+    DateTime? damagesWaivedAt,
+    String? damagesWaiveReason,
+    DateTime? damagesForwardedAt,
+    String? damagesForwardReference,
     DisputeOutcome? outcome,
     int? partialRefundAmount,
     String? adminNote,
@@ -194,6 +221,18 @@ abstract class Dispute with _$Dispute {
 
   factory Dispute.fromJson(Map<String, dynamic> json) =>
       _$DisputeFromJson(json);
+
+  bool get isPartnerReport => reporterRole == UserRole.partner;
+
+  /// Ganti rugi diputuskan admin.
+  bool get hasDamages => damagesAmount != null;
+  int get damagesRemaining => (damagesAmount ?? 0) - damagesPaid;
+  bool get damagesSettled =>
+      hasDamages && (damagesRemaining <= 0 || damagesWaivedAt != null);
+
+  /// Penyewa diblokir booking baru: tenggakan lewat tenggat dan belum lunas/dibebaskan.
+  bool get blocksRenter =>
+      hasDamages && damagesOverdueAt != null && !damagesSettled;
 
   DateTime get partnerDeadline => BookingRules.disputePartnerDeadline(openedAt);
   DateTime get adminDeadline => BookingRules.disputeAdminDeadline(openedAt);
@@ -216,6 +255,27 @@ abstract class RescheduleRequest with _$RescheduleRequest {
 
   factory RescheduleRequest.fromJson(Map<String, dynamic> json) =>
       _$RescheduleRequestFromJson(json);
+}
+
+@freezed
+abstract class RenterWarning with _$RenterWarning {
+  const factory RenterWarning({
+    required String id,
+    required String renterId,
+    required String bookingId,
+    String? disputeId,
+    required RenterWarningReason reason,
+    required DateTime createdAt,
+  }) = _RenterWarning;
+
+  factory RenterWarning.fromJson(Map<String, dynamic> json) =>
+      _$RenterWarningFromJson(json);
+}
+
+/// Peringatan dihitung per kasus: dua catatan dari satu sengketa (ganti rugi
+/// diputuskan, lalu tak dibayar) hanya menyumbang satu ke ambang "bermasalah".
+extension RenterWarningKasus on Iterable<RenterWarning> {
+  int get kasus => {for (final w in this) w.disputeId ?? w.id}.length;
 }
 
 @freezed
@@ -244,6 +304,9 @@ abstract class BookingView with _$BookingView {
     required String renterName,
     required String organizationName,
     @Default([]) List<Payment> payments,
+
+    /// Pembayaran ganti rugi sengketa (terpisah dari pembayaran booking).
+    @Default([]) List<Payment> damagesPayments,
     Cancellation? cancellation,
     Payout? payout,
     @Default([]) List<Dispute> disputes,

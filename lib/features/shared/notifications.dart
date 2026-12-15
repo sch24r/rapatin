@@ -22,6 +22,7 @@ import '../../widgets/toast.dart';
         (icon: LucideIcons300.inbox, tone: AppColors.primary),
       NotificationType.bookingAccepted ||
       NotificationType.bookingPaid ||
+      NotificationType.disputeResponded ||
       NotificationType.refundDone ||
       NotificationType.venueApproved ||
       NotificationType.rescheduleApproved ||
@@ -48,6 +49,20 @@ import '../../widgets/toast.dart';
       NotificationType.eventReminderPartner ||
       NotificationType.eventStarted => (
         icon: LucideIcons300.bell,
+        tone: AppColors.warning,
+      ),
+      NotificationType.paymentPartial || NotificationType.topupIssued => (
+        icon: LucideIcons300.coins,
+        tone: AppColors.warning,
+      ),
+      NotificationType.disputeOverdue ||
+      NotificationType.renterWarning ||
+      NotificationType.damageClaim => (
+        icon: LucideIcons300.shieldAlert,
+        tone: AppColors.danger,
+      ),
+      NotificationType.refundAccountNeeded => (
+        icon: LucideIcons300.undo2,
         tone: AppColors.warning,
       ),
       NotificationType.proofReceived => (

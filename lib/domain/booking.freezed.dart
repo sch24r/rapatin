@@ -16,7 +16,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Booking {
 
- String get id; String get code; String get renterId; String get organizationId; String get roomId; String get venueId; String get eventName; DateTime get startsAt; DateTime get endsAt; int get guestCount; int get roomFee; int get minOrderTotal; int get discount; int get serviceFee; int get uniqueCode; int get totalAmount; DateTime get createdAt; BookingStatus get status; String? get promoId; String? get notes; RejectReason? get rejectReason; DateTime? get acceptedAt; DateTime get responseDeadline; DateTime? get paymentDeadline;/// Sisa waktu bayar (detik) yang dibekukan saat bukti menunggu verifikasi.
+ String get id; String get code; String get renterId; String get organizationId; String get roomId; String get venueId; String get eventName; DateTime get startsAt; DateTime get endsAt; int get guestCount; int get roomFee; int get minOrderTotal; int get discount; int get serviceFee; int get uniqueCode; int get totalAmount;/// Total nominal valid yang sudah masuk (ditetapkan admin per bukti).
+ int get paidAmount;/// Nominal QRIS sisa yang diterbitkan admin; null = belum diterbitkan.
+ int? get topupAmount; DateTime get createdAt; BookingStatus get status; String? get promoId; String? get notes; RejectReason? get rejectReason; DateTime? get acceptedAt; DateTime get responseDeadline; DateTime? get paymentDeadline;/// Sisa waktu bayar (detik) yang dibekukan saat bukti menunggu verifikasi.
  int? get paymentPausedRemainingSeconds; DateTime? get reuploadDeadline; int get reuploadCount; DateTime? get paidAt; DateTime? get cancelDeadline; DateTime? get checkedInAt; DateTime? get completedAt; int get rescheduleCount; CancelledBy? get cancelledBy; String? get cancelReason; DateTime? get cancelledAt;
 /// Create a copy of Booking
 /// with the given fields replaced by the non-null parameter values.
@@ -31,20 +33,20 @@ $BookingCopyWith<Booking> get copyWith => _$BookingCopyWithImpl<Booking>(this as
 @override
 bool operator ==(Object other) {
   final _this = this as Booking;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Booking&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.code, _this.code) || other.code == _this.code)&&(identical(other.renterId, _this.renterId) || other.renterId == _this.renterId)&&(identical(other.organizationId, _this.organizationId) || other.organizationId == _this.organizationId)&&(identical(other.roomId, _this.roomId) || other.roomId == _this.roomId)&&(identical(other.venueId, _this.venueId) || other.venueId == _this.venueId)&&(identical(other.eventName, _this.eventName) || other.eventName == _this.eventName)&&(identical(other.startsAt, _this.startsAt) || other.startsAt == _this.startsAt)&&(identical(other.endsAt, _this.endsAt) || other.endsAt == _this.endsAt)&&(identical(other.guestCount, _this.guestCount) || other.guestCount == _this.guestCount)&&(identical(other.roomFee, _this.roomFee) || other.roomFee == _this.roomFee)&&(identical(other.minOrderTotal, _this.minOrderTotal) || other.minOrderTotal == _this.minOrderTotal)&&(identical(other.discount, _this.discount) || other.discount == _this.discount)&&(identical(other.serviceFee, _this.serviceFee) || other.serviceFee == _this.serviceFee)&&(identical(other.uniqueCode, _this.uniqueCode) || other.uniqueCode == _this.uniqueCode)&&(identical(other.totalAmount, _this.totalAmount) || other.totalAmount == _this.totalAmount)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.promoId, _this.promoId) || other.promoId == _this.promoId)&&(identical(other.notes, _this.notes) || other.notes == _this.notes)&&(identical(other.rejectReason, _this.rejectReason) || other.rejectReason == _this.rejectReason)&&(identical(other.acceptedAt, _this.acceptedAt) || other.acceptedAt == _this.acceptedAt)&&(identical(other.responseDeadline, _this.responseDeadline) || other.responseDeadline == _this.responseDeadline)&&(identical(other.paymentDeadline, _this.paymentDeadline) || other.paymentDeadline == _this.paymentDeadline)&&(identical(other.paymentPausedRemainingSeconds, _this.paymentPausedRemainingSeconds) || other.paymentPausedRemainingSeconds == _this.paymentPausedRemainingSeconds)&&(identical(other.reuploadDeadline, _this.reuploadDeadline) || other.reuploadDeadline == _this.reuploadDeadline)&&(identical(other.reuploadCount, _this.reuploadCount) || other.reuploadCount == _this.reuploadCount)&&(identical(other.paidAt, _this.paidAt) || other.paidAt == _this.paidAt)&&(identical(other.cancelDeadline, _this.cancelDeadline) || other.cancelDeadline == _this.cancelDeadline)&&(identical(other.checkedInAt, _this.checkedInAt) || other.checkedInAt == _this.checkedInAt)&&(identical(other.completedAt, _this.completedAt) || other.completedAt == _this.completedAt)&&(identical(other.rescheduleCount, _this.rescheduleCount) || other.rescheduleCount == _this.rescheduleCount)&&(identical(other.cancelledBy, _this.cancelledBy) || other.cancelledBy == _this.cancelledBy)&&(identical(other.cancelReason, _this.cancelReason) || other.cancelReason == _this.cancelReason)&&(identical(other.cancelledAt, _this.cancelledAt) || other.cancelledAt == _this.cancelledAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Booking&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.code, _this.code) || other.code == _this.code)&&(identical(other.renterId, _this.renterId) || other.renterId == _this.renterId)&&(identical(other.organizationId, _this.organizationId) || other.organizationId == _this.organizationId)&&(identical(other.roomId, _this.roomId) || other.roomId == _this.roomId)&&(identical(other.venueId, _this.venueId) || other.venueId == _this.venueId)&&(identical(other.eventName, _this.eventName) || other.eventName == _this.eventName)&&(identical(other.startsAt, _this.startsAt) || other.startsAt == _this.startsAt)&&(identical(other.endsAt, _this.endsAt) || other.endsAt == _this.endsAt)&&(identical(other.guestCount, _this.guestCount) || other.guestCount == _this.guestCount)&&(identical(other.roomFee, _this.roomFee) || other.roomFee == _this.roomFee)&&(identical(other.minOrderTotal, _this.minOrderTotal) || other.minOrderTotal == _this.minOrderTotal)&&(identical(other.discount, _this.discount) || other.discount == _this.discount)&&(identical(other.serviceFee, _this.serviceFee) || other.serviceFee == _this.serviceFee)&&(identical(other.uniqueCode, _this.uniqueCode) || other.uniqueCode == _this.uniqueCode)&&(identical(other.totalAmount, _this.totalAmount) || other.totalAmount == _this.totalAmount)&&(identical(other.paidAmount, _this.paidAmount) || other.paidAmount == _this.paidAmount)&&(identical(other.topupAmount, _this.topupAmount) || other.topupAmount == _this.topupAmount)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.promoId, _this.promoId) || other.promoId == _this.promoId)&&(identical(other.notes, _this.notes) || other.notes == _this.notes)&&(identical(other.rejectReason, _this.rejectReason) || other.rejectReason == _this.rejectReason)&&(identical(other.acceptedAt, _this.acceptedAt) || other.acceptedAt == _this.acceptedAt)&&(identical(other.responseDeadline, _this.responseDeadline) || other.responseDeadline == _this.responseDeadline)&&(identical(other.paymentDeadline, _this.paymentDeadline) || other.paymentDeadline == _this.paymentDeadline)&&(identical(other.paymentPausedRemainingSeconds, _this.paymentPausedRemainingSeconds) || other.paymentPausedRemainingSeconds == _this.paymentPausedRemainingSeconds)&&(identical(other.reuploadDeadline, _this.reuploadDeadline) || other.reuploadDeadline == _this.reuploadDeadline)&&(identical(other.reuploadCount, _this.reuploadCount) || other.reuploadCount == _this.reuploadCount)&&(identical(other.paidAt, _this.paidAt) || other.paidAt == _this.paidAt)&&(identical(other.cancelDeadline, _this.cancelDeadline) || other.cancelDeadline == _this.cancelDeadline)&&(identical(other.checkedInAt, _this.checkedInAt) || other.checkedInAt == _this.checkedInAt)&&(identical(other.completedAt, _this.completedAt) || other.completedAt == _this.completedAt)&&(identical(other.rescheduleCount, _this.rescheduleCount) || other.rescheduleCount == _this.rescheduleCount)&&(identical(other.cancelledBy, _this.cancelledBy) || other.cancelledBy == _this.cancelledBy)&&(identical(other.cancelReason, _this.cancelReason) || other.cancelReason == _this.cancelReason)&&(identical(other.cancelledAt, _this.cancelledAt) || other.cancelledAt == _this.cancelledAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as Booking;
-  return Object.hashAll([runtimeType,_this.id,_this.code,_this.renterId,_this.organizationId,_this.roomId,_this.venueId,_this.eventName,_this.startsAt,_this.endsAt,_this.guestCount,_this.roomFee,_this.minOrderTotal,_this.discount,_this.serviceFee,_this.uniqueCode,_this.totalAmount,_this.createdAt,_this.status,_this.promoId,_this.notes,_this.rejectReason,_this.acceptedAt,_this.responseDeadline,_this.paymentDeadline,_this.paymentPausedRemainingSeconds,_this.reuploadDeadline,_this.reuploadCount,_this.paidAt,_this.cancelDeadline,_this.checkedInAt,_this.completedAt,_this.rescheduleCount,_this.cancelledBy,_this.cancelReason,_this.cancelledAt]);
+  return Object.hashAll([runtimeType,_this.id,_this.code,_this.renterId,_this.organizationId,_this.roomId,_this.venueId,_this.eventName,_this.startsAt,_this.endsAt,_this.guestCount,_this.roomFee,_this.minOrderTotal,_this.discount,_this.serviceFee,_this.uniqueCode,_this.totalAmount,_this.paidAmount,_this.topupAmount,_this.createdAt,_this.status,_this.promoId,_this.notes,_this.rejectReason,_this.acceptedAt,_this.responseDeadline,_this.paymentDeadline,_this.paymentPausedRemainingSeconds,_this.reuploadDeadline,_this.reuploadCount,_this.paidAt,_this.cancelDeadline,_this.checkedInAt,_this.completedAt,_this.rescheduleCount,_this.cancelledBy,_this.cancelReason,_this.cancelledAt]);
 }
 
 @override
 String toString() {
   final _this = this as Booking;
-  return 'Booking(id: ${_this.id}, code: ${_this.code}, renterId: ${_this.renterId}, organizationId: ${_this.organizationId}, roomId: ${_this.roomId}, venueId: ${_this.venueId}, eventName: ${_this.eventName}, startsAt: ${_this.startsAt}, endsAt: ${_this.endsAt}, guestCount: ${_this.guestCount}, roomFee: ${_this.roomFee}, minOrderTotal: ${_this.minOrderTotal}, discount: ${_this.discount}, serviceFee: ${_this.serviceFee}, uniqueCode: ${_this.uniqueCode}, totalAmount: ${_this.totalAmount}, createdAt: ${_this.createdAt}, status: ${_this.status}, promoId: ${_this.promoId}, notes: ${_this.notes}, rejectReason: ${_this.rejectReason}, acceptedAt: ${_this.acceptedAt}, responseDeadline: ${_this.responseDeadline}, paymentDeadline: ${_this.paymentDeadline}, paymentPausedRemainingSeconds: ${_this.paymentPausedRemainingSeconds}, reuploadDeadline: ${_this.reuploadDeadline}, reuploadCount: ${_this.reuploadCount}, paidAt: ${_this.paidAt}, cancelDeadline: ${_this.cancelDeadline}, checkedInAt: ${_this.checkedInAt}, completedAt: ${_this.completedAt}, rescheduleCount: ${_this.rescheduleCount}, cancelledBy: ${_this.cancelledBy}, cancelReason: ${_this.cancelReason}, cancelledAt: ${_this.cancelledAt})';
+  return 'Booking(id: ${_this.id}, code: ${_this.code}, renterId: ${_this.renterId}, organizationId: ${_this.organizationId}, roomId: ${_this.roomId}, venueId: ${_this.venueId}, eventName: ${_this.eventName}, startsAt: ${_this.startsAt}, endsAt: ${_this.endsAt}, guestCount: ${_this.guestCount}, roomFee: ${_this.roomFee}, minOrderTotal: ${_this.minOrderTotal}, discount: ${_this.discount}, serviceFee: ${_this.serviceFee}, uniqueCode: ${_this.uniqueCode}, totalAmount: ${_this.totalAmount}, paidAmount: ${_this.paidAmount}, topupAmount: ${_this.topupAmount}, createdAt: ${_this.createdAt}, status: ${_this.status}, promoId: ${_this.promoId}, notes: ${_this.notes}, rejectReason: ${_this.rejectReason}, acceptedAt: ${_this.acceptedAt}, responseDeadline: ${_this.responseDeadline}, paymentDeadline: ${_this.paymentDeadline}, paymentPausedRemainingSeconds: ${_this.paymentPausedRemainingSeconds}, reuploadDeadline: ${_this.reuploadDeadline}, reuploadCount: ${_this.reuploadCount}, paidAt: ${_this.paidAt}, cancelDeadline: ${_this.cancelDeadline}, checkedInAt: ${_this.checkedInAt}, completedAt: ${_this.completedAt}, rescheduleCount: ${_this.rescheduleCount}, cancelledBy: ${_this.cancelledBy}, cancelReason: ${_this.cancelReason}, cancelledAt: ${_this.cancelledAt})';
 }
 
 
@@ -55,7 +57,7 @@ abstract mixin class $BookingCopyWith<$Res>  {
   factory $BookingCopyWith(Booking value, $Res Function(Booking) _then) = _$BookingCopyWithImpl;
 @useResult
 $Res call({
- String id, String code, String renterId, String organizationId, String roomId, String venueId, String eventName, DateTime startsAt, DateTime endsAt, int guestCount, int roomFee, int minOrderTotal, int discount, int serviceFee, int uniqueCode, int totalAmount, DateTime createdAt, BookingStatus status, String? promoId, String? notes, RejectReason? rejectReason, DateTime? acceptedAt, DateTime responseDeadline, DateTime? paymentDeadline, int? paymentPausedRemainingSeconds, DateTime? reuploadDeadline, int reuploadCount, DateTime? paidAt, DateTime? cancelDeadline, DateTime? checkedInAt, DateTime? completedAt, int rescheduleCount, CancelledBy? cancelledBy, String? cancelReason, DateTime? cancelledAt
+ String id, String code, String renterId, String organizationId, String roomId, String venueId, String eventName, DateTime startsAt, DateTime endsAt, int guestCount, int roomFee, int minOrderTotal, int discount, int serviceFee, int uniqueCode, int totalAmount, int paidAmount, int? topupAmount, DateTime createdAt, BookingStatus status, String? promoId, String? notes, RejectReason? rejectReason, DateTime? acceptedAt, DateTime responseDeadline, DateTime? paymentDeadline, int? paymentPausedRemainingSeconds, DateTime? reuploadDeadline, int reuploadCount, DateTime? paidAt, DateTime? cancelDeadline, DateTime? checkedInAt, DateTime? completedAt, int rescheduleCount, CancelledBy? cancelledBy, String? cancelReason, DateTime? cancelledAt
 });
 
 
@@ -72,7 +74,7 @@ class _$BookingCopyWithImpl<$Res>
 
 /// Create a copy of Booking
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? code = null,Object? renterId = null,Object? organizationId = null,Object? roomId = null,Object? venueId = null,Object? eventName = null,Object? startsAt = null,Object? endsAt = null,Object? guestCount = null,Object? roomFee = null,Object? minOrderTotal = null,Object? discount = null,Object? serviceFee = null,Object? uniqueCode = null,Object? totalAmount = null,Object? createdAt = null,Object? status = null,Object? promoId = freezed,Object? notes = freezed,Object? rejectReason = freezed,Object? acceptedAt = freezed,Object? responseDeadline = null,Object? paymentDeadline = freezed,Object? paymentPausedRemainingSeconds = freezed,Object? reuploadDeadline = freezed,Object? reuploadCount = null,Object? paidAt = freezed,Object? cancelDeadline = freezed,Object? checkedInAt = freezed,Object? completedAt = freezed,Object? rescheduleCount = null,Object? cancelledBy = freezed,Object? cancelReason = freezed,Object? cancelledAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? code = null,Object? renterId = null,Object? organizationId = null,Object? roomId = null,Object? venueId = null,Object? eventName = null,Object? startsAt = null,Object? endsAt = null,Object? guestCount = null,Object? roomFee = null,Object? minOrderTotal = null,Object? discount = null,Object? serviceFee = null,Object? uniqueCode = null,Object? totalAmount = null,Object? paidAmount = null,Object? topupAmount = freezed,Object? createdAt = null,Object? status = null,Object? promoId = freezed,Object? notes = freezed,Object? rejectReason = freezed,Object? acceptedAt = freezed,Object? responseDeadline = null,Object? paymentDeadline = freezed,Object? paymentPausedRemainingSeconds = freezed,Object? reuploadDeadline = freezed,Object? reuploadCount = null,Object? paidAt = freezed,Object? cancelDeadline = freezed,Object? checkedInAt = freezed,Object? completedAt = freezed,Object? rescheduleCount = null,Object? cancelledBy = freezed,Object? cancelReason = freezed,Object? cancelledAt = freezed,}) {
   return _then(Booking(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
@@ -90,7 +92,9 @@ as int,discount: null == discount ? _self.discount : discount // ignore: cast_nu
 as int,serviceFee: null == serviceFee ? _self.serviceFee : serviceFee // ignore: cast_nullable_to_non_nullable
 as int,uniqueCode: null == uniqueCode ? _self.uniqueCode : uniqueCode // ignore: cast_nullable_to_non_nullable
 as int,totalAmount: null == totalAmount ? _self.totalAmount : totalAmount // ignore: cast_nullable_to_non_nullable
-as int,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as int,paidAmount: null == paidAmount ? _self.paidAmount : paidAmount // ignore: cast_nullable_to_non_nullable
+as int,topupAmount: freezed == topupAmount ? _self.topupAmount : topupAmount // ignore: cast_nullable_to_non_nullable
+as int?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as BookingStatus,promoId: freezed == promoId ? _self.promoId : promoId // ignore: cast_nullable_to_non_nullable
 as String?,notes: freezed == notes ? _self.notes : notes // ignore: cast_nullable_to_non_nullable
@@ -194,10 +198,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String code,  String renterId,  String organizationId,  String roomId,  String venueId,  String eventName,  DateTime startsAt,  DateTime endsAt,  int guestCount,  int roomFee,  int minOrderTotal,  int discount,  int serviceFee,  int uniqueCode,  int totalAmount,  DateTime createdAt,  BookingStatus status,  String? promoId,  String? notes,  RejectReason? rejectReason,  DateTime? acceptedAt,  DateTime responseDeadline,  DateTime? paymentDeadline,  int? paymentPausedRemainingSeconds,  DateTime? reuploadDeadline,  int reuploadCount,  DateTime? paidAt,  DateTime? cancelDeadline,  DateTime? checkedInAt,  DateTime? completedAt,  int rescheduleCount,  CancelledBy? cancelledBy,  String? cancelReason,  DateTime? cancelledAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String code,  String renterId,  String organizationId,  String roomId,  String venueId,  String eventName,  DateTime startsAt,  DateTime endsAt,  int guestCount,  int roomFee,  int minOrderTotal,  int discount,  int serviceFee,  int uniqueCode,  int totalAmount,  int paidAmount,  int? topupAmount,  DateTime createdAt,  BookingStatus status,  String? promoId,  String? notes,  RejectReason? rejectReason,  DateTime? acceptedAt,  DateTime responseDeadline,  DateTime? paymentDeadline,  int? paymentPausedRemainingSeconds,  DateTime? reuploadDeadline,  int reuploadCount,  DateTime? paidAt,  DateTime? cancelDeadline,  DateTime? checkedInAt,  DateTime? completedAt,  int rescheduleCount,  CancelledBy? cancelledBy,  String? cancelReason,  DateTime? cancelledAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Booking() when $default != null:
-return $default(_that.id,_that.code,_that.renterId,_that.organizationId,_that.roomId,_that.venueId,_that.eventName,_that.startsAt,_that.endsAt,_that.guestCount,_that.roomFee,_that.minOrderTotal,_that.discount,_that.serviceFee,_that.uniqueCode,_that.totalAmount,_that.createdAt,_that.status,_that.promoId,_that.notes,_that.rejectReason,_that.acceptedAt,_that.responseDeadline,_that.paymentDeadline,_that.paymentPausedRemainingSeconds,_that.reuploadDeadline,_that.reuploadCount,_that.paidAt,_that.cancelDeadline,_that.checkedInAt,_that.completedAt,_that.rescheduleCount,_that.cancelledBy,_that.cancelReason,_that.cancelledAt);case _:
+return $default(_that.id,_that.code,_that.renterId,_that.organizationId,_that.roomId,_that.venueId,_that.eventName,_that.startsAt,_that.endsAt,_that.guestCount,_that.roomFee,_that.minOrderTotal,_that.discount,_that.serviceFee,_that.uniqueCode,_that.totalAmount,_that.paidAmount,_that.topupAmount,_that.createdAt,_that.status,_that.promoId,_that.notes,_that.rejectReason,_that.acceptedAt,_that.responseDeadline,_that.paymentDeadline,_that.paymentPausedRemainingSeconds,_that.reuploadDeadline,_that.reuploadCount,_that.paidAt,_that.cancelDeadline,_that.checkedInAt,_that.completedAt,_that.rescheduleCount,_that.cancelledBy,_that.cancelReason,_that.cancelledAt);case _:
   return orElse();
 
 }
@@ -215,10 +219,10 @@ return $default(_that.id,_that.code,_that.renterId,_that.organizationId,_that.ro
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String code,  String renterId,  String organizationId,  String roomId,  String venueId,  String eventName,  DateTime startsAt,  DateTime endsAt,  int guestCount,  int roomFee,  int minOrderTotal,  int discount,  int serviceFee,  int uniqueCode,  int totalAmount,  DateTime createdAt,  BookingStatus status,  String? promoId,  String? notes,  RejectReason? rejectReason,  DateTime? acceptedAt,  DateTime responseDeadline,  DateTime? paymentDeadline,  int? paymentPausedRemainingSeconds,  DateTime? reuploadDeadline,  int reuploadCount,  DateTime? paidAt,  DateTime? cancelDeadline,  DateTime? checkedInAt,  DateTime? completedAt,  int rescheduleCount,  CancelledBy? cancelledBy,  String? cancelReason,  DateTime? cancelledAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String code,  String renterId,  String organizationId,  String roomId,  String venueId,  String eventName,  DateTime startsAt,  DateTime endsAt,  int guestCount,  int roomFee,  int minOrderTotal,  int discount,  int serviceFee,  int uniqueCode,  int totalAmount,  int paidAmount,  int? topupAmount,  DateTime createdAt,  BookingStatus status,  String? promoId,  String? notes,  RejectReason? rejectReason,  DateTime? acceptedAt,  DateTime responseDeadline,  DateTime? paymentDeadline,  int? paymentPausedRemainingSeconds,  DateTime? reuploadDeadline,  int reuploadCount,  DateTime? paidAt,  DateTime? cancelDeadline,  DateTime? checkedInAt,  DateTime? completedAt,  int rescheduleCount,  CancelledBy? cancelledBy,  String? cancelReason,  DateTime? cancelledAt)  $default,) {final _that = this;
 switch (_that) {
 case _Booking():
-return $default(_that.id,_that.code,_that.renterId,_that.organizationId,_that.roomId,_that.venueId,_that.eventName,_that.startsAt,_that.endsAt,_that.guestCount,_that.roomFee,_that.minOrderTotal,_that.discount,_that.serviceFee,_that.uniqueCode,_that.totalAmount,_that.createdAt,_that.status,_that.promoId,_that.notes,_that.rejectReason,_that.acceptedAt,_that.responseDeadline,_that.paymentDeadline,_that.paymentPausedRemainingSeconds,_that.reuploadDeadline,_that.reuploadCount,_that.paidAt,_that.cancelDeadline,_that.checkedInAt,_that.completedAt,_that.rescheduleCount,_that.cancelledBy,_that.cancelReason,_that.cancelledAt);case _:
+return $default(_that.id,_that.code,_that.renterId,_that.organizationId,_that.roomId,_that.venueId,_that.eventName,_that.startsAt,_that.endsAt,_that.guestCount,_that.roomFee,_that.minOrderTotal,_that.discount,_that.serviceFee,_that.uniqueCode,_that.totalAmount,_that.paidAmount,_that.topupAmount,_that.createdAt,_that.status,_that.promoId,_that.notes,_that.rejectReason,_that.acceptedAt,_that.responseDeadline,_that.paymentDeadline,_that.paymentPausedRemainingSeconds,_that.reuploadDeadline,_that.reuploadCount,_that.paidAt,_that.cancelDeadline,_that.checkedInAt,_that.completedAt,_that.rescheduleCount,_that.cancelledBy,_that.cancelReason,_that.cancelledAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -235,10 +239,10 @@ return $default(_that.id,_that.code,_that.renterId,_that.organizationId,_that.ro
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String code,  String renterId,  String organizationId,  String roomId,  String venueId,  String eventName,  DateTime startsAt,  DateTime endsAt,  int guestCount,  int roomFee,  int minOrderTotal,  int discount,  int serviceFee,  int uniqueCode,  int totalAmount,  DateTime createdAt,  BookingStatus status,  String? promoId,  String? notes,  RejectReason? rejectReason,  DateTime? acceptedAt,  DateTime responseDeadline,  DateTime? paymentDeadline,  int? paymentPausedRemainingSeconds,  DateTime? reuploadDeadline,  int reuploadCount,  DateTime? paidAt,  DateTime? cancelDeadline,  DateTime? checkedInAt,  DateTime? completedAt,  int rescheduleCount,  CancelledBy? cancelledBy,  String? cancelReason,  DateTime? cancelledAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String code,  String renterId,  String organizationId,  String roomId,  String venueId,  String eventName,  DateTime startsAt,  DateTime endsAt,  int guestCount,  int roomFee,  int minOrderTotal,  int discount,  int serviceFee,  int uniqueCode,  int totalAmount,  int paidAmount,  int? topupAmount,  DateTime createdAt,  BookingStatus status,  String? promoId,  String? notes,  RejectReason? rejectReason,  DateTime? acceptedAt,  DateTime responseDeadline,  DateTime? paymentDeadline,  int? paymentPausedRemainingSeconds,  DateTime? reuploadDeadline,  int reuploadCount,  DateTime? paidAt,  DateTime? cancelDeadline,  DateTime? checkedInAt,  DateTime? completedAt,  int rescheduleCount,  CancelledBy? cancelledBy,  String? cancelReason,  DateTime? cancelledAt)?  $default,) {final _that = this;
 switch (_that) {
 case _Booking() when $default != null:
-return $default(_that.id,_that.code,_that.renterId,_that.organizationId,_that.roomId,_that.venueId,_that.eventName,_that.startsAt,_that.endsAt,_that.guestCount,_that.roomFee,_that.minOrderTotal,_that.discount,_that.serviceFee,_that.uniqueCode,_that.totalAmount,_that.createdAt,_that.status,_that.promoId,_that.notes,_that.rejectReason,_that.acceptedAt,_that.responseDeadline,_that.paymentDeadline,_that.paymentPausedRemainingSeconds,_that.reuploadDeadline,_that.reuploadCount,_that.paidAt,_that.cancelDeadline,_that.checkedInAt,_that.completedAt,_that.rescheduleCount,_that.cancelledBy,_that.cancelReason,_that.cancelledAt);case _:
+return $default(_that.id,_that.code,_that.renterId,_that.organizationId,_that.roomId,_that.venueId,_that.eventName,_that.startsAt,_that.endsAt,_that.guestCount,_that.roomFee,_that.minOrderTotal,_that.discount,_that.serviceFee,_that.uniqueCode,_that.totalAmount,_that.paidAmount,_that.topupAmount,_that.createdAt,_that.status,_that.promoId,_that.notes,_that.rejectReason,_that.acceptedAt,_that.responseDeadline,_that.paymentDeadline,_that.paymentPausedRemainingSeconds,_that.reuploadDeadline,_that.reuploadCount,_that.paidAt,_that.cancelDeadline,_that.checkedInAt,_that.completedAt,_that.rescheduleCount,_that.cancelledBy,_that.cancelReason,_that.cancelledAt);case _:
   return null;
 
 }
@@ -250,7 +254,7 @@ return $default(_that.id,_that.code,_that.renterId,_that.organizationId,_that.ro
 @JsonSerializable()
 
 class _Booking extends Booking {
-  const _Booking({required this.id, required this.code, required this.renterId, required this.organizationId, required this.roomId, required this.venueId, required this.eventName, required this.startsAt, required this.endsAt, required this.guestCount, required this.roomFee, required this.minOrderTotal, this.discount = 0, this.serviceFee = 3000, this.uniqueCode = 0, required this.totalAmount, required this.createdAt, this.status = BookingStatus.pendingConfirmation, this.promoId, this.notes, this.rejectReason, this.acceptedAt, required this.responseDeadline, this.paymentDeadline, this.paymentPausedRemainingSeconds, this.reuploadDeadline, this.reuploadCount = 0, this.paidAt, this.cancelDeadline, this.checkedInAt, this.completedAt, this.rescheduleCount = 0, this.cancelledBy, this.cancelReason, this.cancelledAt}): super._();
+  const _Booking({required this.id, required this.code, required this.renterId, required this.organizationId, required this.roomId, required this.venueId, required this.eventName, required this.startsAt, required this.endsAt, required this.guestCount, required this.roomFee, required this.minOrderTotal, this.discount = 0, this.serviceFee = 3000, this.uniqueCode = 0, required this.totalAmount, this.paidAmount = 0, this.topupAmount, required this.createdAt, this.status = BookingStatus.pendingConfirmation, this.promoId, this.notes, this.rejectReason, this.acceptedAt, required this.responseDeadline, this.paymentDeadline, this.paymentPausedRemainingSeconds, this.reuploadDeadline, this.reuploadCount = 0, this.paidAt, this.cancelDeadline, this.checkedInAt, this.completedAt, this.rescheduleCount = 0, this.cancelledBy, this.cancelReason, this.cancelledAt}): super._();
   factory _Booking.fromJson(Map<String, dynamic> json) => _$BookingFromJson(json);
 
 @override final  String id;
@@ -269,6 +273,10 @@ class _Booking extends Booking {
 @override@JsonKey() final  int serviceFee;
 @override@JsonKey() final  int uniqueCode;
 @override final  int totalAmount;
+/// Total nominal valid yang sudah masuk (ditetapkan admin per bukti).
+@override@JsonKey() final  int paidAmount;
+/// Nominal QRIS sisa yang diterbitkan admin; null = belum diterbitkan.
+@override final  int? topupAmount;
 @override final  DateTime createdAt;
 @override@JsonKey() final  BookingStatus status;
 @override final  String? promoId;
@@ -303,18 +311,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Booking&&(identical(other.id, id) || other.id == id)&&(identical(other.code, code) || other.code == code)&&(identical(other.renterId, renterId) || other.renterId == renterId)&&(identical(other.organizationId, organizationId) || other.organizationId == organizationId)&&(identical(other.roomId, roomId) || other.roomId == roomId)&&(identical(other.venueId, venueId) || other.venueId == venueId)&&(identical(other.eventName, eventName) || other.eventName == eventName)&&(identical(other.startsAt, startsAt) || other.startsAt == startsAt)&&(identical(other.endsAt, endsAt) || other.endsAt == endsAt)&&(identical(other.guestCount, guestCount) || other.guestCount == guestCount)&&(identical(other.roomFee, roomFee) || other.roomFee == roomFee)&&(identical(other.minOrderTotal, minOrderTotal) || other.minOrderTotal == minOrderTotal)&&(identical(other.discount, discount) || other.discount == discount)&&(identical(other.serviceFee, serviceFee) || other.serviceFee == serviceFee)&&(identical(other.uniqueCode, uniqueCode) || other.uniqueCode == uniqueCode)&&(identical(other.totalAmount, totalAmount) || other.totalAmount == totalAmount)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.status, status) || other.status == status)&&(identical(other.promoId, promoId) || other.promoId == promoId)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.rejectReason, rejectReason) || other.rejectReason == rejectReason)&&(identical(other.acceptedAt, acceptedAt) || other.acceptedAt == acceptedAt)&&(identical(other.responseDeadline, responseDeadline) || other.responseDeadline == responseDeadline)&&(identical(other.paymentDeadline, paymentDeadline) || other.paymentDeadline == paymentDeadline)&&(identical(other.paymentPausedRemainingSeconds, paymentPausedRemainingSeconds) || other.paymentPausedRemainingSeconds == paymentPausedRemainingSeconds)&&(identical(other.reuploadDeadline, reuploadDeadline) || other.reuploadDeadline == reuploadDeadline)&&(identical(other.reuploadCount, reuploadCount) || other.reuploadCount == reuploadCount)&&(identical(other.paidAt, paidAt) || other.paidAt == paidAt)&&(identical(other.cancelDeadline, cancelDeadline) || other.cancelDeadline == cancelDeadline)&&(identical(other.checkedInAt, checkedInAt) || other.checkedInAt == checkedInAt)&&(identical(other.completedAt, completedAt) || other.completedAt == completedAt)&&(identical(other.rescheduleCount, rescheduleCount) || other.rescheduleCount == rescheduleCount)&&(identical(other.cancelledBy, cancelledBy) || other.cancelledBy == cancelledBy)&&(identical(other.cancelReason, cancelReason) || other.cancelReason == cancelReason)&&(identical(other.cancelledAt, cancelledAt) || other.cancelledAt == cancelledAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Booking&&(identical(other.id, id) || other.id == id)&&(identical(other.code, code) || other.code == code)&&(identical(other.renterId, renterId) || other.renterId == renterId)&&(identical(other.organizationId, organizationId) || other.organizationId == organizationId)&&(identical(other.roomId, roomId) || other.roomId == roomId)&&(identical(other.venueId, venueId) || other.venueId == venueId)&&(identical(other.eventName, eventName) || other.eventName == eventName)&&(identical(other.startsAt, startsAt) || other.startsAt == startsAt)&&(identical(other.endsAt, endsAt) || other.endsAt == endsAt)&&(identical(other.guestCount, guestCount) || other.guestCount == guestCount)&&(identical(other.roomFee, roomFee) || other.roomFee == roomFee)&&(identical(other.minOrderTotal, minOrderTotal) || other.minOrderTotal == minOrderTotal)&&(identical(other.discount, discount) || other.discount == discount)&&(identical(other.serviceFee, serviceFee) || other.serviceFee == serviceFee)&&(identical(other.uniqueCode, uniqueCode) || other.uniqueCode == uniqueCode)&&(identical(other.totalAmount, totalAmount) || other.totalAmount == totalAmount)&&(identical(other.paidAmount, paidAmount) || other.paidAmount == paidAmount)&&(identical(other.topupAmount, topupAmount) || other.topupAmount == topupAmount)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.status, status) || other.status == status)&&(identical(other.promoId, promoId) || other.promoId == promoId)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.rejectReason, rejectReason) || other.rejectReason == rejectReason)&&(identical(other.acceptedAt, acceptedAt) || other.acceptedAt == acceptedAt)&&(identical(other.responseDeadline, responseDeadline) || other.responseDeadline == responseDeadline)&&(identical(other.paymentDeadline, paymentDeadline) || other.paymentDeadline == paymentDeadline)&&(identical(other.paymentPausedRemainingSeconds, paymentPausedRemainingSeconds) || other.paymentPausedRemainingSeconds == paymentPausedRemainingSeconds)&&(identical(other.reuploadDeadline, reuploadDeadline) || other.reuploadDeadline == reuploadDeadline)&&(identical(other.reuploadCount, reuploadCount) || other.reuploadCount == reuploadCount)&&(identical(other.paidAt, paidAt) || other.paidAt == paidAt)&&(identical(other.cancelDeadline, cancelDeadline) || other.cancelDeadline == cancelDeadline)&&(identical(other.checkedInAt, checkedInAt) || other.checkedInAt == checkedInAt)&&(identical(other.completedAt, completedAt) || other.completedAt == completedAt)&&(identical(other.rescheduleCount, rescheduleCount) || other.rescheduleCount == rescheduleCount)&&(identical(other.cancelledBy, cancelledBy) || other.cancelledBy == cancelledBy)&&(identical(other.cancelReason, cancelReason) || other.cancelReason == cancelReason)&&(identical(other.cancelledAt, cancelledAt) || other.cancelledAt == cancelledAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hashAll([runtimeType,id,code,renterId,organizationId,roomId,venueId,eventName,startsAt,endsAt,guestCount,roomFee,minOrderTotal,discount,serviceFee,uniqueCode,totalAmount,createdAt,status,promoId,notes,rejectReason,acceptedAt,responseDeadline,paymentDeadline,paymentPausedRemainingSeconds,reuploadDeadline,reuploadCount,paidAt,cancelDeadline,checkedInAt,completedAt,rescheduleCount,cancelledBy,cancelReason,cancelledAt]);
+    return Object.hashAll([runtimeType,id,code,renterId,organizationId,roomId,venueId,eventName,startsAt,endsAt,guestCount,roomFee,minOrderTotal,discount,serviceFee,uniqueCode,totalAmount,paidAmount,topupAmount,createdAt,status,promoId,notes,rejectReason,acceptedAt,responseDeadline,paymentDeadline,paymentPausedRemainingSeconds,reuploadDeadline,reuploadCount,paidAt,cancelDeadline,checkedInAt,completedAt,rescheduleCount,cancelledBy,cancelReason,cancelledAt]);
 }
 
 @override
 String toString() {
-    return 'Booking(id: $id, code: $code, renterId: $renterId, organizationId: $organizationId, roomId: $roomId, venueId: $venueId, eventName: $eventName, startsAt: $startsAt, endsAt: $endsAt, guestCount: $guestCount, roomFee: $roomFee, minOrderTotal: $minOrderTotal, discount: $discount, serviceFee: $serviceFee, uniqueCode: $uniqueCode, totalAmount: $totalAmount, createdAt: $createdAt, status: $status, promoId: $promoId, notes: $notes, rejectReason: $rejectReason, acceptedAt: $acceptedAt, responseDeadline: $responseDeadline, paymentDeadline: $paymentDeadline, paymentPausedRemainingSeconds: $paymentPausedRemainingSeconds, reuploadDeadline: $reuploadDeadline, reuploadCount: $reuploadCount, paidAt: $paidAt, cancelDeadline: $cancelDeadline, checkedInAt: $checkedInAt, completedAt: $completedAt, rescheduleCount: $rescheduleCount, cancelledBy: $cancelledBy, cancelReason: $cancelReason, cancelledAt: $cancelledAt)';
+    return 'Booking(id: $id, code: $code, renterId: $renterId, organizationId: $organizationId, roomId: $roomId, venueId: $venueId, eventName: $eventName, startsAt: $startsAt, endsAt: $endsAt, guestCount: $guestCount, roomFee: $roomFee, minOrderTotal: $minOrderTotal, discount: $discount, serviceFee: $serviceFee, uniqueCode: $uniqueCode, totalAmount: $totalAmount, paidAmount: $paidAmount, topupAmount: $topupAmount, createdAt: $createdAt, status: $status, promoId: $promoId, notes: $notes, rejectReason: $rejectReason, acceptedAt: $acceptedAt, responseDeadline: $responseDeadline, paymentDeadline: $paymentDeadline, paymentPausedRemainingSeconds: $paymentPausedRemainingSeconds, reuploadDeadline: $reuploadDeadline, reuploadCount: $reuploadCount, paidAt: $paidAt, cancelDeadline: $cancelDeadline, checkedInAt: $checkedInAt, completedAt: $completedAt, rescheduleCount: $rescheduleCount, cancelledBy: $cancelledBy, cancelReason: $cancelReason, cancelledAt: $cancelledAt)';
 }
 
 
@@ -325,7 +333,7 @@ abstract mixin class _$BookingCopyWith<$Res> implements $BookingCopyWith<$Res> {
   factory _$BookingCopyWith(_Booking value, $Res Function(_Booking) _then) = __$BookingCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String code, String renterId, String organizationId, String roomId, String venueId, String eventName, DateTime startsAt, DateTime endsAt, int guestCount, int roomFee, int minOrderTotal, int discount, int serviceFee, int uniqueCode, int totalAmount, DateTime createdAt, BookingStatus status, String? promoId, String? notes, RejectReason? rejectReason, DateTime? acceptedAt, DateTime responseDeadline, DateTime? paymentDeadline, int? paymentPausedRemainingSeconds, DateTime? reuploadDeadline, int reuploadCount, DateTime? paidAt, DateTime? cancelDeadline, DateTime? checkedInAt, DateTime? completedAt, int rescheduleCount, CancelledBy? cancelledBy, String? cancelReason, DateTime? cancelledAt
+ String id, String code, String renterId, String organizationId, String roomId, String venueId, String eventName, DateTime startsAt, DateTime endsAt, int guestCount, int roomFee, int minOrderTotal, int discount, int serviceFee, int uniqueCode, int totalAmount, int paidAmount, int? topupAmount, DateTime createdAt, BookingStatus status, String? promoId, String? notes, RejectReason? rejectReason, DateTime? acceptedAt, DateTime responseDeadline, DateTime? paymentDeadline, int? paymentPausedRemainingSeconds, DateTime? reuploadDeadline, int reuploadCount, DateTime? paidAt, DateTime? cancelDeadline, DateTime? checkedInAt, DateTime? completedAt, int rescheduleCount, CancelledBy? cancelledBy, String? cancelReason, DateTime? cancelledAt
 });
 
 
@@ -342,7 +350,7 @@ class __$BookingCopyWithImpl<$Res>
 
 /// Create a copy of Booking
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? code = null,Object? renterId = null,Object? organizationId = null,Object? roomId = null,Object? venueId = null,Object? eventName = null,Object? startsAt = null,Object? endsAt = null,Object? guestCount = null,Object? roomFee = null,Object? minOrderTotal = null,Object? discount = null,Object? serviceFee = null,Object? uniqueCode = null,Object? totalAmount = null,Object? createdAt = null,Object? status = null,Object? promoId = freezed,Object? notes = freezed,Object? rejectReason = freezed,Object? acceptedAt = freezed,Object? responseDeadline = null,Object? paymentDeadline = freezed,Object? paymentPausedRemainingSeconds = freezed,Object? reuploadDeadline = freezed,Object? reuploadCount = null,Object? paidAt = freezed,Object? cancelDeadline = freezed,Object? checkedInAt = freezed,Object? completedAt = freezed,Object? rescheduleCount = null,Object? cancelledBy = freezed,Object? cancelReason = freezed,Object? cancelledAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? code = null,Object? renterId = null,Object? organizationId = null,Object? roomId = null,Object? venueId = null,Object? eventName = null,Object? startsAt = null,Object? endsAt = null,Object? guestCount = null,Object? roomFee = null,Object? minOrderTotal = null,Object? discount = null,Object? serviceFee = null,Object? uniqueCode = null,Object? totalAmount = null,Object? paidAmount = null,Object? topupAmount = freezed,Object? createdAt = null,Object? status = null,Object? promoId = freezed,Object? notes = freezed,Object? rejectReason = freezed,Object? acceptedAt = freezed,Object? responseDeadline = null,Object? paymentDeadline = freezed,Object? paymentPausedRemainingSeconds = freezed,Object? reuploadDeadline = freezed,Object? reuploadCount = null,Object? paidAt = freezed,Object? cancelDeadline = freezed,Object? checkedInAt = freezed,Object? completedAt = freezed,Object? rescheduleCount = null,Object? cancelledBy = freezed,Object? cancelReason = freezed,Object? cancelledAt = freezed,}) {
   return _then(_Booking(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
@@ -360,7 +368,9 @@ as int,discount: null == discount ? _self.discount : discount // ignore: cast_nu
 as int,serviceFee: null == serviceFee ? _self.serviceFee : serviceFee // ignore: cast_nullable_to_non_nullable
 as int,uniqueCode: null == uniqueCode ? _self.uniqueCode : uniqueCode // ignore: cast_nullable_to_non_nullable
 as int,totalAmount: null == totalAmount ? _self.totalAmount : totalAmount // ignore: cast_nullable_to_non_nullable
-as int,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as int,paidAmount: null == paidAmount ? _self.paidAmount : paidAmount // ignore: cast_nullable_to_non_nullable
+as int,topupAmount: freezed == topupAmount ? _self.topupAmount : topupAmount // ignore: cast_nullable_to_non_nullable
+as int?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as BookingStatus,promoId: freezed == promoId ? _self.promoId : promoId // ignore: cast_nullable_to_non_nullable
 as String?,notes: freezed == notes ? _self.notes : notes // ignore: cast_nullable_to_non_nullable
@@ -390,7 +400,9 @@ as DateTime?,
 /// @nodoc
 mixin _$Payment {
 
- String get id; String get bookingId; String get proofPath; String get proofHash; int get transferredAmount; String get senderBank; String get senderAccountName; PaymentStatus get status; String? get rejectReason; String? get adminId; DateTime get uploadedAt; DateTime? get verifiedAt;
+ String get id; String get bookingId; String get proofPath; String get proofHash;/// Nominal yang ditetapkan admin saat verifikasi (null sampai diverifikasi).
+ int? get confirmedAmount; String get senderBank; String get senderAccountName; PaymentStatus get status; String? get rejectReason; String? get adminId; DateTime get uploadedAt; DateTime? get verifiedAt;/// Terisi bila pembayaran ini untuk ganti rugi sengketa (bukan booking).
+ String? get disputeId;
 /// Create a copy of Payment
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -404,20 +416,20 @@ $PaymentCopyWith<Payment> get copyWith => _$PaymentCopyWithImpl<Payment>(this as
 @override
 bool operator ==(Object other) {
   final _this = this as Payment;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Payment&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.bookingId, _this.bookingId) || other.bookingId == _this.bookingId)&&(identical(other.proofPath, _this.proofPath) || other.proofPath == _this.proofPath)&&(identical(other.proofHash, _this.proofHash) || other.proofHash == _this.proofHash)&&(identical(other.transferredAmount, _this.transferredAmount) || other.transferredAmount == _this.transferredAmount)&&(identical(other.senderBank, _this.senderBank) || other.senderBank == _this.senderBank)&&(identical(other.senderAccountName, _this.senderAccountName) || other.senderAccountName == _this.senderAccountName)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.rejectReason, _this.rejectReason) || other.rejectReason == _this.rejectReason)&&(identical(other.adminId, _this.adminId) || other.adminId == _this.adminId)&&(identical(other.uploadedAt, _this.uploadedAt) || other.uploadedAt == _this.uploadedAt)&&(identical(other.verifiedAt, _this.verifiedAt) || other.verifiedAt == _this.verifiedAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Payment&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.bookingId, _this.bookingId) || other.bookingId == _this.bookingId)&&(identical(other.proofPath, _this.proofPath) || other.proofPath == _this.proofPath)&&(identical(other.proofHash, _this.proofHash) || other.proofHash == _this.proofHash)&&(identical(other.confirmedAmount, _this.confirmedAmount) || other.confirmedAmount == _this.confirmedAmount)&&(identical(other.senderBank, _this.senderBank) || other.senderBank == _this.senderBank)&&(identical(other.senderAccountName, _this.senderAccountName) || other.senderAccountName == _this.senderAccountName)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.rejectReason, _this.rejectReason) || other.rejectReason == _this.rejectReason)&&(identical(other.adminId, _this.adminId) || other.adminId == _this.adminId)&&(identical(other.uploadedAt, _this.uploadedAt) || other.uploadedAt == _this.uploadedAt)&&(identical(other.verifiedAt, _this.verifiedAt) || other.verifiedAt == _this.verifiedAt)&&(identical(other.disputeId, _this.disputeId) || other.disputeId == _this.disputeId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as Payment;
-  return Object.hash(runtimeType,_this.id,_this.bookingId,_this.proofPath,_this.proofHash,_this.transferredAmount,_this.senderBank,_this.senderAccountName,_this.status,_this.rejectReason,_this.adminId,_this.uploadedAt,_this.verifiedAt);
+  return Object.hash(runtimeType,_this.id,_this.bookingId,_this.proofPath,_this.proofHash,_this.confirmedAmount,_this.senderBank,_this.senderAccountName,_this.status,_this.rejectReason,_this.adminId,_this.uploadedAt,_this.verifiedAt,_this.disputeId);
 }
 
 @override
 String toString() {
   final _this = this as Payment;
-  return 'Payment(id: ${_this.id}, bookingId: ${_this.bookingId}, proofPath: ${_this.proofPath}, proofHash: ${_this.proofHash}, transferredAmount: ${_this.transferredAmount}, senderBank: ${_this.senderBank}, senderAccountName: ${_this.senderAccountName}, status: ${_this.status}, rejectReason: ${_this.rejectReason}, adminId: ${_this.adminId}, uploadedAt: ${_this.uploadedAt}, verifiedAt: ${_this.verifiedAt})';
+  return 'Payment(id: ${_this.id}, bookingId: ${_this.bookingId}, proofPath: ${_this.proofPath}, proofHash: ${_this.proofHash}, confirmedAmount: ${_this.confirmedAmount}, senderBank: ${_this.senderBank}, senderAccountName: ${_this.senderAccountName}, status: ${_this.status}, rejectReason: ${_this.rejectReason}, adminId: ${_this.adminId}, uploadedAt: ${_this.uploadedAt}, verifiedAt: ${_this.verifiedAt}, disputeId: ${_this.disputeId})';
 }
 
 
@@ -428,7 +440,7 @@ abstract mixin class $PaymentCopyWith<$Res>  {
   factory $PaymentCopyWith(Payment value, $Res Function(Payment) _then) = _$PaymentCopyWithImpl;
 @useResult
 $Res call({
- String id, String bookingId, String proofPath, String proofHash, int transferredAmount, String senderBank, String senderAccountName, PaymentStatus status, String? rejectReason, String? adminId, DateTime uploadedAt, DateTime? verifiedAt
+ String id, String bookingId, String proofPath, String proofHash, int? confirmedAmount, String senderBank, String senderAccountName, PaymentStatus status, String? rejectReason, String? adminId, DateTime uploadedAt, DateTime? verifiedAt, String? disputeId
 });
 
 
@@ -445,21 +457,22 @@ class _$PaymentCopyWithImpl<$Res>
 
 /// Create a copy of Payment
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? bookingId = null,Object? proofPath = null,Object? proofHash = null,Object? transferredAmount = null,Object? senderBank = null,Object? senderAccountName = null,Object? status = null,Object? rejectReason = freezed,Object? adminId = freezed,Object? uploadedAt = null,Object? verifiedAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? bookingId = null,Object? proofPath = null,Object? proofHash = null,Object? confirmedAmount = freezed,Object? senderBank = null,Object? senderAccountName = null,Object? status = null,Object? rejectReason = freezed,Object? adminId = freezed,Object? uploadedAt = null,Object? verifiedAt = freezed,Object? disputeId = freezed,}) {
   return _then(Payment(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,bookingId: null == bookingId ? _self.bookingId : bookingId // ignore: cast_nullable_to_non_nullable
 as String,proofPath: null == proofPath ? _self.proofPath : proofPath // ignore: cast_nullable_to_non_nullable
 as String,proofHash: null == proofHash ? _self.proofHash : proofHash // ignore: cast_nullable_to_non_nullable
-as String,transferredAmount: null == transferredAmount ? _self.transferredAmount : transferredAmount // ignore: cast_nullable_to_non_nullable
-as int,senderBank: null == senderBank ? _self.senderBank : senderBank // ignore: cast_nullable_to_non_nullable
+as String,confirmedAmount: freezed == confirmedAmount ? _self.confirmedAmount : confirmedAmount // ignore: cast_nullable_to_non_nullable
+as int?,senderBank: null == senderBank ? _self.senderBank : senderBank // ignore: cast_nullable_to_non_nullable
 as String,senderAccountName: null == senderAccountName ? _self.senderAccountName : senderAccountName // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as PaymentStatus,rejectReason: freezed == rejectReason ? _self.rejectReason : rejectReason // ignore: cast_nullable_to_non_nullable
 as String?,adminId: freezed == adminId ? _self.adminId : adminId // ignore: cast_nullable_to_non_nullable
 as String?,uploadedAt: null == uploadedAt ? _self.uploadedAt : uploadedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,verifiedAt: freezed == verifiedAt ? _self.verifiedAt : verifiedAt // ignore: cast_nullable_to_non_nullable
-as DateTime?,
+as DateTime?,disputeId: freezed == disputeId ? _self.disputeId : disputeId // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -544,10 +557,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String bookingId,  String proofPath,  String proofHash,  int transferredAmount,  String senderBank,  String senderAccountName,  PaymentStatus status,  String? rejectReason,  String? adminId,  DateTime uploadedAt,  DateTime? verifiedAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String bookingId,  String proofPath,  String proofHash,  int? confirmedAmount,  String senderBank,  String senderAccountName,  PaymentStatus status,  String? rejectReason,  String? adminId,  DateTime uploadedAt,  DateTime? verifiedAt,  String? disputeId)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Payment() when $default != null:
-return $default(_that.id,_that.bookingId,_that.proofPath,_that.proofHash,_that.transferredAmount,_that.senderBank,_that.senderAccountName,_that.status,_that.rejectReason,_that.adminId,_that.uploadedAt,_that.verifiedAt);case _:
+return $default(_that.id,_that.bookingId,_that.proofPath,_that.proofHash,_that.confirmedAmount,_that.senderBank,_that.senderAccountName,_that.status,_that.rejectReason,_that.adminId,_that.uploadedAt,_that.verifiedAt,_that.disputeId);case _:
   return orElse();
 
 }
@@ -565,10 +578,10 @@ return $default(_that.id,_that.bookingId,_that.proofPath,_that.proofHash,_that.t
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String bookingId,  String proofPath,  String proofHash,  int transferredAmount,  String senderBank,  String senderAccountName,  PaymentStatus status,  String? rejectReason,  String? adminId,  DateTime uploadedAt,  DateTime? verifiedAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String bookingId,  String proofPath,  String proofHash,  int? confirmedAmount,  String senderBank,  String senderAccountName,  PaymentStatus status,  String? rejectReason,  String? adminId,  DateTime uploadedAt,  DateTime? verifiedAt,  String? disputeId)  $default,) {final _that = this;
 switch (_that) {
 case _Payment():
-return $default(_that.id,_that.bookingId,_that.proofPath,_that.proofHash,_that.transferredAmount,_that.senderBank,_that.senderAccountName,_that.status,_that.rejectReason,_that.adminId,_that.uploadedAt,_that.verifiedAt);case _:
+return $default(_that.id,_that.bookingId,_that.proofPath,_that.proofHash,_that.confirmedAmount,_that.senderBank,_that.senderAccountName,_that.status,_that.rejectReason,_that.adminId,_that.uploadedAt,_that.verifiedAt,_that.disputeId);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -585,10 +598,10 @@ return $default(_that.id,_that.bookingId,_that.proofPath,_that.proofHash,_that.t
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String bookingId,  String proofPath,  String proofHash,  int transferredAmount,  String senderBank,  String senderAccountName,  PaymentStatus status,  String? rejectReason,  String? adminId,  DateTime uploadedAt,  DateTime? verifiedAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String bookingId,  String proofPath,  String proofHash,  int? confirmedAmount,  String senderBank,  String senderAccountName,  PaymentStatus status,  String? rejectReason,  String? adminId,  DateTime uploadedAt,  DateTime? verifiedAt,  String? disputeId)?  $default,) {final _that = this;
 switch (_that) {
 case _Payment() when $default != null:
-return $default(_that.id,_that.bookingId,_that.proofPath,_that.proofHash,_that.transferredAmount,_that.senderBank,_that.senderAccountName,_that.status,_that.rejectReason,_that.adminId,_that.uploadedAt,_that.verifiedAt);case _:
+return $default(_that.id,_that.bookingId,_that.proofPath,_that.proofHash,_that.confirmedAmount,_that.senderBank,_that.senderAccountName,_that.status,_that.rejectReason,_that.adminId,_that.uploadedAt,_that.verifiedAt,_that.disputeId);case _:
   return null;
 
 }
@@ -600,14 +613,15 @@ return $default(_that.id,_that.bookingId,_that.proofPath,_that.proofHash,_that.t
 @JsonSerializable()
 
 class _Payment implements Payment {
-  const _Payment({required this.id, required this.bookingId, required this.proofPath, required this.proofHash, required this.transferredAmount, required this.senderBank, required this.senderAccountName, this.status = PaymentStatus.pending, this.rejectReason, this.adminId, required this.uploadedAt, this.verifiedAt});
+  const _Payment({required this.id, required this.bookingId, required this.proofPath, required this.proofHash, this.confirmedAmount, required this.senderBank, required this.senderAccountName, this.status = PaymentStatus.pending, this.rejectReason, this.adminId, required this.uploadedAt, this.verifiedAt, this.disputeId});
   factory _Payment.fromJson(Map<String, dynamic> json) => _$PaymentFromJson(json);
 
 @override final  String id;
 @override final  String bookingId;
 @override final  String proofPath;
 @override final  String proofHash;
-@override final  int transferredAmount;
+/// Nominal yang ditetapkan admin saat verifikasi (null sampai diverifikasi).
+@override final  int? confirmedAmount;
 @override final  String senderBank;
 @override final  String senderAccountName;
 @override@JsonKey() final  PaymentStatus status;
@@ -615,6 +629,8 @@ class _Payment implements Payment {
 @override final  String? adminId;
 @override final  DateTime uploadedAt;
 @override final  DateTime? verifiedAt;
+/// Terisi bila pembayaran ini untuk ganti rugi sengketa (bukan booking).
+@override final  String? disputeId;
 
 /// Create a copy of Payment
 /// with the given fields replaced by the non-null parameter values.
@@ -629,18 +645,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Payment&&(identical(other.id, id) || other.id == id)&&(identical(other.bookingId, bookingId) || other.bookingId == bookingId)&&(identical(other.proofPath, proofPath) || other.proofPath == proofPath)&&(identical(other.proofHash, proofHash) || other.proofHash == proofHash)&&(identical(other.transferredAmount, transferredAmount) || other.transferredAmount == transferredAmount)&&(identical(other.senderBank, senderBank) || other.senderBank == senderBank)&&(identical(other.senderAccountName, senderAccountName) || other.senderAccountName == senderAccountName)&&(identical(other.status, status) || other.status == status)&&(identical(other.rejectReason, rejectReason) || other.rejectReason == rejectReason)&&(identical(other.adminId, adminId) || other.adminId == adminId)&&(identical(other.uploadedAt, uploadedAt) || other.uploadedAt == uploadedAt)&&(identical(other.verifiedAt, verifiedAt) || other.verifiedAt == verifiedAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Payment&&(identical(other.id, id) || other.id == id)&&(identical(other.bookingId, bookingId) || other.bookingId == bookingId)&&(identical(other.proofPath, proofPath) || other.proofPath == proofPath)&&(identical(other.proofHash, proofHash) || other.proofHash == proofHash)&&(identical(other.confirmedAmount, confirmedAmount) || other.confirmedAmount == confirmedAmount)&&(identical(other.senderBank, senderBank) || other.senderBank == senderBank)&&(identical(other.senderAccountName, senderAccountName) || other.senderAccountName == senderAccountName)&&(identical(other.status, status) || other.status == status)&&(identical(other.rejectReason, rejectReason) || other.rejectReason == rejectReason)&&(identical(other.adminId, adminId) || other.adminId == adminId)&&(identical(other.uploadedAt, uploadedAt) || other.uploadedAt == uploadedAt)&&(identical(other.verifiedAt, verifiedAt) || other.verifiedAt == verifiedAt)&&(identical(other.disputeId, disputeId) || other.disputeId == disputeId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,bookingId,proofPath,proofHash,transferredAmount,senderBank,senderAccountName,status,rejectReason,adminId,uploadedAt,verifiedAt);
+    return Object.hash(runtimeType,id,bookingId,proofPath,proofHash,confirmedAmount,senderBank,senderAccountName,status,rejectReason,adminId,uploadedAt,verifiedAt,disputeId);
 }
 
 @override
 String toString() {
-    return 'Payment(id: $id, bookingId: $bookingId, proofPath: $proofPath, proofHash: $proofHash, transferredAmount: $transferredAmount, senderBank: $senderBank, senderAccountName: $senderAccountName, status: $status, rejectReason: $rejectReason, adminId: $adminId, uploadedAt: $uploadedAt, verifiedAt: $verifiedAt)';
+    return 'Payment(id: $id, bookingId: $bookingId, proofPath: $proofPath, proofHash: $proofHash, confirmedAmount: $confirmedAmount, senderBank: $senderBank, senderAccountName: $senderAccountName, status: $status, rejectReason: $rejectReason, adminId: $adminId, uploadedAt: $uploadedAt, verifiedAt: $verifiedAt, disputeId: $disputeId)';
 }
 
 
@@ -651,7 +667,7 @@ abstract mixin class _$PaymentCopyWith<$Res> implements $PaymentCopyWith<$Res> {
   factory _$PaymentCopyWith(_Payment value, $Res Function(_Payment) _then) = __$PaymentCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String bookingId, String proofPath, String proofHash, int transferredAmount, String senderBank, String senderAccountName, PaymentStatus status, String? rejectReason, String? adminId, DateTime uploadedAt, DateTime? verifiedAt
+ String id, String bookingId, String proofPath, String proofHash, int? confirmedAmount, String senderBank, String senderAccountName, PaymentStatus status, String? rejectReason, String? adminId, DateTime uploadedAt, DateTime? verifiedAt, String? disputeId
 });
 
 
@@ -668,21 +684,22 @@ class __$PaymentCopyWithImpl<$Res>
 
 /// Create a copy of Payment
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? bookingId = null,Object? proofPath = null,Object? proofHash = null,Object? transferredAmount = null,Object? senderBank = null,Object? senderAccountName = null,Object? status = null,Object? rejectReason = freezed,Object? adminId = freezed,Object? uploadedAt = null,Object? verifiedAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? bookingId = null,Object? proofPath = null,Object? proofHash = null,Object? confirmedAmount = freezed,Object? senderBank = null,Object? senderAccountName = null,Object? status = null,Object? rejectReason = freezed,Object? adminId = freezed,Object? uploadedAt = null,Object? verifiedAt = freezed,Object? disputeId = freezed,}) {
   return _then(_Payment(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,bookingId: null == bookingId ? _self.bookingId : bookingId // ignore: cast_nullable_to_non_nullable
 as String,proofPath: null == proofPath ? _self.proofPath : proofPath // ignore: cast_nullable_to_non_nullable
 as String,proofHash: null == proofHash ? _self.proofHash : proofHash // ignore: cast_nullable_to_non_nullable
-as String,transferredAmount: null == transferredAmount ? _self.transferredAmount : transferredAmount // ignore: cast_nullable_to_non_nullable
-as int,senderBank: null == senderBank ? _self.senderBank : senderBank // ignore: cast_nullable_to_non_nullable
+as String,confirmedAmount: freezed == confirmedAmount ? _self.confirmedAmount : confirmedAmount // ignore: cast_nullable_to_non_nullable
+as int?,senderBank: null == senderBank ? _self.senderBank : senderBank // ignore: cast_nullable_to_non_nullable
 as String,senderAccountName: null == senderAccountName ? _self.senderAccountName : senderAccountName // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as PaymentStatus,rejectReason: freezed == rejectReason ? _self.rejectReason : rejectReason // ignore: cast_nullable_to_non_nullable
 as String?,adminId: freezed == adminId ? _self.adminId : adminId // ignore: cast_nullable_to_non_nullable
 as String?,uploadedAt: null == uploadedAt ? _self.uploadedAt : uploadedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,verifiedAt: freezed == verifiedAt ? _self.verifiedAt : verifiedAt // ignore: cast_nullable_to_non_nullable
-as DateTime?,
+as DateTime?,disputeId: freezed == disputeId ? _self.disputeId : disputeId // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -1644,7 +1661,7 @@ as DateTime,
 /// @nodoc
 mixin _$Dispute {
 
- String get id; String get bookingId; String get reporterId; UserRole get reporterRole; String get description; List<String> get evidencePaths; DisputeStatus get status; String? get partnerResponse; List<String> get partnerEvidencePaths; DateTime? get partnerRespondedAt; DisputeOutcome? get outcome; int? get partialRefundAmount; String? get adminNote; String? get adminId; DateTime get openedAt; DateTime? get resolvedAt;
+ String get id; String get bookingId; String get reporterId; UserRole get reporterRole; String get description; List<String> get evidencePaths; DisputeStatus get status; String? get partnerResponse; List<String> get partnerEvidencePaths; DateTime? get partnerRespondedAt; bool get respondOverdue; String? get renterResponse; List<String> get renterEvidencePaths; DateTime? get renterRespondedAt; int? get damagesRequested; int? get damagesAmount; int get damagesPaid; DateTime? get damagesDueAt; DateTime? get damagesOverdueAt; DateTime? get damagesWaivedAt; String? get damagesWaiveReason; DateTime? get damagesForwardedAt; String? get damagesForwardReference; DisputeOutcome? get outcome; int? get partialRefundAmount; String? get adminNote; String? get adminId; DateTime get openedAt; DateTime? get resolvedAt;
 /// Create a copy of Dispute
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1658,20 +1675,20 @@ $DisputeCopyWith<Dispute> get copyWith => _$DisputeCopyWithImpl<Dispute>(this as
 @override
 bool operator ==(Object other) {
   final _this = this as Dispute;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Dispute&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.bookingId, _this.bookingId) || other.bookingId == _this.bookingId)&&(identical(other.reporterId, _this.reporterId) || other.reporterId == _this.reporterId)&&(identical(other.reporterRole, _this.reporterRole) || other.reporterRole == _this.reporterRole)&&(identical(other.description, _this.description) || other.description == _this.description)&&const DeepCollectionEquality().equals(other.evidencePaths, _this.evidencePaths)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.partnerResponse, _this.partnerResponse) || other.partnerResponse == _this.partnerResponse)&&const DeepCollectionEquality().equals(other.partnerEvidencePaths, _this.partnerEvidencePaths)&&(identical(other.partnerRespondedAt, _this.partnerRespondedAt) || other.partnerRespondedAt == _this.partnerRespondedAt)&&(identical(other.outcome, _this.outcome) || other.outcome == _this.outcome)&&(identical(other.partialRefundAmount, _this.partialRefundAmount) || other.partialRefundAmount == _this.partialRefundAmount)&&(identical(other.adminNote, _this.adminNote) || other.adminNote == _this.adminNote)&&(identical(other.adminId, _this.adminId) || other.adminId == _this.adminId)&&(identical(other.openedAt, _this.openedAt) || other.openedAt == _this.openedAt)&&(identical(other.resolvedAt, _this.resolvedAt) || other.resolvedAt == _this.resolvedAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Dispute&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.bookingId, _this.bookingId) || other.bookingId == _this.bookingId)&&(identical(other.reporterId, _this.reporterId) || other.reporterId == _this.reporterId)&&(identical(other.reporterRole, _this.reporterRole) || other.reporterRole == _this.reporterRole)&&(identical(other.description, _this.description) || other.description == _this.description)&&const DeepCollectionEquality().equals(other.evidencePaths, _this.evidencePaths)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.partnerResponse, _this.partnerResponse) || other.partnerResponse == _this.partnerResponse)&&const DeepCollectionEquality().equals(other.partnerEvidencePaths, _this.partnerEvidencePaths)&&(identical(other.partnerRespondedAt, _this.partnerRespondedAt) || other.partnerRespondedAt == _this.partnerRespondedAt)&&(identical(other.respondOverdue, _this.respondOverdue) || other.respondOverdue == _this.respondOverdue)&&(identical(other.renterResponse, _this.renterResponse) || other.renterResponse == _this.renterResponse)&&const DeepCollectionEquality().equals(other.renterEvidencePaths, _this.renterEvidencePaths)&&(identical(other.renterRespondedAt, _this.renterRespondedAt) || other.renterRespondedAt == _this.renterRespondedAt)&&(identical(other.damagesRequested, _this.damagesRequested) || other.damagesRequested == _this.damagesRequested)&&(identical(other.damagesAmount, _this.damagesAmount) || other.damagesAmount == _this.damagesAmount)&&(identical(other.damagesPaid, _this.damagesPaid) || other.damagesPaid == _this.damagesPaid)&&(identical(other.damagesDueAt, _this.damagesDueAt) || other.damagesDueAt == _this.damagesDueAt)&&(identical(other.damagesOverdueAt, _this.damagesOverdueAt) || other.damagesOverdueAt == _this.damagesOverdueAt)&&(identical(other.damagesWaivedAt, _this.damagesWaivedAt) || other.damagesWaivedAt == _this.damagesWaivedAt)&&(identical(other.damagesWaiveReason, _this.damagesWaiveReason) || other.damagesWaiveReason == _this.damagesWaiveReason)&&(identical(other.damagesForwardedAt, _this.damagesForwardedAt) || other.damagesForwardedAt == _this.damagesForwardedAt)&&(identical(other.damagesForwardReference, _this.damagesForwardReference) || other.damagesForwardReference == _this.damagesForwardReference)&&(identical(other.outcome, _this.outcome) || other.outcome == _this.outcome)&&(identical(other.partialRefundAmount, _this.partialRefundAmount) || other.partialRefundAmount == _this.partialRefundAmount)&&(identical(other.adminNote, _this.adminNote) || other.adminNote == _this.adminNote)&&(identical(other.adminId, _this.adminId) || other.adminId == _this.adminId)&&(identical(other.openedAt, _this.openedAt) || other.openedAt == _this.openedAt)&&(identical(other.resolvedAt, _this.resolvedAt) || other.resolvedAt == _this.resolvedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as Dispute;
-  return Object.hash(runtimeType,_this.id,_this.bookingId,_this.reporterId,_this.reporterRole,_this.description,const DeepCollectionEquality().hash(_this.evidencePaths),_this.status,_this.partnerResponse,const DeepCollectionEquality().hash(_this.partnerEvidencePaths),_this.partnerRespondedAt,_this.outcome,_this.partialRefundAmount,_this.adminNote,_this.adminId,_this.openedAt,_this.resolvedAt);
+  return Object.hashAll([runtimeType,_this.id,_this.bookingId,_this.reporterId,_this.reporterRole,_this.description,const DeepCollectionEquality().hash(_this.evidencePaths),_this.status,_this.partnerResponse,const DeepCollectionEquality().hash(_this.partnerEvidencePaths),_this.partnerRespondedAt,_this.respondOverdue,_this.renterResponse,const DeepCollectionEquality().hash(_this.renterEvidencePaths),_this.renterRespondedAt,_this.damagesRequested,_this.damagesAmount,_this.damagesPaid,_this.damagesDueAt,_this.damagesOverdueAt,_this.damagesWaivedAt,_this.damagesWaiveReason,_this.damagesForwardedAt,_this.damagesForwardReference,_this.outcome,_this.partialRefundAmount,_this.adminNote,_this.adminId,_this.openedAt,_this.resolvedAt]);
 }
 
 @override
 String toString() {
   final _this = this as Dispute;
-  return 'Dispute(id: ${_this.id}, bookingId: ${_this.bookingId}, reporterId: ${_this.reporterId}, reporterRole: ${_this.reporterRole}, description: ${_this.description}, evidencePaths: ${_this.evidencePaths}, status: ${_this.status}, partnerResponse: ${_this.partnerResponse}, partnerEvidencePaths: ${_this.partnerEvidencePaths}, partnerRespondedAt: ${_this.partnerRespondedAt}, outcome: ${_this.outcome}, partialRefundAmount: ${_this.partialRefundAmount}, adminNote: ${_this.adminNote}, adminId: ${_this.adminId}, openedAt: ${_this.openedAt}, resolvedAt: ${_this.resolvedAt})';
+  return 'Dispute(id: ${_this.id}, bookingId: ${_this.bookingId}, reporterId: ${_this.reporterId}, reporterRole: ${_this.reporterRole}, description: ${_this.description}, evidencePaths: ${_this.evidencePaths}, status: ${_this.status}, partnerResponse: ${_this.partnerResponse}, partnerEvidencePaths: ${_this.partnerEvidencePaths}, partnerRespondedAt: ${_this.partnerRespondedAt}, respondOverdue: ${_this.respondOverdue}, renterResponse: ${_this.renterResponse}, renterEvidencePaths: ${_this.renterEvidencePaths}, renterRespondedAt: ${_this.renterRespondedAt}, damagesRequested: ${_this.damagesRequested}, damagesAmount: ${_this.damagesAmount}, damagesPaid: ${_this.damagesPaid}, damagesDueAt: ${_this.damagesDueAt}, damagesOverdueAt: ${_this.damagesOverdueAt}, damagesWaivedAt: ${_this.damagesWaivedAt}, damagesWaiveReason: ${_this.damagesWaiveReason}, damagesForwardedAt: ${_this.damagesForwardedAt}, damagesForwardReference: ${_this.damagesForwardReference}, outcome: ${_this.outcome}, partialRefundAmount: ${_this.partialRefundAmount}, adminNote: ${_this.adminNote}, adminId: ${_this.adminId}, openedAt: ${_this.openedAt}, resolvedAt: ${_this.resolvedAt})';
 }
 
 
@@ -1682,7 +1699,7 @@ abstract mixin class $DisputeCopyWith<$Res>  {
   factory $DisputeCopyWith(Dispute value, $Res Function(Dispute) _then) = _$DisputeCopyWithImpl;
 @useResult
 $Res call({
- String id, String bookingId, String reporterId, UserRole reporterRole, String description, List<String> evidencePaths, DisputeStatus status, String? partnerResponse, List<String> partnerEvidencePaths, DateTime? partnerRespondedAt, DisputeOutcome? outcome, int? partialRefundAmount, String? adminNote, String? adminId, DateTime openedAt, DateTime? resolvedAt
+ String id, String bookingId, String reporterId, UserRole reporterRole, String description, List<String> evidencePaths, DisputeStatus status, String? partnerResponse, List<String> partnerEvidencePaths, DateTime? partnerRespondedAt, bool respondOverdue, String? renterResponse, List<String> renterEvidencePaths, DateTime? renterRespondedAt, int? damagesRequested, int? damagesAmount, int damagesPaid, DateTime? damagesDueAt, DateTime? damagesOverdueAt, DateTime? damagesWaivedAt, String? damagesWaiveReason, DateTime? damagesForwardedAt, String? damagesForwardReference, DisputeOutcome? outcome, int? partialRefundAmount, String? adminNote, String? adminId, DateTime openedAt, DateTime? resolvedAt
 });
 
 
@@ -1699,7 +1716,7 @@ class _$DisputeCopyWithImpl<$Res>
 
 /// Create a copy of Dispute
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? bookingId = null,Object? reporterId = null,Object? reporterRole = null,Object? description = null,Object? evidencePaths = null,Object? status = null,Object? partnerResponse = freezed,Object? partnerEvidencePaths = null,Object? partnerRespondedAt = freezed,Object? outcome = freezed,Object? partialRefundAmount = freezed,Object? adminNote = freezed,Object? adminId = freezed,Object? openedAt = null,Object? resolvedAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? bookingId = null,Object? reporterId = null,Object? reporterRole = null,Object? description = null,Object? evidencePaths = null,Object? status = null,Object? partnerResponse = freezed,Object? partnerEvidencePaths = null,Object? partnerRespondedAt = freezed,Object? respondOverdue = null,Object? renterResponse = freezed,Object? renterEvidencePaths = null,Object? renterRespondedAt = freezed,Object? damagesRequested = freezed,Object? damagesAmount = freezed,Object? damagesPaid = null,Object? damagesDueAt = freezed,Object? damagesOverdueAt = freezed,Object? damagesWaivedAt = freezed,Object? damagesWaiveReason = freezed,Object? damagesForwardedAt = freezed,Object? damagesForwardReference = freezed,Object? outcome = freezed,Object? partialRefundAmount = freezed,Object? adminNote = freezed,Object? adminId = freezed,Object? openedAt = null,Object? resolvedAt = freezed,}) {
   return _then(Dispute(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,bookingId: null == bookingId ? _self.bookingId : bookingId // ignore: cast_nullable_to_non_nullable
@@ -1711,7 +1728,20 @@ as List<String>,status: null == status ? _self.status : status // ignore: cast_n
 as DisputeStatus,partnerResponse: freezed == partnerResponse ? _self.partnerResponse : partnerResponse // ignore: cast_nullable_to_non_nullable
 as String?,partnerEvidencePaths: null == partnerEvidencePaths ? _self.partnerEvidencePaths : partnerEvidencePaths // ignore: cast_nullable_to_non_nullable
 as List<String>,partnerRespondedAt: freezed == partnerRespondedAt ? _self.partnerRespondedAt : partnerRespondedAt // ignore: cast_nullable_to_non_nullable
-as DateTime?,outcome: freezed == outcome ? _self.outcome : outcome // ignore: cast_nullable_to_non_nullable
+as DateTime?,respondOverdue: null == respondOverdue ? _self.respondOverdue : respondOverdue // ignore: cast_nullable_to_non_nullable
+as bool,renterResponse: freezed == renterResponse ? _self.renterResponse : renterResponse // ignore: cast_nullable_to_non_nullable
+as String?,renterEvidencePaths: null == renterEvidencePaths ? _self.renterEvidencePaths : renterEvidencePaths // ignore: cast_nullable_to_non_nullable
+as List<String>,renterRespondedAt: freezed == renterRespondedAt ? _self.renterRespondedAt : renterRespondedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,damagesRequested: freezed == damagesRequested ? _self.damagesRequested : damagesRequested // ignore: cast_nullable_to_non_nullable
+as int?,damagesAmount: freezed == damagesAmount ? _self.damagesAmount : damagesAmount // ignore: cast_nullable_to_non_nullable
+as int?,damagesPaid: null == damagesPaid ? _self.damagesPaid : damagesPaid // ignore: cast_nullable_to_non_nullable
+as int,damagesDueAt: freezed == damagesDueAt ? _self.damagesDueAt : damagesDueAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,damagesOverdueAt: freezed == damagesOverdueAt ? _self.damagesOverdueAt : damagesOverdueAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,damagesWaivedAt: freezed == damagesWaivedAt ? _self.damagesWaivedAt : damagesWaivedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,damagesWaiveReason: freezed == damagesWaiveReason ? _self.damagesWaiveReason : damagesWaiveReason // ignore: cast_nullable_to_non_nullable
+as String?,damagesForwardedAt: freezed == damagesForwardedAt ? _self.damagesForwardedAt : damagesForwardedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,damagesForwardReference: freezed == damagesForwardReference ? _self.damagesForwardReference : damagesForwardReference // ignore: cast_nullable_to_non_nullable
+as String?,outcome: freezed == outcome ? _self.outcome : outcome // ignore: cast_nullable_to_non_nullable
 as DisputeOutcome?,partialRefundAmount: freezed == partialRefundAmount ? _self.partialRefundAmount : partialRefundAmount // ignore: cast_nullable_to_non_nullable
 as int?,adminNote: freezed == adminNote ? _self.adminNote : adminNote // ignore: cast_nullable_to_non_nullable
 as String?,adminId: freezed == adminId ? _self.adminId : adminId // ignore: cast_nullable_to_non_nullable
@@ -1802,10 +1832,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String bookingId,  String reporterId,  UserRole reporterRole,  String description,  List<String> evidencePaths,  DisputeStatus status,  String? partnerResponse,  List<String> partnerEvidencePaths,  DateTime? partnerRespondedAt,  DisputeOutcome? outcome,  int? partialRefundAmount,  String? adminNote,  String? adminId,  DateTime openedAt,  DateTime? resolvedAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String bookingId,  String reporterId,  UserRole reporterRole,  String description,  List<String> evidencePaths,  DisputeStatus status,  String? partnerResponse,  List<String> partnerEvidencePaths,  DateTime? partnerRespondedAt,  bool respondOverdue,  String? renterResponse,  List<String> renterEvidencePaths,  DateTime? renterRespondedAt,  int? damagesRequested,  int? damagesAmount,  int damagesPaid,  DateTime? damagesDueAt,  DateTime? damagesOverdueAt,  DateTime? damagesWaivedAt,  String? damagesWaiveReason,  DateTime? damagesForwardedAt,  String? damagesForwardReference,  DisputeOutcome? outcome,  int? partialRefundAmount,  String? adminNote,  String? adminId,  DateTime openedAt,  DateTime? resolvedAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Dispute() when $default != null:
-return $default(_that.id,_that.bookingId,_that.reporterId,_that.reporterRole,_that.description,_that.evidencePaths,_that.status,_that.partnerResponse,_that.partnerEvidencePaths,_that.partnerRespondedAt,_that.outcome,_that.partialRefundAmount,_that.adminNote,_that.adminId,_that.openedAt,_that.resolvedAt);case _:
+return $default(_that.id,_that.bookingId,_that.reporterId,_that.reporterRole,_that.description,_that.evidencePaths,_that.status,_that.partnerResponse,_that.partnerEvidencePaths,_that.partnerRespondedAt,_that.respondOverdue,_that.renterResponse,_that.renterEvidencePaths,_that.renterRespondedAt,_that.damagesRequested,_that.damagesAmount,_that.damagesPaid,_that.damagesDueAt,_that.damagesOverdueAt,_that.damagesWaivedAt,_that.damagesWaiveReason,_that.damagesForwardedAt,_that.damagesForwardReference,_that.outcome,_that.partialRefundAmount,_that.adminNote,_that.adminId,_that.openedAt,_that.resolvedAt);case _:
   return orElse();
 
 }
@@ -1823,10 +1853,10 @@ return $default(_that.id,_that.bookingId,_that.reporterId,_that.reporterRole,_th
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String bookingId,  String reporterId,  UserRole reporterRole,  String description,  List<String> evidencePaths,  DisputeStatus status,  String? partnerResponse,  List<String> partnerEvidencePaths,  DateTime? partnerRespondedAt,  DisputeOutcome? outcome,  int? partialRefundAmount,  String? adminNote,  String? adminId,  DateTime openedAt,  DateTime? resolvedAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String bookingId,  String reporterId,  UserRole reporterRole,  String description,  List<String> evidencePaths,  DisputeStatus status,  String? partnerResponse,  List<String> partnerEvidencePaths,  DateTime? partnerRespondedAt,  bool respondOverdue,  String? renterResponse,  List<String> renterEvidencePaths,  DateTime? renterRespondedAt,  int? damagesRequested,  int? damagesAmount,  int damagesPaid,  DateTime? damagesDueAt,  DateTime? damagesOverdueAt,  DateTime? damagesWaivedAt,  String? damagesWaiveReason,  DateTime? damagesForwardedAt,  String? damagesForwardReference,  DisputeOutcome? outcome,  int? partialRefundAmount,  String? adminNote,  String? adminId,  DateTime openedAt,  DateTime? resolvedAt)  $default,) {final _that = this;
 switch (_that) {
 case _Dispute():
-return $default(_that.id,_that.bookingId,_that.reporterId,_that.reporterRole,_that.description,_that.evidencePaths,_that.status,_that.partnerResponse,_that.partnerEvidencePaths,_that.partnerRespondedAt,_that.outcome,_that.partialRefundAmount,_that.adminNote,_that.adminId,_that.openedAt,_that.resolvedAt);case _:
+return $default(_that.id,_that.bookingId,_that.reporterId,_that.reporterRole,_that.description,_that.evidencePaths,_that.status,_that.partnerResponse,_that.partnerEvidencePaths,_that.partnerRespondedAt,_that.respondOverdue,_that.renterResponse,_that.renterEvidencePaths,_that.renterRespondedAt,_that.damagesRequested,_that.damagesAmount,_that.damagesPaid,_that.damagesDueAt,_that.damagesOverdueAt,_that.damagesWaivedAt,_that.damagesWaiveReason,_that.damagesForwardedAt,_that.damagesForwardReference,_that.outcome,_that.partialRefundAmount,_that.adminNote,_that.adminId,_that.openedAt,_that.resolvedAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1843,10 +1873,10 @@ return $default(_that.id,_that.bookingId,_that.reporterId,_that.reporterRole,_th
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String bookingId,  String reporterId,  UserRole reporterRole,  String description,  List<String> evidencePaths,  DisputeStatus status,  String? partnerResponse,  List<String> partnerEvidencePaths,  DateTime? partnerRespondedAt,  DisputeOutcome? outcome,  int? partialRefundAmount,  String? adminNote,  String? adminId,  DateTime openedAt,  DateTime? resolvedAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String bookingId,  String reporterId,  UserRole reporterRole,  String description,  List<String> evidencePaths,  DisputeStatus status,  String? partnerResponse,  List<String> partnerEvidencePaths,  DateTime? partnerRespondedAt,  bool respondOverdue,  String? renterResponse,  List<String> renterEvidencePaths,  DateTime? renterRespondedAt,  int? damagesRequested,  int? damagesAmount,  int damagesPaid,  DateTime? damagesDueAt,  DateTime? damagesOverdueAt,  DateTime? damagesWaivedAt,  String? damagesWaiveReason,  DateTime? damagesForwardedAt,  String? damagesForwardReference,  DisputeOutcome? outcome,  int? partialRefundAmount,  String? adminNote,  String? adminId,  DateTime openedAt,  DateTime? resolvedAt)?  $default,) {final _that = this;
 switch (_that) {
 case _Dispute() when $default != null:
-return $default(_that.id,_that.bookingId,_that.reporterId,_that.reporterRole,_that.description,_that.evidencePaths,_that.status,_that.partnerResponse,_that.partnerEvidencePaths,_that.partnerRespondedAt,_that.outcome,_that.partialRefundAmount,_that.adminNote,_that.adminId,_that.openedAt,_that.resolvedAt);case _:
+return $default(_that.id,_that.bookingId,_that.reporterId,_that.reporterRole,_that.description,_that.evidencePaths,_that.status,_that.partnerResponse,_that.partnerEvidencePaths,_that.partnerRespondedAt,_that.respondOverdue,_that.renterResponse,_that.renterEvidencePaths,_that.renterRespondedAt,_that.damagesRequested,_that.damagesAmount,_that.damagesPaid,_that.damagesDueAt,_that.damagesOverdueAt,_that.damagesWaivedAt,_that.damagesWaiveReason,_that.damagesForwardedAt,_that.damagesForwardReference,_that.outcome,_that.partialRefundAmount,_that.adminNote,_that.adminId,_that.openedAt,_that.resolvedAt);case _:
   return null;
 
 }
@@ -1858,7 +1888,7 @@ return $default(_that.id,_that.bookingId,_that.reporterId,_that.reporterRole,_th
 @JsonSerializable()
 
 class _Dispute extends Dispute {
-  const _Dispute({required this.id, required this.bookingId, required this.reporterId, required this.reporterRole, required this.description,  List<String> evidencePaths = const [], this.status = DisputeStatus.open, this.partnerResponse,  List<String> partnerEvidencePaths = const [], this.partnerRespondedAt, this.outcome, this.partialRefundAmount, this.adminNote, this.adminId, required this.openedAt, this.resolvedAt}): _evidencePaths = evidencePaths,_partnerEvidencePaths = partnerEvidencePaths,super._();
+  const _Dispute({required this.id, required this.bookingId, required this.reporterId, required this.reporterRole, required this.description,  List<String> evidencePaths = const [], this.status = DisputeStatus.open, this.partnerResponse,  List<String> partnerEvidencePaths = const [], this.partnerRespondedAt, this.respondOverdue = false, this.renterResponse,  List<String> renterEvidencePaths = const [], this.renterRespondedAt, this.damagesRequested, this.damagesAmount, this.damagesPaid = 0, this.damagesDueAt, this.damagesOverdueAt, this.damagesWaivedAt, this.damagesWaiveReason, this.damagesForwardedAt, this.damagesForwardReference, this.outcome, this.partialRefundAmount, this.adminNote, this.adminId, required this.openedAt, this.resolvedAt}): _evidencePaths = evidencePaths,_partnerEvidencePaths = partnerEvidencePaths,_renterEvidencePaths = renterEvidencePaths,super._();
   factory _Dispute.fromJson(Map<String, dynamic> json) => _$DisputeFromJson(json);
 
 @override final  String id;
@@ -1883,6 +1913,25 @@ class _Dispute extends Dispute {
 }
 
 @override final  DateTime? partnerRespondedAt;
+@override@JsonKey() final  bool respondOverdue;
+@override final  String? renterResponse;
+ final  List<String> _renterEvidencePaths;
+@override@JsonKey() List<String> get renterEvidencePaths {
+  if (_renterEvidencePaths is EqualUnmodifiableListView) return _renterEvidencePaths;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_renterEvidencePaths);
+}
+
+@override final  DateTime? renterRespondedAt;
+@override final  int? damagesRequested;
+@override final  int? damagesAmount;
+@override@JsonKey() final  int damagesPaid;
+@override final  DateTime? damagesDueAt;
+@override final  DateTime? damagesOverdueAt;
+@override final  DateTime? damagesWaivedAt;
+@override final  String? damagesWaiveReason;
+@override final  DateTime? damagesForwardedAt;
+@override final  String? damagesForwardReference;
 @override final  DisputeOutcome? outcome;
 @override final  int? partialRefundAmount;
 @override final  String? adminNote;
@@ -1903,18 +1952,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Dispute&&(identical(other.id, id) || other.id == id)&&(identical(other.bookingId, bookingId) || other.bookingId == bookingId)&&(identical(other.reporterId, reporterId) || other.reporterId == reporterId)&&(identical(other.reporterRole, reporterRole) || other.reporterRole == reporterRole)&&(identical(other.description, description) || other.description == description)&&const DeepCollectionEquality().equals(other.evidencePaths, _evidencePaths)&&(identical(other.status, status) || other.status == status)&&(identical(other.partnerResponse, partnerResponse) || other.partnerResponse == partnerResponse)&&const DeepCollectionEquality().equals(other.partnerEvidencePaths, _partnerEvidencePaths)&&(identical(other.partnerRespondedAt, partnerRespondedAt) || other.partnerRespondedAt == partnerRespondedAt)&&(identical(other.outcome, outcome) || other.outcome == outcome)&&(identical(other.partialRefundAmount, partialRefundAmount) || other.partialRefundAmount == partialRefundAmount)&&(identical(other.adminNote, adminNote) || other.adminNote == adminNote)&&(identical(other.adminId, adminId) || other.adminId == adminId)&&(identical(other.openedAt, openedAt) || other.openedAt == openedAt)&&(identical(other.resolvedAt, resolvedAt) || other.resolvedAt == resolvedAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Dispute&&(identical(other.id, id) || other.id == id)&&(identical(other.bookingId, bookingId) || other.bookingId == bookingId)&&(identical(other.reporterId, reporterId) || other.reporterId == reporterId)&&(identical(other.reporterRole, reporterRole) || other.reporterRole == reporterRole)&&(identical(other.description, description) || other.description == description)&&const DeepCollectionEquality().equals(other.evidencePaths, _evidencePaths)&&(identical(other.status, status) || other.status == status)&&(identical(other.partnerResponse, partnerResponse) || other.partnerResponse == partnerResponse)&&const DeepCollectionEquality().equals(other.partnerEvidencePaths, _partnerEvidencePaths)&&(identical(other.partnerRespondedAt, partnerRespondedAt) || other.partnerRespondedAt == partnerRespondedAt)&&(identical(other.respondOverdue, respondOverdue) || other.respondOverdue == respondOverdue)&&(identical(other.renterResponse, renterResponse) || other.renterResponse == renterResponse)&&const DeepCollectionEquality().equals(other.renterEvidencePaths, _renterEvidencePaths)&&(identical(other.renterRespondedAt, renterRespondedAt) || other.renterRespondedAt == renterRespondedAt)&&(identical(other.damagesRequested, damagesRequested) || other.damagesRequested == damagesRequested)&&(identical(other.damagesAmount, damagesAmount) || other.damagesAmount == damagesAmount)&&(identical(other.damagesPaid, damagesPaid) || other.damagesPaid == damagesPaid)&&(identical(other.damagesDueAt, damagesDueAt) || other.damagesDueAt == damagesDueAt)&&(identical(other.damagesOverdueAt, damagesOverdueAt) || other.damagesOverdueAt == damagesOverdueAt)&&(identical(other.damagesWaivedAt, damagesWaivedAt) || other.damagesWaivedAt == damagesWaivedAt)&&(identical(other.damagesWaiveReason, damagesWaiveReason) || other.damagesWaiveReason == damagesWaiveReason)&&(identical(other.damagesForwardedAt, damagesForwardedAt) || other.damagesForwardedAt == damagesForwardedAt)&&(identical(other.damagesForwardReference, damagesForwardReference) || other.damagesForwardReference == damagesForwardReference)&&(identical(other.outcome, outcome) || other.outcome == outcome)&&(identical(other.partialRefundAmount, partialRefundAmount) || other.partialRefundAmount == partialRefundAmount)&&(identical(other.adminNote, adminNote) || other.adminNote == adminNote)&&(identical(other.adminId, adminId) || other.adminId == adminId)&&(identical(other.openedAt, openedAt) || other.openedAt == openedAt)&&(identical(other.resolvedAt, resolvedAt) || other.resolvedAt == resolvedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,bookingId,reporterId,reporterRole,description,const DeepCollectionEquality().hash(_evidencePaths),status,partnerResponse,const DeepCollectionEquality().hash(_partnerEvidencePaths),partnerRespondedAt,outcome,partialRefundAmount,adminNote,adminId,openedAt,resolvedAt);
+    return Object.hashAll([runtimeType,id,bookingId,reporterId,reporterRole,description,const DeepCollectionEquality().hash(_evidencePaths),status,partnerResponse,const DeepCollectionEquality().hash(_partnerEvidencePaths),partnerRespondedAt,respondOverdue,renterResponse,const DeepCollectionEquality().hash(_renterEvidencePaths),renterRespondedAt,damagesRequested,damagesAmount,damagesPaid,damagesDueAt,damagesOverdueAt,damagesWaivedAt,damagesWaiveReason,damagesForwardedAt,damagesForwardReference,outcome,partialRefundAmount,adminNote,adminId,openedAt,resolvedAt]);
 }
 
 @override
 String toString() {
-    return 'Dispute(id: $id, bookingId: $bookingId, reporterId: $reporterId, reporterRole: $reporterRole, description: $description, evidencePaths: $evidencePaths, status: $status, partnerResponse: $partnerResponse, partnerEvidencePaths: $partnerEvidencePaths, partnerRespondedAt: $partnerRespondedAt, outcome: $outcome, partialRefundAmount: $partialRefundAmount, adminNote: $adminNote, adminId: $adminId, openedAt: $openedAt, resolvedAt: $resolvedAt)';
+    return 'Dispute(id: $id, bookingId: $bookingId, reporterId: $reporterId, reporterRole: $reporterRole, description: $description, evidencePaths: $evidencePaths, status: $status, partnerResponse: $partnerResponse, partnerEvidencePaths: $partnerEvidencePaths, partnerRespondedAt: $partnerRespondedAt, respondOverdue: $respondOverdue, renterResponse: $renterResponse, renterEvidencePaths: $renterEvidencePaths, renterRespondedAt: $renterRespondedAt, damagesRequested: $damagesRequested, damagesAmount: $damagesAmount, damagesPaid: $damagesPaid, damagesDueAt: $damagesDueAt, damagesOverdueAt: $damagesOverdueAt, damagesWaivedAt: $damagesWaivedAt, damagesWaiveReason: $damagesWaiveReason, damagesForwardedAt: $damagesForwardedAt, damagesForwardReference: $damagesForwardReference, outcome: $outcome, partialRefundAmount: $partialRefundAmount, adminNote: $adminNote, adminId: $adminId, openedAt: $openedAt, resolvedAt: $resolvedAt)';
 }
 
 
@@ -1925,7 +1974,7 @@ abstract mixin class _$DisputeCopyWith<$Res> implements $DisputeCopyWith<$Res> {
   factory _$DisputeCopyWith(_Dispute value, $Res Function(_Dispute) _then) = __$DisputeCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String bookingId, String reporterId, UserRole reporterRole, String description, List<String> evidencePaths, DisputeStatus status, String? partnerResponse, List<String> partnerEvidencePaths, DateTime? partnerRespondedAt, DisputeOutcome? outcome, int? partialRefundAmount, String? adminNote, String? adminId, DateTime openedAt, DateTime? resolvedAt
+ String id, String bookingId, String reporterId, UserRole reporterRole, String description, List<String> evidencePaths, DisputeStatus status, String? partnerResponse, List<String> partnerEvidencePaths, DateTime? partnerRespondedAt, bool respondOverdue, String? renterResponse, List<String> renterEvidencePaths, DateTime? renterRespondedAt, int? damagesRequested, int? damagesAmount, int damagesPaid, DateTime? damagesDueAt, DateTime? damagesOverdueAt, DateTime? damagesWaivedAt, String? damagesWaiveReason, DateTime? damagesForwardedAt, String? damagesForwardReference, DisputeOutcome? outcome, int? partialRefundAmount, String? adminNote, String? adminId, DateTime openedAt, DateTime? resolvedAt
 });
 
 
@@ -1942,7 +1991,7 @@ class __$DisputeCopyWithImpl<$Res>
 
 /// Create a copy of Dispute
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? bookingId = null,Object? reporterId = null,Object? reporterRole = null,Object? description = null,Object? evidencePaths = null,Object? status = null,Object? partnerResponse = freezed,Object? partnerEvidencePaths = null,Object? partnerRespondedAt = freezed,Object? outcome = freezed,Object? partialRefundAmount = freezed,Object? adminNote = freezed,Object? adminId = freezed,Object? openedAt = null,Object? resolvedAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? bookingId = null,Object? reporterId = null,Object? reporterRole = null,Object? description = null,Object? evidencePaths = null,Object? status = null,Object? partnerResponse = freezed,Object? partnerEvidencePaths = null,Object? partnerRespondedAt = freezed,Object? respondOverdue = null,Object? renterResponse = freezed,Object? renterEvidencePaths = null,Object? renterRespondedAt = freezed,Object? damagesRequested = freezed,Object? damagesAmount = freezed,Object? damagesPaid = null,Object? damagesDueAt = freezed,Object? damagesOverdueAt = freezed,Object? damagesWaivedAt = freezed,Object? damagesWaiveReason = freezed,Object? damagesForwardedAt = freezed,Object? damagesForwardReference = freezed,Object? outcome = freezed,Object? partialRefundAmount = freezed,Object? adminNote = freezed,Object? adminId = freezed,Object? openedAt = null,Object? resolvedAt = freezed,}) {
   return _then(_Dispute(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,bookingId: null == bookingId ? _self.bookingId : bookingId // ignore: cast_nullable_to_non_nullable
@@ -1954,7 +2003,20 @@ as List<String>,status: null == status ? _self.status : status // ignore: cast_n
 as DisputeStatus,partnerResponse: freezed == partnerResponse ? _self.partnerResponse : partnerResponse // ignore: cast_nullable_to_non_nullable
 as String?,partnerEvidencePaths: null == partnerEvidencePaths ? _self._partnerEvidencePaths : partnerEvidencePaths // ignore: cast_nullable_to_non_nullable
 as List<String>,partnerRespondedAt: freezed == partnerRespondedAt ? _self.partnerRespondedAt : partnerRespondedAt // ignore: cast_nullable_to_non_nullable
-as DateTime?,outcome: freezed == outcome ? _self.outcome : outcome // ignore: cast_nullable_to_non_nullable
+as DateTime?,respondOverdue: null == respondOverdue ? _self.respondOverdue : respondOverdue // ignore: cast_nullable_to_non_nullable
+as bool,renterResponse: freezed == renterResponse ? _self.renterResponse : renterResponse // ignore: cast_nullable_to_non_nullable
+as String?,renterEvidencePaths: null == renterEvidencePaths ? _self._renterEvidencePaths : renterEvidencePaths // ignore: cast_nullable_to_non_nullable
+as List<String>,renterRespondedAt: freezed == renterRespondedAt ? _self.renterRespondedAt : renterRespondedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,damagesRequested: freezed == damagesRequested ? _self.damagesRequested : damagesRequested // ignore: cast_nullable_to_non_nullable
+as int?,damagesAmount: freezed == damagesAmount ? _self.damagesAmount : damagesAmount // ignore: cast_nullable_to_non_nullable
+as int?,damagesPaid: null == damagesPaid ? _self.damagesPaid : damagesPaid // ignore: cast_nullable_to_non_nullable
+as int,damagesDueAt: freezed == damagesDueAt ? _self.damagesDueAt : damagesDueAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,damagesOverdueAt: freezed == damagesOverdueAt ? _self.damagesOverdueAt : damagesOverdueAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,damagesWaivedAt: freezed == damagesWaivedAt ? _self.damagesWaivedAt : damagesWaivedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,damagesWaiveReason: freezed == damagesWaiveReason ? _self.damagesWaiveReason : damagesWaiveReason // ignore: cast_nullable_to_non_nullable
+as String?,damagesForwardedAt: freezed == damagesForwardedAt ? _self.damagesForwardedAt : damagesForwardedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,damagesForwardReference: freezed == damagesForwardReference ? _self.damagesForwardReference : damagesForwardReference // ignore: cast_nullable_to_non_nullable
+as String?,outcome: freezed == outcome ? _self.outcome : outcome // ignore: cast_nullable_to_non_nullable
 as DisputeOutcome?,partialRefundAmount: freezed == partialRefundAmount ? _self.partialRefundAmount : partialRefundAmount // ignore: cast_nullable_to_non_nullable
 as int?,adminNote: freezed == adminNote ? _self.adminNote : adminNote // ignore: cast_nullable_to_non_nullable
 as String?,adminId: freezed == adminId ? _self.adminId : adminId // ignore: cast_nullable_to_non_nullable
@@ -2266,6 +2328,291 @@ as DateTime?,
 
 
 /// @nodoc
+mixin _$RenterWarning {
+
+ String get id; String get renterId; String get bookingId; String? get disputeId; RenterWarningReason get reason; DateTime get createdAt;
+/// Create a copy of RenterWarning
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$RenterWarningCopyWith<RenterWarning> get copyWith => _$RenterWarningCopyWithImpl<RenterWarning>(this as RenterWarning, _$identity);
+
+  /// Serializes this RenterWarning to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as RenterWarning;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is RenterWarning&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.renterId, _this.renterId) || other.renterId == _this.renterId)&&(identical(other.bookingId, _this.bookingId) || other.bookingId == _this.bookingId)&&(identical(other.disputeId, _this.disputeId) || other.disputeId == _this.disputeId)&&(identical(other.reason, _this.reason) || other.reason == _this.reason)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as RenterWarning;
+  return Object.hash(runtimeType,_this.id,_this.renterId,_this.bookingId,_this.disputeId,_this.reason,_this.createdAt);
+}
+
+@override
+String toString() {
+  final _this = this as RenterWarning;
+  return 'RenterWarning(id: ${_this.id}, renterId: ${_this.renterId}, bookingId: ${_this.bookingId}, disputeId: ${_this.disputeId}, reason: ${_this.reason}, createdAt: ${_this.createdAt})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $RenterWarningCopyWith<$Res>  {
+  factory $RenterWarningCopyWith(RenterWarning value, $Res Function(RenterWarning) _then) = _$RenterWarningCopyWithImpl;
+@useResult
+$Res call({
+ String id, String renterId, String bookingId, String? disputeId, RenterWarningReason reason, DateTime createdAt
+});
+
+
+
+
+}
+/// @nodoc
+class _$RenterWarningCopyWithImpl<$Res>
+    implements $RenterWarningCopyWith<$Res> {
+  _$RenterWarningCopyWithImpl(this._self, this._then);
+
+  final RenterWarning _self;
+  final $Res Function(RenterWarning) _then;
+
+/// Create a copy of RenterWarning
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? renterId = null,Object? bookingId = null,Object? disputeId = freezed,Object? reason = null,Object? createdAt = null,}) {
+  return _then(RenterWarning(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,renterId: null == renterId ? _self.renterId : renterId // ignore: cast_nullable_to_non_nullable
+as String,bookingId: null == bookingId ? _self.bookingId : bookingId // ignore: cast_nullable_to_non_nullable
+as String,disputeId: freezed == disputeId ? _self.disputeId : disputeId // ignore: cast_nullable_to_non_nullable
+as String?,reason: null == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
+as RenterWarningReason,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as DateTime,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [RenterWarning].
+extension RenterWarningPatterns on RenterWarning {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _RenterWarning value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _RenterWarning() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _RenterWarning value)  $default,){
+final _that = this;
+switch (_that) {
+case _RenterWarning():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _RenterWarning value)?  $default,){
+final _that = this;
+switch (_that) {
+case _RenterWarning() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String renterId,  String bookingId,  String? disputeId,  RenterWarningReason reason,  DateTime createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _RenterWarning() when $default != null:
+return $default(_that.id,_that.renterId,_that.bookingId,_that.disputeId,_that.reason,_that.createdAt);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String renterId,  String bookingId,  String? disputeId,  RenterWarningReason reason,  DateTime createdAt)  $default,) {final _that = this;
+switch (_that) {
+case _RenterWarning():
+return $default(_that.id,_that.renterId,_that.bookingId,_that.disputeId,_that.reason,_that.createdAt);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String renterId,  String bookingId,  String? disputeId,  RenterWarningReason reason,  DateTime createdAt)?  $default,) {final _that = this;
+switch (_that) {
+case _RenterWarning() when $default != null:
+return $default(_that.id,_that.renterId,_that.bookingId,_that.disputeId,_that.reason,_that.createdAt);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _RenterWarning implements RenterWarning {
+  const _RenterWarning({required this.id, required this.renterId, required this.bookingId, this.disputeId, required this.reason, required this.createdAt});
+  factory _RenterWarning.fromJson(Map<String, dynamic> json) => _$RenterWarningFromJson(json);
+
+@override final  String id;
+@override final  String renterId;
+@override final  String bookingId;
+@override final  String? disputeId;
+@override final  RenterWarningReason reason;
+@override final  DateTime createdAt;
+
+/// Create a copy of RenterWarning
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$RenterWarningCopyWith<_RenterWarning> get copyWith => __$RenterWarningCopyWithImpl<_RenterWarning>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$RenterWarningToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _RenterWarning&&(identical(other.id, id) || other.id == id)&&(identical(other.renterId, renterId) || other.renterId == renterId)&&(identical(other.bookingId, bookingId) || other.bookingId == bookingId)&&(identical(other.disputeId, disputeId) || other.disputeId == disputeId)&&(identical(other.reason, reason) || other.reason == reason)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id,renterId,bookingId,disputeId,reason,createdAt);
+}
+
+@override
+String toString() {
+    return 'RenterWarning(id: $id, renterId: $renterId, bookingId: $bookingId, disputeId: $disputeId, reason: $reason, createdAt: $createdAt)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$RenterWarningCopyWith<$Res> implements $RenterWarningCopyWith<$Res> {
+  factory _$RenterWarningCopyWith(_RenterWarning value, $Res Function(_RenterWarning) _then) = __$RenterWarningCopyWithImpl;
+@override @useResult
+$Res call({
+ String id, String renterId, String bookingId, String? disputeId, RenterWarningReason reason, DateTime createdAt
+});
+
+
+
+
+}
+/// @nodoc
+class __$RenterWarningCopyWithImpl<$Res>
+    implements _$RenterWarningCopyWith<$Res> {
+  __$RenterWarningCopyWithImpl(this._self, this._then);
+
+  final _RenterWarning _self;
+  final $Res Function(_RenterWarning) _then;
+
+/// Create a copy of RenterWarning
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? renterId = null,Object? bookingId = null,Object? disputeId = freezed,Object? reason = null,Object? createdAt = null,}) {
+  return _then(_RenterWarning(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,renterId: null == renterId ? _self.renterId : renterId // ignore: cast_nullable_to_non_nullable
+as String,bookingId: null == bookingId ? _self.bookingId : bookingId // ignore: cast_nullable_to_non_nullable
+as String,disputeId: freezed == disputeId ? _self.disputeId : disputeId // ignore: cast_nullable_to_non_nullable
+as String?,reason: null == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
+as RenterWarningReason,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as DateTime,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
 mixin _$PartnerPenalty {
 
  String get id; String get partnerId; String get bookingId; PenaltyReason get reason; DateTime get createdAt;
@@ -2549,7 +2896,8 @@ as DateTime,
 /// @nodoc
 mixin _$BookingView {
 
- Booking get booking; Venue get venue; Room get room; String get renterName; String get organizationName; List<Payment> get payments; Cancellation? get cancellation; Payout? get payout; List<Dispute> get disputes; RescheduleRequest? get reschedule;/// Ulasan penyewa; null bila belum dinilai.
+ Booking get booking; Venue get venue; Room get room; String get renterName; String get organizationName; List<Payment> get payments;/// Pembayaran ganti rugi sengketa (terpisah dari pembayaran booking).
+ List<Payment> get damagesPayments; Cancellation? get cancellation; Payout? get payout; List<Dispute> get disputes; RescheduleRequest? get reschedule;/// Ulasan penyewa; null bila belum dinilai.
  Rating? get rating;/// Hanya terisi bila booking sudah lunas (kontak disembunyikan sebelumnya).
  VenueContact? get contact;
 /// Create a copy of BookingView
@@ -2563,20 +2911,20 @@ $BookingViewCopyWith<BookingView> get copyWith => _$BookingViewCopyWithImpl<Book
 @override
 bool operator ==(Object other) {
   final _this = this as BookingView;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is BookingView&&(identical(other.booking, _this.booking) || other.booking == _this.booking)&&(identical(other.venue, _this.venue) || other.venue == _this.venue)&&(identical(other.room, _this.room) || other.room == _this.room)&&(identical(other.renterName, _this.renterName) || other.renterName == _this.renterName)&&(identical(other.organizationName, _this.organizationName) || other.organizationName == _this.organizationName)&&const DeepCollectionEquality().equals(other.payments, _this.payments)&&(identical(other.cancellation, _this.cancellation) || other.cancellation == _this.cancellation)&&(identical(other.payout, _this.payout) || other.payout == _this.payout)&&const DeepCollectionEquality().equals(other.disputes, _this.disputes)&&(identical(other.reschedule, _this.reschedule) || other.reschedule == _this.reschedule)&&(identical(other.rating, _this.rating) || other.rating == _this.rating)&&(identical(other.contact, _this.contact) || other.contact == _this.contact));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is BookingView&&(identical(other.booking, _this.booking) || other.booking == _this.booking)&&(identical(other.venue, _this.venue) || other.venue == _this.venue)&&(identical(other.room, _this.room) || other.room == _this.room)&&(identical(other.renterName, _this.renterName) || other.renterName == _this.renterName)&&(identical(other.organizationName, _this.organizationName) || other.organizationName == _this.organizationName)&&const DeepCollectionEquality().equals(other.payments, _this.payments)&&const DeepCollectionEquality().equals(other.damagesPayments, _this.damagesPayments)&&(identical(other.cancellation, _this.cancellation) || other.cancellation == _this.cancellation)&&(identical(other.payout, _this.payout) || other.payout == _this.payout)&&const DeepCollectionEquality().equals(other.disputes, _this.disputes)&&(identical(other.reschedule, _this.reschedule) || other.reschedule == _this.reschedule)&&(identical(other.rating, _this.rating) || other.rating == _this.rating)&&(identical(other.contact, _this.contact) || other.contact == _this.contact));
 }
 
 
 @override
 int get hashCode {
   final _this = this as BookingView;
-  return Object.hash(runtimeType,_this.booking,_this.venue,_this.room,_this.renterName,_this.organizationName,const DeepCollectionEquality().hash(_this.payments),_this.cancellation,_this.payout,const DeepCollectionEquality().hash(_this.disputes),_this.reschedule,_this.rating,_this.contact);
+  return Object.hash(runtimeType,_this.booking,_this.venue,_this.room,_this.renterName,_this.organizationName,const DeepCollectionEquality().hash(_this.payments),const DeepCollectionEquality().hash(_this.damagesPayments),_this.cancellation,_this.payout,const DeepCollectionEquality().hash(_this.disputes),_this.reschedule,_this.rating,_this.contact);
 }
 
 @override
 String toString() {
   final _this = this as BookingView;
-  return 'BookingView(booking: ${_this.booking}, venue: ${_this.venue}, room: ${_this.room}, renterName: ${_this.renterName}, organizationName: ${_this.organizationName}, payments: ${_this.payments}, cancellation: ${_this.cancellation}, payout: ${_this.payout}, disputes: ${_this.disputes}, reschedule: ${_this.reschedule}, rating: ${_this.rating}, contact: ${_this.contact})';
+  return 'BookingView(booking: ${_this.booking}, venue: ${_this.venue}, room: ${_this.room}, renterName: ${_this.renterName}, organizationName: ${_this.organizationName}, payments: ${_this.payments}, damagesPayments: ${_this.damagesPayments}, cancellation: ${_this.cancellation}, payout: ${_this.payout}, disputes: ${_this.disputes}, reschedule: ${_this.reschedule}, rating: ${_this.rating}, contact: ${_this.contact})';
 }
 
 
@@ -2587,7 +2935,7 @@ abstract mixin class $BookingViewCopyWith<$Res>  {
   factory $BookingViewCopyWith(BookingView value, $Res Function(BookingView) _then) = _$BookingViewCopyWithImpl;
 @useResult
 $Res call({
- Booking booking, Venue venue, Room room, String renterName, String organizationName, List<Payment> payments, Cancellation? cancellation, Payout? payout, List<Dispute> disputes, RescheduleRequest? reschedule, Rating? rating, VenueContact? contact
+ Booking booking, Venue venue, Room room, String renterName, String organizationName, List<Payment> payments, List<Payment> damagesPayments, Cancellation? cancellation, Payout? payout, List<Dispute> disputes, RescheduleRequest? reschedule, Rating? rating, VenueContact? contact
 });
 
 
@@ -2604,7 +2952,7 @@ class _$BookingViewCopyWithImpl<$Res>
 
 /// Create a copy of BookingView
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? booking = null,Object? venue = null,Object? room = null,Object? renterName = null,Object? organizationName = null,Object? payments = null,Object? cancellation = freezed,Object? payout = freezed,Object? disputes = null,Object? reschedule = freezed,Object? rating = freezed,Object? contact = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? booking = null,Object? venue = null,Object? room = null,Object? renterName = null,Object? organizationName = null,Object? payments = null,Object? damagesPayments = null,Object? cancellation = freezed,Object? payout = freezed,Object? disputes = null,Object? reschedule = freezed,Object? rating = freezed,Object? contact = freezed,}) {
   return _then(BookingView(
 booking: null == booking ? _self.booking : booking // ignore: cast_nullable_to_non_nullable
 as Booking,venue: null == venue ? _self.venue : venue // ignore: cast_nullable_to_non_nullable
@@ -2612,6 +2960,7 @@ as Venue,room: null == room ? _self.room : room // ignore: cast_nullable_to_non_
 as Room,renterName: null == renterName ? _self.renterName : renterName // ignore: cast_nullable_to_non_nullable
 as String,organizationName: null == organizationName ? _self.organizationName : organizationName // ignore: cast_nullable_to_non_nullable
 as String,payments: null == payments ? _self.payments : payments // ignore: cast_nullable_to_non_nullable
+as List<Payment>,damagesPayments: null == damagesPayments ? _self.damagesPayments : damagesPayments // ignore: cast_nullable_to_non_nullable
 as List<Payment>,cancellation: freezed == cancellation ? _self.cancellation : cancellation // ignore: cast_nullable_to_non_nullable
 as Cancellation?,payout: freezed == payout ? _self.payout : payout // ignore: cast_nullable_to_non_nullable
 as Payout?,disputes: null == disputes ? _self.disputes : disputes // ignore: cast_nullable_to_non_nullable
@@ -2790,10 +3139,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Booking booking,  Venue venue,  Room room,  String renterName,  String organizationName,  List<Payment> payments,  Cancellation? cancellation,  Payout? payout,  List<Dispute> disputes,  RescheduleRequest? reschedule,  Rating? rating,  VenueContact? contact)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Booking booking,  Venue venue,  Room room,  String renterName,  String organizationName,  List<Payment> payments,  List<Payment> damagesPayments,  Cancellation? cancellation,  Payout? payout,  List<Dispute> disputes,  RescheduleRequest? reschedule,  Rating? rating,  VenueContact? contact)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _BookingView() when $default != null:
-return $default(_that.booking,_that.venue,_that.room,_that.renterName,_that.organizationName,_that.payments,_that.cancellation,_that.payout,_that.disputes,_that.reschedule,_that.rating,_that.contact);case _:
+return $default(_that.booking,_that.venue,_that.room,_that.renterName,_that.organizationName,_that.payments,_that.damagesPayments,_that.cancellation,_that.payout,_that.disputes,_that.reschedule,_that.rating,_that.contact);case _:
   return orElse();
 
 }
@@ -2811,10 +3160,10 @@ return $default(_that.booking,_that.venue,_that.room,_that.renterName,_that.orga
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Booking booking,  Venue venue,  Room room,  String renterName,  String organizationName,  List<Payment> payments,  Cancellation? cancellation,  Payout? payout,  List<Dispute> disputes,  RescheduleRequest? reschedule,  Rating? rating,  VenueContact? contact)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Booking booking,  Venue venue,  Room room,  String renterName,  String organizationName,  List<Payment> payments,  List<Payment> damagesPayments,  Cancellation? cancellation,  Payout? payout,  List<Dispute> disputes,  RescheduleRequest? reschedule,  Rating? rating,  VenueContact? contact)  $default,) {final _that = this;
 switch (_that) {
 case _BookingView():
-return $default(_that.booking,_that.venue,_that.room,_that.renterName,_that.organizationName,_that.payments,_that.cancellation,_that.payout,_that.disputes,_that.reschedule,_that.rating,_that.contact);case _:
+return $default(_that.booking,_that.venue,_that.room,_that.renterName,_that.organizationName,_that.payments,_that.damagesPayments,_that.cancellation,_that.payout,_that.disputes,_that.reschedule,_that.rating,_that.contact);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -2831,10 +3180,10 @@ return $default(_that.booking,_that.venue,_that.room,_that.renterName,_that.orga
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Booking booking,  Venue venue,  Room room,  String renterName,  String organizationName,  List<Payment> payments,  Cancellation? cancellation,  Payout? payout,  List<Dispute> disputes,  RescheduleRequest? reschedule,  Rating? rating,  VenueContact? contact)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Booking booking,  Venue venue,  Room room,  String renterName,  String organizationName,  List<Payment> payments,  List<Payment> damagesPayments,  Cancellation? cancellation,  Payout? payout,  List<Dispute> disputes,  RescheduleRequest? reschedule,  Rating? rating,  VenueContact? contact)?  $default,) {final _that = this;
 switch (_that) {
 case _BookingView() when $default != null:
-return $default(_that.booking,_that.venue,_that.room,_that.renterName,_that.organizationName,_that.payments,_that.cancellation,_that.payout,_that.disputes,_that.reschedule,_that.rating,_that.contact);case _:
+return $default(_that.booking,_that.venue,_that.room,_that.renterName,_that.organizationName,_that.payments,_that.damagesPayments,_that.cancellation,_that.payout,_that.disputes,_that.reschedule,_that.rating,_that.contact);case _:
   return null;
 
 }
@@ -2846,7 +3195,7 @@ return $default(_that.booking,_that.venue,_that.room,_that.renterName,_that.orga
 
 
 class _BookingView extends BookingView {
-  const _BookingView({required this.booking, required this.venue, required this.room, required this.renterName, required this.organizationName,  List<Payment> payments = const [], this.cancellation, this.payout,  List<Dispute> disputes = const [], this.reschedule, this.rating, this.contact}): _payments = payments,_disputes = disputes,super._();
+  const _BookingView({required this.booking, required this.venue, required this.room, required this.renterName, required this.organizationName,  List<Payment> payments = const [],  List<Payment> damagesPayments = const [], this.cancellation, this.payout,  List<Dispute> disputes = const [], this.reschedule, this.rating, this.contact}): _payments = payments,_damagesPayments = damagesPayments,_disputes = disputes,super._();
   
 
 @override final  Booking booking;
@@ -2859,6 +3208,15 @@ class _BookingView extends BookingView {
   if (_payments is EqualUnmodifiableListView) return _payments;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableListView(_payments);
+}
+
+/// Pembayaran ganti rugi sengketa (terpisah dari pembayaran booking).
+ final  List<Payment> _damagesPayments;
+/// Pembayaran ganti rugi sengketa (terpisah dari pembayaran booking).
+@override@JsonKey() List<Payment> get damagesPayments {
+  if (_damagesPayments is EqualUnmodifiableListView) return _damagesPayments;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_damagesPayments);
 }
 
 @override final  Cancellation? cancellation;
@@ -2886,18 +3244,18 @@ _$BookingViewCopyWith<_BookingView> get copyWith => __$BookingViewCopyWithImpl<_
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BookingView&&(identical(other.booking, booking) || other.booking == booking)&&(identical(other.venue, venue) || other.venue == venue)&&(identical(other.room, room) || other.room == room)&&(identical(other.renterName, renterName) || other.renterName == renterName)&&(identical(other.organizationName, organizationName) || other.organizationName == organizationName)&&const DeepCollectionEquality().equals(other.payments, _payments)&&(identical(other.cancellation, cancellation) || other.cancellation == cancellation)&&(identical(other.payout, payout) || other.payout == payout)&&const DeepCollectionEquality().equals(other.disputes, _disputes)&&(identical(other.reschedule, reschedule) || other.reschedule == reschedule)&&(identical(other.rating, rating) || other.rating == rating)&&(identical(other.contact, contact) || other.contact == contact));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BookingView&&(identical(other.booking, booking) || other.booking == booking)&&(identical(other.venue, venue) || other.venue == venue)&&(identical(other.room, room) || other.room == room)&&(identical(other.renterName, renterName) || other.renterName == renterName)&&(identical(other.organizationName, organizationName) || other.organizationName == organizationName)&&const DeepCollectionEquality().equals(other.payments, _payments)&&const DeepCollectionEquality().equals(other.damagesPayments, _damagesPayments)&&(identical(other.cancellation, cancellation) || other.cancellation == cancellation)&&(identical(other.payout, payout) || other.payout == payout)&&const DeepCollectionEquality().equals(other.disputes, _disputes)&&(identical(other.reschedule, reschedule) || other.reschedule == reschedule)&&(identical(other.rating, rating) || other.rating == rating)&&(identical(other.contact, contact) || other.contact == contact));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,booking,venue,room,renterName,organizationName,const DeepCollectionEquality().hash(_payments),cancellation,payout,const DeepCollectionEquality().hash(_disputes),reschedule,rating,contact);
+    return Object.hash(runtimeType,booking,venue,room,renterName,organizationName,const DeepCollectionEquality().hash(_payments),const DeepCollectionEquality().hash(_damagesPayments),cancellation,payout,const DeepCollectionEquality().hash(_disputes),reschedule,rating,contact);
 }
 
 @override
 String toString() {
-    return 'BookingView(booking: $booking, venue: $venue, room: $room, renterName: $renterName, organizationName: $organizationName, payments: $payments, cancellation: $cancellation, payout: $payout, disputes: $disputes, reschedule: $reschedule, rating: $rating, contact: $contact)';
+    return 'BookingView(booking: $booking, venue: $venue, room: $room, renterName: $renterName, organizationName: $organizationName, payments: $payments, damagesPayments: $damagesPayments, cancellation: $cancellation, payout: $payout, disputes: $disputes, reschedule: $reschedule, rating: $rating, contact: $contact)';
 }
 
 
@@ -2908,7 +3266,7 @@ abstract mixin class _$BookingViewCopyWith<$Res> implements $BookingViewCopyWith
   factory _$BookingViewCopyWith(_BookingView value, $Res Function(_BookingView) _then) = __$BookingViewCopyWithImpl;
 @override @useResult
 $Res call({
- Booking booking, Venue venue, Room room, String renterName, String organizationName, List<Payment> payments, Cancellation? cancellation, Payout? payout, List<Dispute> disputes, RescheduleRequest? reschedule, Rating? rating, VenueContact? contact
+ Booking booking, Venue venue, Room room, String renterName, String organizationName, List<Payment> payments, List<Payment> damagesPayments, Cancellation? cancellation, Payout? payout, List<Dispute> disputes, RescheduleRequest? reschedule, Rating? rating, VenueContact? contact
 });
 
 
@@ -2925,7 +3283,7 @@ class __$BookingViewCopyWithImpl<$Res>
 
 /// Create a copy of BookingView
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? booking = null,Object? venue = null,Object? room = null,Object? renterName = null,Object? organizationName = null,Object? payments = null,Object? cancellation = freezed,Object? payout = freezed,Object? disputes = null,Object? reschedule = freezed,Object? rating = freezed,Object? contact = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? booking = null,Object? venue = null,Object? room = null,Object? renterName = null,Object? organizationName = null,Object? payments = null,Object? damagesPayments = null,Object? cancellation = freezed,Object? payout = freezed,Object? disputes = null,Object? reschedule = freezed,Object? rating = freezed,Object? contact = freezed,}) {
   return _then(_BookingView(
 booking: null == booking ? _self.booking : booking // ignore: cast_nullable_to_non_nullable
 as Booking,venue: null == venue ? _self.venue : venue // ignore: cast_nullable_to_non_nullable
@@ -2933,6 +3291,7 @@ as Venue,room: null == room ? _self.room : room // ignore: cast_nullable_to_non_
 as Room,renterName: null == renterName ? _self.renterName : renterName // ignore: cast_nullable_to_non_nullable
 as String,organizationName: null == organizationName ? _self.organizationName : organizationName // ignore: cast_nullable_to_non_nullable
 as String,payments: null == payments ? _self._payments : payments // ignore: cast_nullable_to_non_nullable
+as List<Payment>,damagesPayments: null == damagesPayments ? _self._damagesPayments : damagesPayments // ignore: cast_nullable_to_non_nullable
 as List<Payment>,cancellation: freezed == cancellation ? _self.cancellation : cancellation // ignore: cast_nullable_to_non_nullable
 as Cancellation?,payout: freezed == payout ? _self.payout : payout // ignore: cast_nullable_to_non_nullable
 as Payout?,disputes: null == disputes ? _self._disputes : disputes // ignore: cast_nullable_to_non_nullable

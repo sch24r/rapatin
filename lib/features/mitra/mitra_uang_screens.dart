@@ -13,6 +13,7 @@ import '../../core/theme/app_text.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/policy/booking_policy.dart';
 import '../../domain/enums.dart';
+import 'mitra_laporan_saya_screen.dart';
 import 'partner_data.dart';
 import 'report_builder.dart';
 import '../../widgets/common.dart';
@@ -273,7 +274,7 @@ class LaporanScreen extends StatelessWidget {
               Expanded(
                 child: _Stat(
                   'Rating',
-                  ratingText(l.rating),
+                  ratingLabel(l.rating, l.ulasan),
                   '${l.ulasan} ulasan',
                 ),
               ),
@@ -555,6 +556,23 @@ class AkunMitraTab extends StatelessWidget {
                   onTap: () => navPush(context, Routes.mitraLaporan),
                 ),
                 MenuTile(
+                  icon: LucideIcons300.triangleAlert,
+                  title: 'Laporan & sengketa',
+                  subtitle: _subLaporan(
+                    RingkasanLaporanMitra(
+                      d.bookings,
+                      now,
+                    ).perluDitanggapi.length,
+                  ),
+                  onTap: () => navPush(context, Routes.mitraLaporanSaya),
+                ),
+                MenuTile(
+                  icon: LucideIcons300.shieldAlert,
+                  title: 'Penalti akun',
+                  subtitle: 'Riwayat penalti dan sisa sebelum ditandai',
+                  onTap: () => navPush(context, Routes.mitraPenalti),
+                ),
+                MenuTile(
                   icon: LucideIcons300.landmark,
                   title: 'Rekening pencairan',
                   subtitle: rekening?.masked ?? 'Belum diisi',
@@ -639,3 +657,6 @@ class AkunMitraTab extends StatelessWidget {
     );
   }
 }
+
+String _subLaporan(int perlu) =>
+    perlu > 0 ? '$perlu perlu ditanggapi' : 'Laporan penyewa dan statusnya';

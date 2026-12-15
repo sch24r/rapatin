@@ -734,11 +734,37 @@ class InMemoryBookingRepository implements BookingRepository {
       renterId: _uid(_auth),
       bookingId: bookingId,
       bytes: i.bytes,
-      transferredAmount: i.transferredAmount,
       senderBank: i.senderBank,
       senderAccountName: i.senderAccountName,
     );
     return _view(bookingId);
+  }
+
+  @override
+  Future<List<RenterWarning>> myWarnings() async => [
+    for (final w in _db.renterWarnings.values)
+      if (w.renterId == _uid(_auth)) w,
+  ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+  @override
+  Future<List<PartnerPenalty>> myPenalties() async => [
+    for (final p in _db.penalties.values)
+      if (p.partnerId == _uid(_auth)) p,
+  ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+  @override
+  Future<BookingView> submitDamagesProof(
+    String disputeId,
+    PaymentProofInput i,
+  ) async {
+    final p = _db.submitDamagesProof(
+      renterId: _uid(_auth),
+      disputeId: disputeId,
+      bytes: i.bytes,
+      senderBank: i.senderBank,
+      senderAccountName: i.senderAccountName,
+    );
+    return _view(p.bookingId);
   }
 
   @override
@@ -837,13 +863,15 @@ class InMemoryBookingRepository implements BookingRepository {
   Future<BookingView> openDispute(
     String bookingId,
     String description,
-    List<EvidenceFile> evidence,
-  ) async {
+    List<EvidenceFile> evidence, {
+    int? damages,
+  }) async {
     _db.openDispute(
       reporterId: _uid(_auth),
       bookingId: bookingId,
       description: description,
       evidencePaths: _storeEvidence(bookingId, evidence),
+      damages: damages,
     );
     return _view(bookingId);
   }
@@ -855,7 +883,7 @@ class InMemoryBookingRepository implements BookingRepository {
     List<EvidenceFile> evidence,
   ) async {
     final d = _db.respondDispute(
-      partnerId: _uid(_auth),
+      responderId: _uid(_auth),
       disputeId: disputeId,
       response: response,
       evidencePaths: _storeEvidence(disputeId, evidence),
@@ -1021,6 +1049,8 @@ class InMemoryAdminRepository implements AdminRepository {
         ..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
       penaltyCounts: counts,
       threads: _db.supportThreads.values.toList(),
+      renterWarnings: _db.renterWarnings.values.toList(),
+      partnerPenalties: _db.penalties.values.toList(),
       partners: {
         for (final p in _db.profiles.values)
           if (p.role == UserRole.partner) p.id: p,
@@ -1037,12 +1067,33 @@ class InMemoryAdminRepository implements AdminRepository {
     String paymentId, {
     required bool accept,
     String? rejectReason,
+    int? amount,
   }) async {
     _db.verifyPayment(
       adminId: _admin,
       paymentId: paymentId,
       accept: accept,
       rejectReason: rejectReason,
+      amount: amount,
+    );
+  }
+
+  @override
+  Future<void> issueTopupQris(String bookingId) async {
+    _db.issueTopupQris(adminId: _admin, bookingId: bookingId);
+  }
+
+  @override
+  Future<void> correctPaymentAmount(
+    String paymentId,
+    int amount, {
+    String? note,
+  }) async {
+    _db.correctPaymentAmount(
+      adminId: _admin,
+      paymentId: paymentId,
+      amount: amount,
+      note: note,
     );
   }
 
@@ -1094,6 +1145,7 @@ class InMemoryAdminRepository implements AdminRepository {
     DisputeOutcome outcome, {
     int? partialRefund,
     String? note,
+    int? damages,
   }) async {
     _db.resolveDispute(
       adminId: _admin,
@@ -1101,7 +1153,38 @@ class InMemoryAdminRepository implements AdminRepository {
       outcome: outcome,
       partialRefund: partialRefund,
       note: note,
+      damages: damages,
     );
+  }
+
+  @override
+  Future<void> verifyDamages(
+    String paymentId,
+    bool accept, {
+    String? rejectReason,
+    int? amount,
+  }) async {
+    _db.verifyDamagesPayment(
+      adminId: _admin,
+      paymentId: paymentId,
+      accept: accept,
+      rejectReason: rejectReason,
+      amount: amount,
+    );
+  }
+
+  @override
+  Future<void> forwardDamages(String disputeId, String reference) async {
+    _db.forwardDamages(
+      adminId: _admin,
+      disputeId: disputeId,
+      reference: reference,
+    );
+  }
+
+  @override
+  Future<void> waiveDamages(String disputeId, String reason) async {
+    _db.waiveDamages(adminId: _admin, disputeId: disputeId, reason: reason);
   }
 
   @override

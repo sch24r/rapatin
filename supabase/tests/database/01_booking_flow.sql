@@ -3,8 +3,8 @@ select * from no_plan();
 create temp table ctx (k text primary key, v text);
 grant all on ctx to public;
 
-select is((select count(*)::int from public.bookings), 16, 'seed: 16 booking');
-select is((select count(distinct status)::int from public.bookings), 9, 'seed: 9 status terwakili');
+select is((select count(*)::int from public.bookings), 17, 'seed: 17 booking');
+select is((select count(distinct status)::int from public.bookings), 10, 'seed: 10 status terwakili');
 
 -- QRIS kosong memblokir booking
 insert into ctx select 'qris', qris_emv from public.payment_settings;
@@ -49,9 +49,9 @@ select lives_ok(format($q$select tests.new_booking(1, 10, 12.5)$q$), '12.30 aman
 select throws_ok(format($q$select tests.new_booking(1, 10, 11)$q$), 'slot_taken', 'tumpang tindih ditolak');
 
 -- Bukti
-select throws_ok(format($q$select tests.call(%L, $x$select public.submit_payment_proof(%L, 'p/a', 'h-a', 1, 'BCA', ' ')$x$)$q$, tests.renter(1), (select v from ctx where k='b1')),
+select throws_ok(format($q$select tests.call(%L, $x$select public.submit_payment_proof(%L, 'p/a', 'h-a', 'BCA', ' ')$x$)$q$, tests.renter(1), (select v from ctx where k='b1')),
   'sender_name_required', 'nama pengirim wajib');
-select throws_ok(format($q$select tests.call(%L, $x$select public.submit_payment_proof(%L, 'p/a', 'h-a', 1, 'BCA', 'Alden')$x$)$q$, tests.renter(2), (select v from ctx where k='b1')),
+select throws_ok(format($q$select tests.call(%L, $x$select public.submit_payment_proof(%L, 'p/a', 'h-a', 'BCA', 'Alden')$x$)$q$, tests.renter(2), (select v from ctx where k='b1')),
   'forbidden', 'penyewa lain tidak boleh unggah');
 insert into ctx select 'pay1', tests.pay((select v::uuid from ctx where k='b1'), 'bukti-1')::text;
 select is((select status::text from public.bookings where id=(select v::uuid from ctx where k='b1')), 'awaiting_verification', 'bukti terkirim → menunggu verifikasi');
@@ -60,11 +60,11 @@ select is((select sender_account_name from public.payments where id=(select v::u
 -- duplikat bukti
 insert into ctx select 'b2', tests.new_booking(1, 11, 10)::text;
 select tests.accept((select v::uuid from ctx where k='b2'));
-select throws_ok(format($q$select tests.call(%L, $x$select public.submit_payment_proof(%L, 'p/dup', %L, 1, 'BCA', 'Alden')$x$)$q$,
+select throws_ok(format($q$select tests.call(%L, $x$select public.submit_payment_proof(%L, 'p/dup', %L, 'BCA', 'Alden')$x$)$q$,
   tests.renter(1), (select v from ctx where k='b2'), md5('bukti-1')), 'duplicate_proof', '1 struk tidak untuk 2 pesanan');
 
 -- Verifikasi
-select throws_ok(format($q$select tests.call(%L, $x$select public.verify_payment(%L, true)$x$)$q$, tests.renter(1), (select v from ctx where k='pay1')),
+select throws_ok(format($q$select tests.call(%L, $x$select public.verify_payment(%L, true, null, 1)$x$)$q$, tests.renter(1), (select v from ctx where k='pay1')),
   'forbidden', 'penyewa tidak boleh verifikasi');
 select tests.verify((select v::uuid from ctx where k='pay1'));
 select is((select status::text from public.bookings where id=(select v::uuid from ctx where k='b1')), 'paid', 'verifikasi → lunas');

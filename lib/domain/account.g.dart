@@ -172,6 +172,13 @@ const _$NotificationTypeEnumMap = {
   NotificationType.partnerPenalty: 'partner_penalty',
   NotificationType.ratingRequest: 'rating_request',
   NotificationType.reviewReplied: 'review_replied',
+  NotificationType.paymentPartial: 'payment_partial',
+  NotificationType.topupIssued: 'topup_issued',
+  NotificationType.disputeResponded: 'dispute_responded',
+  NotificationType.disputeOverdue: 'dispute_overdue',
+  NotificationType.renterWarning: 'renter_warning',
+  NotificationType.damageClaim: 'damage_claim',
+  NotificationType.refundAccountNeeded: 'refund_account_needed',
 };
 
 _AdminLog _$AdminLogFromJson(Map<String, dynamic> json) => _AdminLog(

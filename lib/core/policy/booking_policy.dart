@@ -5,9 +5,9 @@ abstract final class BookingPolicy {
   static const serviceFee = 3000;
   static const partnerFee = 20000;
 
-  /// Sewa ruang per jam minimal = biaya mitra, supaya payout (gross − biaya
-  /// mitra) tak pernah negatif.
-  static const minRoomRate = partnerFee;
+  /// Sewa ruang per jam dan gross booking minimal. Biaya mitra pada payout
+  /// dibatasi sebesar gross, jadi payout tak pernah negatif.
+  static const minRoomRate = 10000;
 
   // Slot
   static const slotMinutes = 30;
@@ -24,6 +24,9 @@ abstract final class BookingPolicy {
   static const paymentWindowSameDayMinutes = 30;
   static const paymentReminderBeforeMinutes = 15;
   static const reuploadWindowMinutes = 30;
+
+  /// Batas pelunasan setelah admin menetapkan nominal sebagian.
+  static const settleWindowHours = 24;
   static const maxReuploads = 2;
 
   // Verifikasi admin
@@ -50,6 +53,12 @@ abstract final class BookingPolicy {
   static const disputeMinPhotos = 1;
   static const disputeMaxPhotos = 5;
   static const disputePartnerRespondHours = 24;
+
+  /// Ganti rugi: tenggat bayar sejak keputusan, plafon permintaan mitra,
+  /// dan jumlah peringatan yang menandai penyewa bermasalah.
+  static const damagesPayDays = 3;
+  static const maxDamages = 5000000;
+  static const renterWarningLimit = 3;
   static const disputeAdminDecideHours = 48;
   static const penaltyWarningCount = 3;
 

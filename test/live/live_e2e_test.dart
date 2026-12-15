@@ -4,9 +4,14 @@
 //   flutter test test/live/live_e2e_test.dart \
 //     --dart-define-from-file=.env.json --dart-define=LIVE=true --dart-define=PHASE=1
 //
-// PHASE=1: CRUD + alur booking A/B/C + booking D sampai lunas.
-// (geser jadwal booking D ke masa lalu lewat SQL, lalu)
-// PHASE=2: sengketa, ulasan, pemeriksaan negatif.
+// Akun & venue uji KHUSUS (livetest.penyewa@ / livetest.mitra@, "LIVE-TEST Venue")
+// dibuat sekali di produksi; tes tidak menyentuh akun demo atau venue sungguhan.
+// Sandi akun uji: --dart-define=LIVETEST_PW=... (jangan ditulis di berkas).
+//
+// PHASE=1: CRUD + alur booking A/B/C/parsial + booking D, E, F sampai lunas.
+// (geser jadwal booking D, E, F ke masa lalu lewat SQL; selesaikan F dengan
+//  public.run_scheduled_jobs() agar berstatus completed, lalu)
+// PHASE=2: sengketa, ulasan (booking F), pemeriksaan negatif.
 // PHASE=3: bersihkan berkas Storage milik tiap pengguna (setelah baris DB dihapus).
 //
 // Semua ID yang dibuat dicatat di LIVE_STATE (default: /tmp/.../live_state.json).
@@ -18,6 +23,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rapatin/core/errors.dart';
+import 'package:rapatin/core/rincian_penalti.dart';
 import 'package:rapatin/core/storage/file_storage.dart';
 import 'package:rapatin/core/storage/supabase_file_storage.dart';
 import 'package:rapatin/data/repositories/repositories.dart';
@@ -36,15 +42,23 @@ const _phase = int.fromEnvironment('PHASE', defaultValue: 1);
 const _url = String.fromEnvironment('SUPABASE_URL');
 const _key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 const _statePath = String.fromEnvironment('LIVE_STATE');
-const _pw = 'rapatin-demo';
+const _pw = 'rapatin-demo'; // admin
+const _pwLive = String.fromEnvironment('LIVETEST_PW');
+// Hanya untuk membersihkan berkas sisa uji lama (PHASE=3) milik penyewa1.
+const _pwPenyewa1 = String.fromEnvironment('PENYEWA1_PW', defaultValue: _pw);
 
-// ID seed (lihat tests.id di supabase/tests/support/helpers.sql).
-const _venue = '00000003-0000-4000-8000-000000000001';
-const _roomVip = '00000004-0000-4000-8000-000000000002';
-const _roomPrivat = '00000004-0000-4000-8000-000000000003';
-const _org1 = '00000002-0000-4000-8000-000000000001';
-const _bookingSelesai =
-    '00000007-0000-4000-8000-000000000006'; // completed, penyewa1
+const _emailP = 'livetest.penyewa@rapatin.id';
+const _emailM = 'livetest.mitra@rapatin.id';
+const _uidP = '00000001-0000-4000-8000-0000000000f1';
+const _uidM = '00000001-0000-4000-8000-0000000000f2';
+
+// Data uji khusus di produksi: venue, dua ruang, organisasi milik penyewa uji.
+const _venue = '00000003-0000-4000-8000-0000000000f1';
+const _roomVip = '00000004-0000-4000-8000-0000000000f1'; // "Uji A": 2–20 orang
+const _roomPrivat =
+    '00000004-0000-4000-8000-0000000000f2'; // "Uji B": 2–12 orang
+const _org1 = '00000002-0000-4000-8000-0000000000f1';
+const _tamu = 12; // harus muat di kedua ruang uji
 
 /// Satu "perangkat": klien + repository, masuk sebagai [email].
 class Dev {
@@ -63,7 +77,14 @@ class Dev {
   static Future<Dev> masuk(String email) async {
     final c = sb.SupabaseClient(_url, _key);
     final auth = SupabaseAuthRepository(c);
-    await auth.signIn(email: email, password: _pw);
+    await auth.signIn(
+      email: email,
+      password: switch (email) {
+        _emailP || _emailM => _pwLive,
+        'penyewa1@rapatin.id' => _pwPenyewa1,
+        _ => _pw,
+      },
+    );
     return Dev._(c, auth, SupabaseFileStorage(c));
   }
 
@@ -162,14 +183,31 @@ void _fase1() {
   late Dev p1, m1, adm;
 
   setUpAll(() async {
-    p1 = await Dev.masuk('penyewa1@rapatin.id');
-    m1 = await Dev.masuk('mitra1@rapatin.id');
+    p1 = await Dev.masuk(_emailP);
+    m1 = await Dev.masuk(_emailM);
     adm = await Dev.masuk('admin@rapatin.id');
   });
   tearDownAll(() async {
     await p1.keluar();
     await m1.keluar();
     await adm.keluar();
+  });
+
+  test('prasyarat: ruang uji ada, aktif, dan muat $_tamu tamu', () async {
+    final v = await p1.venues.byId(_venue);
+    for (final id in [_roomVip, _roomPrivat]) {
+      final r = v.rooms.firstWhere(
+        (x) => x.id == id,
+        orElse: () => fail('ruang uji $id tidak ada di $_venue'),
+      );
+      expect(r.isActive, isTrue, reason: '${r.name} tidak aktif');
+      expect(
+        r.capacityMin <= _tamu && _tamu <= r.capacityMax,
+        isTrue,
+        reason:
+            '${r.name} kapasitas ${r.capacityMin}-${r.capacityMax}, tes memakai $_tamu',
+      );
+    }
   });
 
   test('organisasi: buat, ubah, arsip', () async {
@@ -322,15 +360,22 @@ void _fase1() {
     expect(m.messages.any((x) => x.fromAdmin), isTrue);
   });
 
-  test('admin: load() + suspend/unsuspend penyewa4 + QRIS terbaca', () async {
-    final snap = await adm.admin.load();
-    expect(snap.bookings, isNotEmpty);
-    expect(snap.users, isNotEmpty);
-    const uid = '00000001-0000-4000-8000-00000000000d';
-    await adm.admin.setUserSuspended(uid, suspend: true, reason: 'LIVE-TEST');
-    await adm.admin.setUserSuspended(uid, suspend: false);
-    expect(await p1.c.rpc('get_qris'), isNotNull);
-  });
+  test(
+    'admin: load() + suspend/unsuspend penyewa uji + QRIS terbaca',
+    () async {
+      final snap = await adm.admin.load();
+      expect(snap.bookings, isNotEmpty);
+      expect(snap.users, isNotEmpty);
+      // Hanya akun uji yang disuspend, bukan akun demo.
+      await adm.admin.setUserSuspended(
+        _uidP,
+        suspend: true,
+        reason: 'LIVE-TEST',
+      );
+      await adm.admin.setUserSuspended(_uidP, suspend: false);
+      expect(await p1.c.rpc('get_qris'), isNotNull);
+    },
+  );
 
   // ── Booking ──
   Future<BookingView> buat(int hari, int jam, String room, {int durasi = 1}) =>
@@ -340,7 +385,7 @@ void _fase1() {
           roomId: room,
           startsAt: _slot(hari, jam),
           endsAt: _slot(hari, jam + durasi),
-          guestCount: 12,
+          guestCount: _tamu,
           eventName: 'LIVE-TEST $hari',
           acceptedVenueRules: true,
         ),
@@ -348,9 +393,41 @@ void _fase1() {
 
   PaymentProofInput bukti(int total, String ext, int seed) => PaymentProofInput(
     bytes: _gambar(ext, seed),
-    transferredAmount: total,
     senderBank: 'BCA',
-    senderAccountName: 'Penyewa Satu',
+    senderAccountName: 'LIVE-TEST Penyewa',
+  );
+
+  test(
+    'booking parsial: bukti → admin terima sebagian → QRIS sisa → lunas',
+    () async {
+      var b = await buat(28, 11, _roomVip);
+      _catat('bookings', b.booking.id);
+      b = await m1.bookings.respond(b.booking.id, accept: true);
+      b = await p1.bookings.submitProof(b.booking.id, bukti(0, 'jpg', 31));
+      _catat('files', b.payments.last.proofPath);
+      final total = b.booking.totalAmount;
+      await adm.admin.verifyPayment(
+        b.payments.last.id,
+        accept: true,
+        amount: total ~/ 2,
+      );
+      b = await p1.bookings.byId(b.booking.id);
+      expect(b.status, BookingStatus.partiallyPaid);
+      expect(b.booking.paidAmount, total ~/ 2);
+      await adm.admin.issueTopupQris(b.booking.id);
+      b = await p1.bookings.byId(b.booking.id);
+      expect(b.booking.topupAmount, total - total ~/ 2);
+      b = await p1.bookings.submitProof(b.booking.id, bukti(0, 'jpg', 32));
+      _catat('files', b.payments.last.proofPath);
+      await adm.admin.verifyPayment(
+        b.payments.last.id,
+        accept: true,
+        amount: total - total ~/ 2,
+      );
+      b = await p1.bookings.byId(b.booking.id);
+      expect(b.status, BookingStatus.paid);
+      expect(b.booking.paidAmount, total);
+    },
   );
 
   test('booking A: buat → mitra terima → bukti JPG → admin verifikasi → reschedule → batal → refund', () async {
@@ -366,7 +443,11 @@ void _fase1() {
     expect(b.status, BookingStatus.awaitingVerification);
     final pay = b.payments.last;
     _catat('files', pay.proofPath);
-    await adm.admin.verifyPayment(pay.id, accept: true);
+    await adm.admin.verifyPayment(
+      pay.id,
+      accept: true,
+      amount: b.booking.totalAmount,
+    );
     b = await p1.bookings.byId(b.booking.id);
     expect(b.status, BookingStatus.paid);
     expect(b.contact, isNotNull, reason: 'kontak kafe terbuka setelah lunas');
@@ -379,7 +460,7 @@ void _fase1() {
       reason: 'LIVE-TEST',
       refundAccount: const BankAccount(
         bank: 'BCA',
-        accountName: 'Penyewa Satu',
+        accountName: 'LIVE-TEST Penyewa',
         accountNumber: '1234567890',
       ),
     );
@@ -424,12 +505,87 @@ void _fase1() {
         bukti(b.booking.totalAmount, 'webp', 4),
       );
       _catat('files', b.payments.last.proofPath);
-      await adm.admin.verifyPayment(b.payments.last.id, accept: true);
+      await adm.admin.verifyPayment(
+        b.payments.last.id,
+        accept: true,
+        amount: b.booking.totalAmount,
+      );
       b = await p1.bookings.byId(b.booking.id);
       expect(b.status, BookingStatus.paid);
       _simpan();
     },
   );
+
+  test(
+    'booking E: sampai lunas (disiapkan untuk laporan mitra fase 2)',
+    () async {
+      var b = await buat(30, 11, _roomVip);
+      _catat('bookings', b.booking.id);
+      _state['bookingE'] = b.booking.id;
+      b = await m1.bookings.respond(b.booking.id, accept: true);
+      b = await p1.bookings.submitProof(b.booking.id, bukti(0, 'jpg', 40));
+      _catat('files', b.payments.last.proofPath);
+      await adm.admin.verifyPayment(
+        b.payments.last.id,
+        accept: true,
+        amount: b.booking.totalAmount,
+      );
+      b = await p1.bookings.byId(b.booking.id);
+      expect(b.status, BookingStatus.paid);
+      _simpan();
+    },
+  );
+
+  test('booking F: sampai lunas (disiapkan untuk ulasan fase 2)', () async {
+    var b = await buat(32, 11, _roomVip);
+    _catat('bookings', b.booking.id);
+    _state['bookingF'] = b.booking.id;
+    b = await m1.bookings.respond(b.booking.id, accept: true);
+    b = await p1.bookings.submitProof(b.booking.id, bukti(0, 'jpg', 50));
+    _catat('files', b.payments.last.proofPath);
+    await adm.admin.verifyPayment(
+      b.payments.last.id,
+      accept: true,
+      amount: b.booking.totalAmount,
+    );
+    b = await p1.bookings.byId(b.booking.id);
+    expect(b.status, BookingStatus.paid);
+    _simpan();
+  });
+
+  test('booking G: mitra batalkan booking lunas → penalti tercatat', () async {
+    var b = await buat(34, 11, _roomVip);
+    _catat('bookings', b.booking.id);
+    b = await m1.bookings.respond(b.booking.id, accept: true);
+    b = await p1.bookings.submitProof(b.booking.id, bukti(0, 'jpg', 60));
+    _catat('files', b.payments.last.proofPath);
+    await adm.admin.verifyPayment(
+      b.payments.last.id,
+      accept: true,
+      amount: b.booking.totalAmount,
+    );
+    final sebelum = (await m1.bookings.myPenalties()).length;
+    b = await m1.bookings.cancel(b.booking.id, reason: 'LIVE-TEST mitra batal');
+    expect(b.status, BookingStatus.cancelled);
+    final daftar = await m1.bookings.myPenalties();
+    expect(daftar.length, sebelum + 1);
+    final p = daftar.firstWhere((x) => x.bookingId == b.booking.id);
+    expect(p.reason, PenaltyReason.partnerCancel);
+    expect(p.partnerId, _uidM);
+    // Penyewa tidak boleh melihat penalti mitra (RLS).
+    expect(await p1.bookings.myPenalties(), isEmpty);
+    // Admin melihat baris penaltinya (bukan hanya hitungan).
+    final snap = await adm.admin.load();
+    expect(snap.partnerPenalties.any((x) => x.id == p.id), isTrue);
+    expect(snap.penaltyCounts[_uidM], daftar.length);
+    // Rincian untuk layar membaca data nyata (alasan pembatalan + refund).
+    final rows = rincianPenalti(
+      p,
+      await m1.bookings.byId(b.booking.id),
+      admin: false,
+    );
+    expect(rows.any((r) => r.$2 == 'LIVE-TEST mitra batal'), isTrue);
+  });
 
   test('notifikasi: baca & tutup', () async {
     final list = await p1.notifs.mine();
@@ -443,8 +599,8 @@ void _fase1() {
 void _fase2() {
   late Dev p1, m1, adm;
   setUpAll(() async {
-    p1 = await Dev.masuk('penyewa1@rapatin.id');
-    m1 = await Dev.masuk('mitra1@rapatin.id');
+    p1 = await Dev.masuk(_emailP);
+    m1 = await Dev.masuk(_emailM);
     adm = await Dev.masuk('admin@rapatin.id');
   });
   tearDownAll(() async {
@@ -483,26 +639,105 @@ void _fase2() {
     },
   );
 
+  test(
+    'laporan mitra: tanggapan penyewa → ganti rugi → bayar → diteruskan',
+    () async {
+      final id = _state['bookingE'] as String;
+      var b = await m1.bookings.openDispute(
+        id,
+        'LIVE-TEST tamu merusak kursi ruangan',
+        [EvidenceFile(name: 'bukti.webp', bytes: _gambar('webp', 41))],
+        damages: 300000,
+      );
+      var d = b.disputes.last;
+      for (final f in d.evidencePaths) {
+        _catat('files', f);
+      }
+      expect(d.damagesRequested, 300000);
+      // Penyewa melihat laporan mitra dan menanggapi tepat sekali.
+      b = await p1.bookings.byId(id);
+      expect(b.disputes.any((x) => x.id == d.id), isTrue);
+      await expectLater(
+        adm.admin.resolveDispute(
+          d.id,
+          DisputeOutcome.damages,
+          damages: 200000,
+          note: 'LIVE-TEST',
+        ),
+        throwsA(anything),
+        reason: 'admin harus menunggu tanggapan penyewa',
+      );
+      b = await p1.bookings.respondDispute(
+        d.id,
+        'LIVE-TEST tanggapan penyewa',
+        [],
+      );
+      await expectLater(
+        p1.bookings.respondDispute(d.id, 'LIVE-TEST kedua', []),
+        throwsA(anything),
+        reason: 'tanggapan hanya sekali',
+      );
+      await adm.admin.resolveDispute(
+        d.id,
+        DisputeOutcome.damages,
+        damages: 200000,
+        note: 'LIVE-TEST',
+      );
+      b = await p1.bookings.byId(id);
+      d = b.disputes.last;
+      expect(d.damagesAmount, 200000);
+      b = await p1.bookings.submitDamagesProof(
+        d.id,
+        PaymentProofInput(
+          bytes: _gambar('jpg', 42),
+          senderBank: 'BCA',
+          senderAccountName: 'LIVE-TEST Penyewa',
+        ),
+      );
+      final pay = b.damagesPayments.last;
+      _catat('files', pay.proofPath);
+      await adm.admin.verifyDamages(pay.id, true, amount: 200000);
+      await adm.admin.forwardDamages(d.id, 'LIVE-TEST-FWD');
+      b = await p1.bookings.byId(id);
+      expect(b.disputes.last.damagesForwardedAt, isNotNull);
+      expect(b.disputes.last.damagesRemaining, 0);
+      // Peringatan penyewa terbaca lewat jalur Supabase asli (RLS), per kasus.
+      final w = await p1.bookings.myWarnings();
+      expect(
+        w.where((x) => x.disputeId == d.id).map((x) => x.reason),
+        contains(RenterWarningReason.damagesOrdered),
+      );
+      expect(w.kasus, greaterThanOrEqualTo(1));
+      expect(await m1.bookings.myWarnings(), isEmpty);
+      final snap = await adm.admin.load();
+      expect(snap.renterWarnings.any((x) => x.disputeId == d.id), isTrue);
+    },
+  );
+
   test('ulasan: beri → anonim → mitra membalas → admin sembunyikan', () async {
-    await p1.bookings.rate(_bookingSelesai, 4, [
-      'Ruang nyaman',
-    ], 'LIVE-TEST ulasan');
-    _state['rated'] = _bookingSelesai;
-    _simpan();
-    await p1.bookings.setRatingAnonymous(_bookingSelesai, true);
-    await m1.venues.replyReview(_bookingSelesai, 'LIVE-TEST balasan');
-    await adm.admin.hideReview(
-      _bookingSelesai,
-      hidden: true,
-      reason: 'LIVE-TEST',
+    final id = _state['bookingF'] as String?;
+    expect(id, isNotNull, reason: 'jalankan PHASE=1 dulu (booking F)');
+    final b = await p1.bookings.byId(id!);
+    expect(
+      b.status,
+      BookingStatus.completed,
+      reason:
+          'geser booking F ke masa lalu lewat SQL lalu jalankan '
+          'public.run_scheduled_jobs() (lihat header berkas)',
     );
+    await p1.bookings.rate(id, 4, ['Ruang nyaman'], 'LIVE-TEST ulasan');
+    _state['rated'] = id;
+    _simpan();
+    await p1.bookings.setRatingAnonymous(id, true);
+    await m1.venues.replyReview(id, 'LIVE-TEST balasan');
+    await adm.admin.hideReview(id, hidden: true, reason: 'LIVE-TEST');
     final rv = await p1.venues.reviews(_venue);
     expect(
       rv.any((r) => r.comment == 'LIVE-TEST ulasan'),
       isFalse,
       reason: 'ulasan tersembunyi',
     );
-    await adm.admin.hideReview(_bookingSelesai, hidden: false);
+    await adm.admin.hideReview(id, hidden: false);
   });
 
   test('negatif: RPC admin ditolak untuk penyewa & mitra', () async {
@@ -577,6 +812,9 @@ void _fase3() {
       (perPemilik[uid] ??= []).add(f);
     }
     const akun = {
+      _uidP: _emailP,
+      _uidM: _emailM,
+      // Sisa uji lama sebelum akun uji khusus ada.
       '00000001-0000-4000-8000-00000000000a': 'penyewa1@rapatin.id',
       '00000001-0000-4000-8000-000000000002': 'mitra1@rapatin.id',
     };
@@ -595,6 +833,11 @@ void _fase3() {
 
 /// PHASE=4: pengaturan pembayaran admin (regresi pg-safeupdate: UPDATE tanpa
 /// WHERE membuat set_qris/clear_qris/set_disbursement_account gagal 21000).
+///
+/// Mengosongkan QRIS produksi sementara, jadi: kode QRIS disalin ke berkas
+/// sementara (di luar repo) SEBELUM dikosongkan, dan `finally` selalu
+/// memulihkannya walau tes gagal di tengah. Berkas dihapus hanya setelah
+/// pemulihan terverifikasi; bila gagal, berkas tetap ada untuk dipulihkan manual.
 void _fase4() {
   test(
     'admin: simpan QRIS, hapus QRIS, pulihkan, simpan rekening keluar',
@@ -603,29 +846,44 @@ void _fase4() {
       final awal = (await adm.admin.load()).settings;
       expect(awal.hasQris, isTrue, reason: 'butuh QRIS awal untuk dipulihkan');
       final emv = awal.qrisEmv!;
+      final cadangan = File(
+        '${Directory.systemTemp.path}/rapatin_live_qris_cadangan.txt',
+      )..writeAsStringSync(emv);
+      try {
+        await adm.admin.setQris(emv); // simpan
+        var s = (await adm.admin.load()).settings;
+        expect(s.qrisEmv, emv);
+        expect(s.merchantName, awal.merchantName);
 
-      await adm.admin.setQris(emv); // simpan
-      var s = (await adm.admin.load()).settings;
-      expect(s.qrisEmv, emv);
-      expect(s.merchantName, awal.merchantName);
+        await adm.admin.clearQris(); // hapus
+        s = (await adm.admin.load()).settings;
+        expect(s.hasQris, isFalse);
 
-      await adm.admin.clearQris(); // hapus
-      s = (await adm.admin.load()).settings;
-      expect(s.hasQris, isFalse);
+        await adm.admin.setQris(emv); // pulihkan
+        s = (await adm.admin.load()).settings;
+        expect(s.qrisEmv, emv);
+        expect(s.nmid, awal.nmid);
 
-      await adm.admin.setQris(emv); // pulihkan
-      s = (await adm.admin.load()).settings;
-      expect(s.qrisEmv, emv);
-      expect(s.nmid, awal.nmid);
-
-      final rek = awal.disbursementAccount!;
-      await adm.admin.setDisbursementAccount(
-        BankAccount(bank: rek.bank, accountName: rek.accountName),
-      ); // tanpa nomor rekening, seperti UI
-      s = (await adm.admin.load()).settings;
-      expect(s.disbursementAccount!.bank, rek.bank);
-      expect(s.disbursementAccount!.accountName, rek.accountName);
-      await adm.keluar();
+        final rek = awal.disbursementAccount!;
+        await adm.admin.setDisbursementAccount(
+          BankAccount(bank: rek.bank, accountName: rek.accountName),
+        ); // tanpa nomor rekening, seperti UI
+        s = (await adm.admin.load()).settings;
+        expect(s.disbursementAccount!.bank, rek.bank);
+        expect(s.disbursementAccount!.accountName, rek.accountName);
+      } finally {
+        var sekarang = (await adm.admin.load()).settings;
+        if (sekarang.qrisEmv != emv) {
+          await adm.admin.setQris(emv);
+          sekarang = (await adm.admin.load()).settings;
+        }
+        if (sekarang.qrisEmv == emv) {
+          cadangan.deleteSync();
+        } else {
+          print('QRIS GAGAL dipulihkan; salinan ada di ${cadangan.path}');
+        }
+        await adm.keluar();
+      }
     },
   );
 }

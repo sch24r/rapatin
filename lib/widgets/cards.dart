@@ -74,7 +74,10 @@ class VenueCard extends StatelessWidget {
                         color: AppColors.accent,
                       ),
                       const SizedBox(width: 3),
-                      Text(ratingText(v.rating), style: AppText.label),
+                      Text(
+                        ratingLabel(v.rating, v.ratingCount),
+                        style: AppText.label,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 4),
@@ -388,7 +391,8 @@ class BookingMasukCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              StatusBadge(StatusStyle.ofView(b)),
+              Flexible(child: StatusBadge(StatusStyle.ofView(b))),
+              const SizedBox(width: 8),
               const Spacer(),
               // Mitra melihat bagian yang ia terima, bukan total yang dibayar
               // penyewa (yang ikut memuat biaya layanan dan kode unik).

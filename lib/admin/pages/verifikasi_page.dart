@@ -34,12 +34,15 @@ class _VerifikasiPageState extends State<VerifikasiPage> {
     return d.isEmpty ? null : d.first;
   }
 
-  Future<void> _terima(Verifikasi v) async {
+  Future<void> _terima(Verifikasi v, int nominal) async {
     final store = context.read<AdminStore>();
+    final lunas = nominal >= v.sisaTagihan;
     final ok = await jalankanAksi(
       context,
-      () => store.terimaPembayaran(v),
-      sukses: '${v.booking.code} lunas. Penyewa dan mitra diberi tahu.',
+      () => store.terimaPembayaran(v, nominal),
+      sukses: lunas
+          ? '${v.booking.code} lunas. Penyewa dan mitra diberi tahu.'
+          : '${v.booking.code}: ${rupiah(nominal)} tercatat, sisa ${rupiah(v.sisaTagihan - nominal)}. Terbitkan QRIS sisa di halaman Booking.',
     );
     if (ok && mounted) setState(() => _pilih = null);
   }
@@ -76,20 +79,19 @@ class _VerifikasiPageState extends State<VerifikasiPage> {
           PageHeader(
             title: 'Verifikasi pembayaran',
             subtitle:
-                'Cocokkan nominal dan kode unik dengan mutasi rekening QRIS (${store.settings.payeeName}). Target ${BookingPolicy.adminVerifyTargetMinutes} menit pada jam kerja ${BookingPolicy.adminHoursLabel}.',
+                'Cocokkan bukti dengan mutasi rekening QRIS (${store.settings.payeeName}), lalu isi nominal yang benar-benar masuk. Target ${BookingPolicy.adminVerifyTargetMinutes} menit pada jam kerja ${BookingPolicy.adminHoursLabel}.',
           ),
           BarisRingkas(
             kartu: [
               KartuRingkas(
                 LucideIcons300.receiptText,
-                rupiah(menunggu.fold(0, (s, v) => s + v.nominalTransfer)),
-                '$jumlahMenunggu bukti menunggu',
+                '$jumlahMenunggu',
+                'Bukti menunggu',
               ),
               KartuRingkas(
-                LucideIcons300.circleAlert,
-                '${menunggu.where((v) => !v.cocok).length}',
-                'Nominal tidak cocok',
-                bahaya: menunggu.any((v) => !v.cocok),
+                LucideIcons300.coins,
+                '${menunggu.where((v) => v.booking.booking.paidAmount > 0).length}',
+                'Pelunasan sisa tagihan',
               ),
               KartuRingkas(
                 LucideIcons300.triangleAlert,
@@ -159,7 +161,7 @@ class _VerifikasiPageState extends State<VerifikasiPage> {
                   : _Detail(
                       key: ValueKey(aktif.booking.code),
                       v: aktif,
-                      onTerima: () => _terima(aktif),
+                      onTerima: (n) => _terima(aktif, n),
                       onTolak: () => _tolak(aktif),
                     ),
             ),
@@ -219,13 +221,19 @@ class _ItemDaftar extends StatelessWidget {
           runSpacing: 4,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Text(rupiah(v.nominalTransfer), style: AdminText.tableStrong),
-            if (!v.cocok)
-              Pill(
-                'Selisih ${rupiah(v.selisih)}',
-                fg: AdminColors.danger,
-                bg: AdminColors.dangerSoft,
-                icon: LucideIcons300.circleAlert,
+            Text(
+              v.status == StatusAntrian.selesai
+                  ? 'Masuk ${rupiah(v.nominalMasuk ?? 0)}'
+                  : 'Tagihan ${rupiah(v.sisaTagihan)}',
+              style: AdminText.tableStrong,
+            ),
+            if (v.booking.booking.paidAmount > 0 &&
+                v.status == StatusAntrian.menunggu)
+              const Pill(
+                'Pelunasan',
+                fg: AdminColors.warning,
+                bg: AdminColors.warningSoft,
+                icon: LucideIcons300.coins,
               ),
           ],
         ),
@@ -245,7 +253,7 @@ class _Detail extends StatefulWidget {
   });
 
   final Verifikasi v;
-  final VoidCallback onTerima;
+  final void Function(int nominal) onTerima;
   final VoidCallback onTolak;
 
   @override
@@ -254,6 +262,21 @@ class _Detail extends StatefulWidget {
 
 class _DetailState extends State<_Detail> {
   bool _mutasiDicek = false;
+  late final _nominal = TextEditingController(
+    text: widget.v.sisaTagihan.toString(),
+  );
+
+  @override
+  void dispose() {
+    _nominal.dispose();
+    super.dispose();
+  }
+
+  /// Nominal isian admin, atau null bila belum valid (1..sisa tagihan).
+  int? get _nominalValid {
+    final n = int.tryParse(_nominal.text.replaceAll(RegExp(r'[^0-9]'), ''));
+    return n != null && n > 0 && n <= widget.v.sisaTagihan ? n : null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -292,7 +315,7 @@ class _DetailState extends State<_Detail> {
               ok: true,
               judul: 'Pembayaran diterima',
               pesan:
-                  'Diverifikasi ${tanggalJam(v.diproses!)}. Booking berstatus Lunas.',
+                  'Diverifikasi ${tanggalJam(v.diproses!)}. Nominal masuk ${rupiah(v.nominalMasuk ?? 0)}.',
             ),
           ),
         if (v.status == StatusAntrian.ditolak)
@@ -307,7 +330,12 @@ class _DetailState extends State<_Detail> {
         LayoutBuilder(
           builder: (context, c) {
             final bukti = _BuktiTransfer(v: v);
-            final cocok = _Pencocokan(v: v);
+            final cocok = _Pencocokan(
+              v: v,
+              nominal: _nominal,
+              onChanged: () => setState(() {}),
+              bisaIsi: menunggu,
+            );
             if (c.maxWidth < 640) {
               return Column(
                 children: [cocok, const SizedBox(height: 16), bukti],
@@ -358,7 +386,7 @@ class _DetailState extends State<_Detail> {
                     borderRadius: AdminRadii.tileAll,
                   ),
                   title: Text(
-                    'Dana ${rupiah(v.nominalTransfer)} dari ${v.bankPengirim} a.n. ${v.namaPengirim} sudah ada di mutasi rekening ${store.settings.payeeName}',
+                    'Dana dari ${v.bankPengirim} a.n. ${v.namaPengirim} sudah ada di mutasi rekening ${store.settings.payeeName}, sebesar nominal yang saya isi',
                     style: AdminText.body,
                   ),
                   subtitle: Text(
@@ -374,15 +402,17 @@ class _DetailState extends State<_Detail> {
                   danger: true,
                   onPressed: widget.onTolak,
                 ),
-                if (_mutasiDicek)
+                if (_mutasiDicek && _nominalValid != null)
                   InkButton(
-                    label: 'Terima pembayaran',
+                    label: _nominalValid! >= v.sisaTagihan
+                        ? 'Terima & lunaskan'
+                        : 'Terima ${rupiah(_nominalValid!)} (sebagian)',
                     icon: LucideIcons300.check,
-                    onPressed: widget.onTerima,
+                    onPressed: () => widget.onTerima(_nominalValid!),
                   )
                 else
                   const Tooltip(
-                    message: 'Centang pengecekan mutasi dulu',
+                    message: 'Centang mutasi dan isi nominal yang valid',
                     child: InkButton(
                       label: 'Terima pembayaran',
                       icon: LucideIcons300.check,
@@ -395,53 +425,97 @@ class _DetailState extends State<_Detail> {
   }
 }
 
-/// Perbandingan nominal yang seharusnya dibayar vs yang ditransfer.
+/// Tagihan terbuka + isian nominal yang masuk (ditetapkan admin).
 class _Pencocokan extends StatelessWidget {
-  const _Pencocokan({required this.v});
+  const _Pencocokan({
+    required this.v,
+    required this.nominal,
+    required this.onChanged,
+    required this.bisaIsi,
+  });
   final Verifikasi v;
+  final TextEditingController nominal;
+  final VoidCallback onChanged;
+  final bool bisaIsi;
 
   @override
   Widget build(BuildContext context) {
     final b = v.booking;
-    // Kode unik MENGURANGI total, jadi 3 digit yang dicocokkan adalah
-    // 3 digit terakhir total, bukan kode uniknya.
-    final tigaDigit = (b.total % 1000).toString().padLeft(3, '0');
+    final bk = b.booking;
+    final n = int.tryParse(nominal.text.replaceAll(RegExp(r'[^0-9]'), ''));
+    final salah = n == null || n <= 0 || n > v.sisaTagihan;
+    final sisaSetelah = n == null ? v.sisaTagihan : v.sisaTagihan - n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Cocokkan nominal', style: AdminText.panelTitle),
+        Text('Nominal yang masuk', style: AdminText.panelTitle),
         const SizedBox(height: 12),
         Row(
           children: [
-            Expanded(child: _KotakNominal('Seharusnya dibayar', b.total)),
+            Expanded(child: _KotakNominal('Total tagihan', b.total)),
             const SizedBox(width: 10),
-            Expanded(
-              child: _KotakNominal(
-                'Ditransfer',
-                v.nominalTransfer,
-                salah: !v.cocok,
-              ),
-            ),
+            Expanded(child: _KotakNominal('Sisa tagihan', v.sisaTagihan)),
           ],
         ),
-        const SizedBox(height: 10),
-        v.cocok
-            ? const Pill(
-                'Nominal cocok sampai 3 digit terakhir',
-                fg: AdminColors.success,
-                bg: AdminColors.successSoft,
-                icon: LucideIcons300.circleCheck,
-                maxLines: 2,
-              )
-            : Pill(
-                v.selisih < 0
-                    ? 'Transfer kurang ${rupiah(-v.selisih)} dari tagihan'
-                    : 'Transfer lebih ${rupiah(v.selisih)} dari tagihan',
-                fg: AdminColors.danger,
-                bg: AdminColors.dangerSoft,
-                icon: LucideIcons300.circleAlert,
-                maxLines: 2,
-              ),
+        if (bk.paidAmount > 0) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Sudah masuk sebelumnya ${rupiah(bk.paidAmount)}.',
+            style: AdminText.caption,
+          ),
+        ],
+        if (bisaIsi) ...[
+          const SizedBox(height: 12),
+          TextField(
+            controller: nominal,
+            keyboardType: TextInputType.number,
+            onChanged: (_) => onChanged(),
+            decoration: InputDecoration(
+              labelText: 'Nominal yang masuk di mutasi',
+              prefixText: 'Rp ',
+              errorText: salah
+                  ? 'Isi 1 sampai ${rupiah(v.sisaTagihan)} (sisa tagihan)'
+                  : null,
+              helperText: 'Isi sesuai mutasi, bukan sesuai tulisan di bukti. Kurang dari sisa = dibayar sebagian.',
+            ),
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: GhostButton(
+              label: 'Isi sisa penuh',
+              onPressed: () {
+                nominal.text = v.sisaTagihan.toString();
+                onChanged();
+              },
+            ),
+          ),
+          const SizedBox(height: 4),
+          salah
+              ? const SizedBox.shrink()
+              : Pill(
+                  sisaSetelah == 0
+                      ? 'Booking lunas setelah ini'
+                      : 'Sisa ${rupiah(sisaSetelah)} setelah ini',
+                  fg: sisaSetelah == 0
+                      ? AdminColors.success
+                      : AdminColors.warning,
+                  bg: sisaSetelah == 0
+                      ? AdminColors.successSoft
+                      : AdminColors.warningSoft,
+                  icon: sisaSetelah == 0
+                      ? LucideIcons300.circleCheck
+                      : LucideIcons300.coins,
+                ),
+        ] else if (v.nominalMasuk != null) ...[
+          const SizedBox(height: 12),
+          Pill(
+            'Dicatat masuk ${rupiah(v.nominalMasuk!)}',
+            fg: AdminColors.success,
+            bg: AdminColors.successSoft,
+            icon: LucideIcons300.circleCheck,
+          ),
+        ],
         const SizedBox(height: 16),
         Text('Rincian tagihan', style: AdminText.label),
         const SizedBox(height: 4),
@@ -461,20 +535,15 @@ class _Pencocokan extends StatelessWidget {
         const Divider(height: 16),
         RincianRow('Total', rupiah(b.total), strong: true),
         const SizedBox(height: 6),
-        Text(
-          '3 digit terakhir transfer harus $tigaDigit.',
-          style: AdminText.caption,
-        ),
       ],
     );
   }
 }
 
 class _KotakNominal extends StatelessWidget {
-  const _KotakNominal(this.label, this.nominal, {this.salah = false});
+  const _KotakNominal(this.label, this.nominal);
   final String label;
   final int nominal;
-  final bool salah;
 
   @override
   Widget build(BuildContext context) {
@@ -485,7 +554,7 @@ class _KotakNominal extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: salah ? AdminColors.dangerSoft : AdminColors.subtle,
+        color: AdminColors.subtle,
         borderRadius: AdminRadii.tileAll,
       ),
       child: Column(
@@ -504,9 +573,7 @@ class _KotakNominal extends StatelessWidget {
                     text: belakang,
                     style: TextStyle(
                       decoration: TextDecoration.underline,
-                      decorationColor: salah
-                          ? AdminColors.danger
-                          : AdminColors.ink,
+                      decorationColor: AdminColors.ink,
                       decorationThickness: 2,
                     ),
                   ),
@@ -619,7 +686,7 @@ class _Struk extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            rupiah(v.nominalTransfer),
+            rupiah(v.nominalMasuk ?? v.sisaTagihan),
             style: AdminText.bigMoney.copyWith(fontSize: 22 * skala),
           ),
           const SizedBox(height: 14),
@@ -633,7 +700,7 @@ class _Struk extends StatelessWidget {
           _barisStruk('Berita', v.booking.code),
           _barisStruk(
             'Ref',
-            'QR${v.booking.uniqueCode}${v.diunggah.day}0${v.nominalTransfer % 97}',
+            'QR${v.booking.uniqueCode}${v.diunggah.day}0${v.sisaTagihan % 97}',
           ),
         ],
       ),
@@ -666,13 +733,12 @@ class _DialogTolak extends StatefulWidget {
 
 class _DialogTolakState extends State<_DialogTolak> {
   static const _alasan = [
-    'Nominal tidak sesuai tagihan',
-    'Dana belum masuk ke mutasi rekening',
+    'Dana belum masuk atau nominal tidak sesuai mutasi',
     'Bukti tidak terbaca atau terpotong',
     'Bukti untuk booking lain',
   ];
 
-  late String? _pilih = widget.v.cocok ? null : _alasan.first;
+  String? _pilih;
   final _catatan = TextEditingController();
 
   @override

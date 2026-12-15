@@ -62,7 +62,7 @@ final _menu = <_Menu>[
     'Sengketa',
     LucideIcons300.shieldAlert,
     LucideIcons500.shieldAlert,
-    (s) => s.sengketaTerbuka.length,
+    (s) => s.sengketaPerluTindakan.length,
   ),
   const _Menu(
     '/booking',

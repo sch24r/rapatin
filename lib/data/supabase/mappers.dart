@@ -92,10 +92,18 @@ BookingView bookingViewDariBaris(Map<String, dynamic> row) {
     for (final r in (row['reschedule_requests'] as List? ?? const []))
       RescheduleRequest.fromJson(Map<String, dynamic>.from(r as Map)),
   ]..sort((a, b) => a.requestedAt.compareTo(b.requestedAt));
-  final payments = [
+  final semuaBayar = [
     for (final p in (row['payments'] as List? ?? const []))
       Payment.fromJson(Map<String, dynamic>.from(p as Map)),
   ]..sort((a, b) => a.uploadedAt.compareTo(b.uploadedAt));
+  final payments = [
+    for (final p in semuaBayar)
+      if (p.disputeId == null) p,
+  ];
+  final damagesPayments = [
+    for (final p in semuaBayar)
+      if (p.disputeId != null) p,
+  ];
   final disputes = [
     for (final d in (row['disputes'] as List? ?? const []))
       Dispute.fromJson(Map<String, dynamic>.from(d as Map)),
@@ -125,6 +133,7 @@ BookingView bookingViewDariBaris(Map<String, dynamic> row) {
     renterName: _nama(row['renter']) ?? 'Pengguna',
     organizationName: _nama(row['organizations']) ?? 'Organisasi',
     payments: payments,
+    damagesPayments: damagesPayments,
     cancellation: canc == null ? null : Cancellation.fromJson(canc),
     payout: pay == null ? null : Payout.fromJson(pay),
     disputes: disputes,

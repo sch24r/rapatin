@@ -32,7 +32,9 @@ String teksTempat(Venue v) {
     '📍 ${v.address}',
     '🕙 ${v.openLabel}',
     '👥 ${ruang.length} ruang, sampai ${v.maxCapacity} orang',
-    '⭐ ${ratingText(v.rating)} dari ${v.ratingCount} ulasan panitia',
+    v.ratingCount == 0
+        ? '⭐ Baru di Rapatin'
+        : '⭐ ${ratingText(v.rating)} dari ${v.ratingCount} ulasan panitia',
     '',
     'Cek slot dan booking lewat aplikasi Rapatin.',
   ].join('\n');

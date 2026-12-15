@@ -26,7 +26,7 @@ flowchart TB
         AUTH["Auth (JWT, peran di profiles)"]
         DB[("Postgres + RLS<br/>RPC security definer, exclusion constraint")]
         CRON["pg_cron run_scheduled_jobs() tiap menit"]
-        RT["Realtime: bookings, notifications, payments, payouts, disputes, cancellations, reschedule_requests, support_*"]
+        RT["Realtime: bookings, notifications, payments, payouts, disputes, renter_warnings, cancellations, reschedule_requests, support_*"]
         ST[("Storage: venue-assets (publik)<br/>payment-proofs, dispute-evidence, payout-proofs (privat)")]
         DB --- CRON
         DB --- RT
@@ -50,3 +50,16 @@ Prinsip:
 - Satu sumber aturan: `docs/booking-rules.md` ↔ `BookingPolicy` (Dart) ↔ `platform_settings` (SQL).
 - Notifikasi: tabel `notifications` + Realtime; pengingat lewat `pg_cron`. Detail di `docs/notifications.md`.
 - Gambar lama (`gambar_system_arch.png`) menggambarkan rancangan awal dan sudah usang.
+
+## Layar laporan, sengketa, dan peringatan per peran
+
+| Peran | Layar | Sumber data |
+|---|---|---|
+| Penyewa | Profil → "Peringatan akun" (daftar + detail yang bisa diketuk: alasan, booking, laporan mitra, ganti rugi) | `renter_warnings` (RLS: milik sendiri), `Live` memuat ulang lewat sinyal booking |
+| Mitra | Profil → "Laporan & sengketa" (laporan milik mitra + sengketa penyewa, status dan detail) | `disputes` via `bookings.disputes`; status dihitung `statusLaporanMitra` dari `partnerDeadline` |
+| Mitra | Beranda: kartu "Laporan & sengketa" (perlu ditanggapi / menunggu hasil / ganti rugi belum lunas), menu profil menampilkan jumlah yang perlu ditanggapi | `RingkasanLaporanMitra` (`mitra_laporan_saya_screen.dart`) |
+| Mitra | Profil → "Penalti akun" (daftar + detail yang bisa diketuk, sisa sebelum ditandai) | `partner_penalties` (RLS: milik sendiri) lewat `myPenalties()`; rincian dari `rincianPenalti` (`lib/core/rincian_penalti.dart`) |
+| Admin | Beranda: tile "Sengketa terbuka", "Bukti ganti rugi menunggu", "Ganti rugi menunggak" (ikut hitungan tugas); Sengketa → tab "Perlu tindakan" = terbuka + bukti ganti rugi menunggu + menunggak (badge sidebar sama) | `AdminStore.sengketaPerluTindakan` |
+| Admin | Pengguna → filter "Penyewa bermasalah" dan "Mitra bermasalah", pill "Bermasalah", tombol "Peringatan (N)" / "Penalti (N)" (hanya N > 0) membuka riwayat; Sengketa → keputusan, ganti rugi, petunjuk refund | `AdminSnapshot.renterWarnings`, `partnerPenalties`, `disputes` |
+
+Realtime: `renter_warnings` dan `partner_penalties` ada di publication `supabase_realtime`; keduanya memicu sinyal `BookingRepository.changes`.

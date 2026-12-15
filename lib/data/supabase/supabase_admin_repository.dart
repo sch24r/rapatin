@@ -19,6 +19,7 @@ class SupabaseAdminRepository implements AdminRepository {
         'payouts',
         'cancellations',
         'disputes',
+        'renter_warnings',
         'venues',
         'support_threads',
         'support_messages',
@@ -86,9 +87,13 @@ class SupabaseAdminRepository implements AdminRepository {
           .order('created_at', ascending: false)
           .limit(200),
       semua(
+        (a, b) => _c.from('partner_penalties').select().order('id').range(a, b),
+      ),
+      semua(
         (a, b) => _c
-            .from('partner_penalties')
-            .select('partner_id')
+            .from('renter_warnings')
+            .select()
+            .order('created_at')
             .order('id')
             .range(a, b),
       ),
@@ -111,13 +116,18 @@ class SupabaseAdminRepository implements AdminRepository {
       ),
     ]);
     final now = wibDariIsoServer(r[0] as String);
-    final users = [for (final p in daftarBaris(r[8])) profileDariBaris(p)];
+    final users = [for (final p in daftarBaris(r[9])) profileDariBaris(p)];
+    final penaltiMitra = [
+      for (final p in daftarBaris(r[6])) PartnerPenalty.fromJson(p),
+    ];
     final penalti = <String, int>{};
-    for (final p in r[6] as List) {
-      final id = (p as Map)['partner_id'] as String;
-      penalti[id] = (penalti[id] ?? 0) + 1;
+    for (final p in penaltiMitra) {
+      penalti[p.partnerId] = (penalti[p.partnerId] ?? 0) + 1;
     }
-    final threads = [for (final t in daftarBaris(r[7])) supportDariBaris(t)]
+    final peringatan = [
+      for (final w in daftarBaris(r[7])) RenterWarning.fromJson(w),
+    ];
+    final threads = [for (final t in daftarBaris(r[8])) supportDariBaris(t)]
       ..sort((a, b) => b.lastAt.compareTo(a.lastAt));
     return AdminSnapshot(
       now: now,
@@ -128,6 +138,8 @@ class SupabaseAdminRepository implements AdminRepository {
       logs: [for (final l in daftarBaris(r[5])) AdminLog.fromJson(l)],
       penaltyCounts: penalti,
       threads: threads,
+      renterWarnings: peringatan,
+      partnerPenalties: penaltiMitra,
       partners: {
         for (final u in users)
           if (u.role == UserRole.partner) u.id: u,
@@ -141,6 +153,7 @@ class SupabaseAdminRepository implements AdminRepository {
     String paymentId, {
     required bool accept,
     String? rejectReason,
+    int? amount,
   }) => guard(
     () => _c.rpc(
       'verify_payment',
@@ -148,7 +161,25 @@ class SupabaseAdminRepository implements AdminRepository {
         'p_payment_id': paymentId,
         'p_accept': accept,
         'p_reject_reason': rejectReason,
+        'p_amount': amount,
       },
+    ),
+  );
+
+  @override
+  Future<void> issueTopupQris(String bookingId) => guard(
+    () => _c.rpc('issue_topup_qris', params: {'p_booking_id': bookingId}),
+  );
+
+  @override
+  Future<void> correctPaymentAmount(
+    String paymentId,
+    int amount, {
+    String? note,
+  }) => guard(
+    () => _c.rpc(
+      'correct_payment_amount',
+      params: {'p_payment_id': paymentId, 'p_amount': amount, 'p_note': note},
     ),
   );
 
@@ -204,6 +235,7 @@ class SupabaseAdminRepository implements AdminRepository {
     DisputeOutcome outcome, {
     int? partialRefund,
     String? note,
+    int? damages,
   }) => guard(
     () => _c.rpc(
       'resolve_dispute',
@@ -212,7 +244,42 @@ class SupabaseAdminRepository implements AdminRepository {
         'p_outcome': snake(outcome),
         'p_partial_refund': partialRefund,
         'p_note': note,
+        'p_damages': damages,
       },
+    ),
+  );
+
+  @override
+  Future<void> verifyDamages(
+    String paymentId,
+    bool accept, {
+    String? rejectReason,
+    int? amount,
+  }) => guard(
+    () => _c.rpc(
+      'verify_damages_payment',
+      params: {
+        'p_payment_id': paymentId,
+        'p_accept': accept,
+        'p_reject_reason': rejectReason,
+        'p_amount': amount,
+      },
+    ),
+  );
+
+  @override
+  Future<void> forwardDamages(String disputeId, String reference) => guard(
+    () => _c.rpc(
+      'forward_damages',
+      params: {'p_dispute_id': disputeId, 'p_reference': reference},
+    ),
+  );
+
+  @override
+  Future<void> waiveDamages(String disputeId, String reason) => guard(
+    () => _c.rpc(
+      'waive_damages',
+      params: {'p_dispute_id': disputeId, 'p_reason': reason},
     ),
   );
 

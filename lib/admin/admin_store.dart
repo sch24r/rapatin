@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show Color;
 
 import '../core/errors.dart';
+import '../core/policy/booking_policy.dart';
 import '../core/policy/booking_rules.dart';
 import '../data/repositories/repositories.dart';
 import '../widgets/status_style.dart';
@@ -59,6 +60,8 @@ class AdminStore extends ChangeNotifier {
   List<SupportThread> chat = const [];
   List<AdminLog> logs = const [];
   Map<String, int> penaltyCounts = const {};
+  List<RenterWarning> renterWarnings = const [];
+  List<PartnerPenalty> partnerPenalties = const [];
   PaymentSettings settings = const PaymentSettings();
   List<Profile> pengguna = const [];
 
@@ -92,6 +95,8 @@ class AdminStore extends ChangeNotifier {
     pengguna = const [];
     logs = const [];
     penaltyCounts = const {};
+    renterWarnings = const [];
+    partnerPenalties = const [];
     status = StatusMuat.memuat;
     galat = null;
     _beritahu();
@@ -129,6 +134,8 @@ class AdminStore extends ChangeNotifier {
     settings = s.settings;
     logs = s.logs;
     penaltyCounts = s.penaltyCounts;
+    renterWarnings = s.renterWarnings;
+    partnerPenalties = s.partnerPenalties;
     chat = s.threads;
     pengguna = s.users;
 
@@ -272,6 +279,27 @@ class AdminStore extends ChangeNotifier {
         (a, b) => a.dispute.adminDeadline.compareTo(b.dispute.adminDeadline),
       );
 
+  /// Sengketa sudah diputuskan, bukti bayar ganti rugi menunggu verifikasi.
+  List<Sengketa> get gantiRugiMenunggu =>
+      sengketa.where((s) => s.menungguVerifikasiGantiRugi).toList()..sort(
+        (a, b) => a.buktiGantiRugiMenunggu.first.uploadedAt.compareTo(
+          b.buktiGantiRugiMenunggu.first.uploadedAt,
+        ),
+      );
+
+  /// Ganti rugi lewat tenggat dan belum lunas/dibebaskan.
+  List<Sengketa> get gantiRugiMenunggak =>
+      sengketa.where((s) => s.gantiRugiMenunggak).toList();
+
+  /// Gabungan tanpa duplikat: terbuka, bukti menunggu, atau menunggak.
+  List<Sengketa> get sengketaPerluTindakan => [
+    ...sengketaTerbuka,
+    ...gantiRugiMenunggu.where((s) => !s.terbuka),
+    ...gantiRugiMenunggak.where(
+      (s) => !s.terbuka && !s.menungguVerifikasiGantiRugi,
+    ),
+  ];
+
   int get chatPerluDibalas => chat.where((c) => c.needsReply).length;
 
   int get bookingHariIni =>
@@ -302,8 +330,18 @@ class AdminStore extends ChangeNotifier {
     await muat(diam: true);
   }
 
-  Future<void> terimaPembayaran(Verifikasi v) =>
-      _aksi(() => _repo.verifyPayment(v.payment.id, accept: true));
+  /// [nominal] = jumlah yang benar-benar masuk menurut admin (≤ sisa tagihan).
+  Future<void> terimaPembayaran(Verifikasi v, int nominal) => _aksi(
+    () => _repo.verifyPayment(v.payment.id, accept: true, amount: nominal),
+  );
+
+  Future<void> terbitkanQrisSisa(String bookingId) =>
+      _aksi(() => _repo.issueTopupQris(bookingId));
+
+  Future<void> koreksiNominal(Verifikasi v, int nominal, {String? catatan}) =>
+      _aksi(
+        () => _repo.correctPaymentAmount(v.payment.id, nominal, note: catatan),
+      );
 
   Future<void> tolakPembayaran(Verifikasi v, String alasan) => _aksi(
     () =>
@@ -344,14 +382,40 @@ class AdminStore extends ChangeNotifier {
     DisputeOutcome hasil, {
     int? sebagian,
     String? catatan,
+    int? gantiRugi,
   }) => _aksi(
     () => _repo.resolveDispute(
       s.dispute.id,
       hasil,
       partialRefund: sebagian,
       note: catatan,
+      damages: gantiRugi,
     ),
   );
+
+  /// Jumlah kasus peringatan penyewa (satu sengketa dihitung sekali).
+  int peringatanPenyewa(String renterId) =>
+      renterWarnings.where((w) => w.renterId == renterId).kasus;
+
+  /// 3 peringatan atau lebih: tandai penyewa bermasalah (tanpa blokir otomatis).
+  bool penyewaBermasalah(String renterId) =>
+      peringatanPenyewa(renterId) >= BookingPolicy.renterWarningLimit;
+
+  /// 3 penalti atau lebih: tandai mitra bermasalah (tanpa blokir otomatis).
+  bool mitraBermasalah(String partnerId) =>
+      (penaltyCounts[partnerId] ?? 0) >= AdminPolicy.penaltyWarning;
+
+  Future<void> terimaGantiRugi(Payment p, int nominal) =>
+      _aksi(() => _repo.verifyDamages(p.id, true, amount: nominal));
+
+  Future<void> tolakGantiRugi(Payment p, String alasan) =>
+      _aksi(() => _repo.verifyDamages(p.id, false, rejectReason: alasan));
+
+  Future<void> teruskanGantiRugi(Sengketa s, String referensi) =>
+      _aksi(() => _repo.forwardDamages(s.dispute.id, referensi));
+
+  Future<void> bebaskanGantiRugi(Sengketa s, String alasan) =>
+      _aksi(() => _repo.waiveDamages(s.dispute.id, alasan));
 
   Future<void> suspendTempat(PengajuanTempat t, String alasan) =>
       _aksi(() => _repo.suspendVenue(t.venue.id, alasan));

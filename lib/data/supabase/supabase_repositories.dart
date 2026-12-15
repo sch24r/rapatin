@@ -411,6 +411,8 @@ class SupabaseBookingRepository implements BookingRepository {
         'disputes',
         'cancellations',
         'ratings',
+        'renter_warnings',
+        'partner_penalties',
       ]);
   final sb.SupabaseClient _c;
   final FileStorage _storage;
@@ -433,6 +435,26 @@ class SupabaseBookingRepository implements BookingRepository {
   Future<List<BookingView>> forRenter() => _daftar(
     (q) => q.eq('renter_id', _uid(_c)).order('created_at', ascending: false),
   );
+
+  @override
+  Future<List<RenterWarning>> myWarnings() => guard(() async {
+    final rows = await _c
+        .from('renter_warnings')
+        .select()
+        .eq('renter_id', _uid(_c))
+        .order('created_at', ascending: false);
+    return [for (final r in daftarBaris(rows)) RenterWarning.fromJson(r)];
+  });
+
+  @override
+  Future<List<PartnerPenalty>> myPenalties() => guard(() async {
+    final rows = await _c
+        .from('partner_penalties')
+        .select()
+        .eq('partner_id', _uid(_c))
+        .order('created_at', ascending: false);
+    return [for (final r in daftarBaris(rows)) PartnerPenalty.fromJson(r)];
+  });
 
   @override
   Future<List<BookingView>> forPartner() =>
@@ -499,7 +521,6 @@ class SupabaseBookingRepository implements BookingRepository {
               'p_booking_id': bookingId,
               'p_proof_path': path,
               'p_proof_hash': sha256.convert(input.bytes).toString(),
-              'p_transferred_amount': input.transferredAmount,
               'p_sender_bank': input.senderBank,
               'p_sender_account_name': input.senderAccountName,
             },
@@ -510,6 +531,34 @@ class SupabaseBookingRepository implements BookingRepository {
         }
         return byId(bookingId);
       });
+
+  @override
+  Future<BookingView> submitDamagesProof(
+    String disputeId,
+    PaymentProofInput input,
+  ) => guard(() async {
+    final path = await _storage.upload(
+      StorageBucket.paymentProofs,
+      input.bytes,
+    );
+    try {
+      final res = await _c.rpc(
+        'submit_damages_proof',
+        params: {
+          'p_dispute_id': disputeId,
+          'p_proof_path': path,
+          'p_proof_hash': sha256.convert(input.bytes).toString(),
+          'p_sender_bank': input.senderBank,
+          'p_sender_account_name': input.senderAccountName,
+        },
+      );
+      final row = res is List ? res.first : res;
+      return await byId((row as Map)['booking_id'] as String);
+    } catch (_) {
+      await _storage.delete(path);
+      rethrow;
+    }
+  });
 
   @override
   Future<BookingView> submitRefundAccount(String id, BankAccount a) =>
@@ -620,8 +669,9 @@ class SupabaseBookingRepository implements BookingRepository {
   Future<BookingView> openDispute(
     String bookingId,
     String description,
-    List<EvidenceFile> evidence,
-  ) => guard(() async {
+    List<EvidenceFile> evidence, {
+    int? damages,
+  }) => guard(() async {
     final paths = await _unggah(evidence);
     try {
       await _c.rpc(
@@ -630,6 +680,7 @@ class SupabaseBookingRepository implements BookingRepository {
           'p_booking_id': bookingId,
           'p_description': description,
           'p_evidence': paths,
+          'p_damages': damages,
         },
       );
     } catch (_) {

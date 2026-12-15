@@ -6,7 +6,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 
 import '../../core/errors.dart';
-import '../../core/format.dart' show maskNama;
+import '../../core/format.dart' show maskNama, rupiah;
 import '../../core/policy/booking_policy.dart';
 import '../../core/policy/booking_rules.dart';
 import '../../domain/account.dart';
@@ -51,6 +51,7 @@ class InMemoryBackend {
   final disputes = <String, Dispute>{};
   final reschedules = <String, RescheduleRequest>{};
   final penalties = <String, PartnerPenalty>{};
+  final renterWarnings = <String, RenterWarning>{};
   final notifications = <String, AppNotification>{};
   final favorites = <String, Set<String>>{}; // userId → venueId
   final adminLogs = <String, AdminLog>{};
@@ -108,8 +109,16 @@ class InMemoryBackend {
       room: room,
       renterName: profiles[b.renterId]?.name ?? '-',
       organizationName: org?.name ?? '-',
-      payments: payments.values.where((p) => p.bookingId == b.id).toList()
-        ..sort((a, c) => a.uploadedAt.compareTo(c.uploadedAt)),
+      payments:
+          payments.values
+              .where((p) => p.bookingId == b.id && p.disputeId == null)
+              .toList()
+            ..sort((a, c) => a.uploadedAt.compareTo(c.uploadedAt)),
+      damagesPayments:
+          payments.values
+              .where((p) => p.bookingId == b.id && p.disputeId != null)
+              .toList()
+            ..sort((a, c) => a.uploadedAt.compareTo(c.uploadedAt)),
       cancellation: cancellations.values
           .where((c) => c.bookingId == b.id)
           .firstOrNull,
@@ -157,6 +166,17 @@ class InMemoryBackend {
     }
   }
 
+  void _notifyAdmins(
+    NotificationType type,
+    String title,
+    String body, {
+    String? bookingId,
+  }) {
+    for (final p in profiles.values.where((p) => p.role == UserRole.admin)) {
+      _notify(type, p.id, title, body, bookingId: bookingId);
+    }
+  }
+
   void _log(
     String adminId,
     String action,
@@ -186,6 +206,8 @@ class InMemoryBackend {
   }
 
   String _partnerOf(Booking b) => venueOf(b.venueId).partnerId;
+
+  String _rp(int v) => rupiah(v);
 
   bool _slotTaken(
     String roomId,
@@ -241,6 +263,12 @@ class InMemoryBackend {
     required bool acceptedVenueRules,
   }) {
     _requireRole(renterId, UserRole.renter);
+    if (renterBlocked(renterId)) {
+      _fail(
+        'renter_blocked',
+        'Ganti rugi belum dibayar. Lunasi atau hubungi admin untuk booking baru.',
+      );
+    }
     if (!settings.hasQris) {
       _fail('qris_unavailable', 'QRIS belum tersedia. Coba lagi nanti.');
     }
@@ -287,8 +315,8 @@ class InMemoryBackend {
         break;
       }
     }
-    if (roomFee + minOrder - discount < BookingPolicy.partnerFee) {
-      _fail('below_minimum', 'Total sewa di bawah Rp20.000.');
+    if (roomFee + minOrder - discount < BookingPolicy.minRoomRate) {
+      _fail('below_minimum', 'Total sewa di bawah Rp10.000.');
     }
     final id = _id('booking');
     final price = PriceBreakdown(
@@ -424,13 +452,16 @@ class InMemoryBackend {
     required String renterId,
     required String bookingId,
     required Uint8List bytes,
-    required int transferredAmount,
     required String senderBank,
     required String senderAccountName,
   }) {
     final b = booking(bookingId);
     if (b.renterId != renterId) _fail('forbidden', 'Bukan bookingmu.');
-    if (b.status != BookingStatus.awaitingPayment) {
+    // Pembayaran pertama, atau pelunasan setelah admin menerbitkan QRIS sisa.
+    final bisaBayar =
+        b.status == BookingStatus.awaitingPayment ||
+        (b.status == BookingStatus.partiallyPaid && b.topupAmount != null);
+    if (!bisaBayar) {
       _fail('invalid_status', 'Booking ini tidak sedang menunggu pembayaran.');
     }
     final now = clockNow;
@@ -463,7 +494,6 @@ class InMemoryBackend {
       bookingId: b.id,
       proofPath: path,
       proofHash: hash,
-      transferredAmount: transferredAmount,
       senderBank: senderBank,
       senderAccountName: senderAccountName.trim(),
       uploadedAt: now,
@@ -491,6 +521,7 @@ class InMemoryBackend {
     required String paymentId,
     required bool accept,
     String? rejectReason,
+    int? amount,
   }) {
     _requireRole(adminId, UserRole.admin);
     final p =
@@ -521,6 +552,25 @@ class InMemoryBackend {
           )
           .length;
       _log(adminId, 'reject_payment', 'payments', p.id, rejectReason);
+      if (b.paidAmount > 0) {
+        // Bukti pelunasan ditolak: uang yang masuk aman, QRIS sisa tetap berlaku.
+        bookings[b.id] = b.copyWith(
+          status: BookingStatus.partiallyPaid,
+          paymentPausedRemainingSeconds: null,
+          paymentDeadline: now.add(
+            const Duration(hours: BookingPolicy.settleWindowHours),
+          ),
+        );
+        _notify(
+          NotificationType.proofRejected,
+          b.renterId,
+          'Bukti bayar ${b.code} ditolak',
+          '$rejectReason. Unggah bukti yang benar sebelum batas pelunasan.',
+          bookingId: b.id,
+        );
+        notify();
+        return bookings[b.id]!;
+      }
       if (rejected > BookingPolicy.maxReuploads) {
         bookings[b.id] = b.copyWith(
           status: BookingStatus.expired,
@@ -561,20 +611,43 @@ class InMemoryBackend {
       notify();
       return bookings[b.id]!;
     }
+    final sisa = b.totalAmount - b.paidAmount;
+    if (amount == null || amount <= 0) {
+      _fail('amount_required', 'Isi nominal yang masuk.');
+    }
+    if (amount > sisa) {
+      _fail('invalid_amount', 'Nominal melebihi sisa tagihan.');
+    }
     payments[p.id] = p.copyWith(
       status: PaymentStatus.valid,
+      confirmedAmount: amount,
       adminId: adminId,
       verifiedAt: now,
     );
-    final paid = b.copyWith(
-      status: BookingStatus.paid,
-      paidAt: now,
-      cancelDeadline: BookingRules.cancelDeadline(b.startsAt),
-      paymentPausedRemainingSeconds: null,
-    );
-    bookings[b.id] = paid;
-    _createPayout(paid);
-    _log(adminId, 'accept_payment', 'payments', p.id);
+    _log(adminId, 'accept_payment', 'payments', p.id, '$amount');
+    final totalMasuk = b.paidAmount + amount;
+    if (totalMasuk < b.totalAmount) {
+      bookings[b.id] = b.copyWith(
+        status: BookingStatus.partiallyPaid,
+        paidAmount: totalMasuk,
+        topupAmount: null,
+        paymentPausedRemainingSeconds: null,
+        paymentDeadline: now.add(
+          const Duration(hours: BookingPolicy.settleWindowHours),
+        ),
+      );
+      _notify(
+        NotificationType.paymentPartial,
+        b.renterId,
+        'Pembayaran ${b.code} baru sebagian',
+        'Masuk ${_rp(amount)}, sisa ${_rp(b.totalAmount - totalMasuk)}. '
+            'Admin akan menerbitkan QRIS untuk sisanya.',
+        bookingId: b.id,
+      );
+      notify();
+      return bookings[b.id]!;
+    }
+    final paid = _finalizePaid(b.copyWith(paidAmount: totalMasuk), now);
     _notify(
       NotificationType.bookingPaid,
       b.renterId,
@@ -593,6 +666,100 @@ class InMemoryBackend {
     return paid;
   }
 
+  /// Lunas penuh: kunci status, buat payout.
+  Booking _finalizePaid(Booking b, DateTime now) {
+    final paid = b.copyWith(
+      status: BookingStatus.paid,
+      paidAt: now,
+      cancelDeadline: BookingRules.cancelDeadline(b.startsAt),
+      paymentPausedRemainingSeconds: null,
+      topupAmount: null,
+    );
+    bookings[b.id] = paid;
+    _createPayout(paid);
+    return paid;
+  }
+
+  /// Admin menerbitkan QRIS dinamis untuk sisa tagihan.
+  Booking issueTopupQris({required String adminId, required String bookingId}) {
+    _requireRole(adminId, UserRole.admin);
+    final b = booking(bookingId);
+    if (b.status != BookingStatus.partiallyPaid) {
+      _fail('invalid_status', 'Booking ini tidak sedang dibayar sebagian.');
+    }
+    final now = clockNow;
+    final r = b.copyWith(
+      topupAmount: b.totalAmount - b.paidAmount,
+      paymentDeadline: now.add(
+        const Duration(hours: BookingPolicy.settleWindowHours),
+      ),
+    );
+    bookings[b.id] = r;
+    _log(adminId, 'issue_topup_qris', 'bookings', b.id, '${r.topupAmount}');
+    _notify(
+      NotificationType.topupIssued,
+      b.renterId,
+      'Tagihan sisa ${b.code}',
+      'Bayar sisa ${_rp(r.topupAmount!)} lewat QRIS di detail booking sebelum batas waktu.',
+      bookingId: b.id,
+    );
+    notify();
+    return r;
+  }
+
+  /// Admin salah mengisi nominal: koreksi selama booking belum lunas penuh.
+  Booking correctPaymentAmount({
+    required String adminId,
+    required String paymentId,
+    required int amount,
+    String? note,
+  }) {
+    _requireRole(adminId, UserRole.admin);
+    final p =
+        payments[paymentId] ??
+        (throw const RuleViolation(
+          'payment_not_found',
+          'Pembayaran tidak ditemukan.',
+        ));
+    final b = booking(p.bookingId);
+    if (p.status != PaymentStatus.valid ||
+        b.status != BookingStatus.partiallyPaid) {
+      _fail(
+        'invalid_status',
+        'Nominal hanya bisa dikoreksi saat dibayar sebagian.',
+      );
+    }
+    final lain = b.paidAmount - (p.confirmedAmount ?? 0);
+    if (amount <= 0 || lain + amount > b.totalAmount) {
+      _fail('invalid_amount', 'Nominal tidak valid.');
+    }
+    payments[p.id] = p.copyWith(confirmedAmount: amount);
+    _log(
+      adminId,
+      'correct_payment_amount',
+      'payments',
+      p.id,
+      '${note ?? ''} $amount',
+    );
+    final total = lain + amount;
+    final now = clockNow;
+    if (total >= b.totalAmount) {
+      final paid = _finalizePaid(b.copyWith(paidAmount: total), now);
+      notify();
+      return paid;
+    }
+    bookings[b.id] = b.copyWith(paidAmount: total, topupAmount: null);
+    _notify(
+      NotificationType.paymentPartial,
+      b.renterId,
+      'Nominal ${b.code} dikoreksi',
+      'Total masuk ${_rp(total)}, sisa ${_rp(b.totalAmount - total)}.',
+      bookingId: b.id,
+    );
+    notify();
+    return bookings[b.id]!;
+  }
+
   void _createPayout(Booking b) {
     final partner = profiles[_partnerOf(b)];
     final acc = partner?.payoutAccount;
@@ -602,7 +769,7 @@ class InMemoryBackend {
       bookingId: b.id,
       partnerId: _partnerOf(b),
       gross: b.price.gross,
-      partnerFee: BookingPolicy.partnerFee,
+      partnerFee: b.price.partnerFee,
       net: b.price.net,
       readyAt: BookingRules.payoutReadyAt(b.endsAt),
       recipientBank: acc?.bank ?? '',
@@ -658,7 +825,7 @@ class InMemoryBackend {
       _fail('reason_required', 'Tulis alasan pembatalan.');
     }
     final now = clockNow;
-    final wasPaid = b.status == BookingStatus.paid;
+    final wasPaid = b.paidAmount > 0;
     RefundDecision decision;
     if (by == CancelledBy.renter) {
       decision = BookingRules.renterCancel(
@@ -666,6 +833,7 @@ class InMemoryBackend {
         price: b.price,
         now: now,
         startsAt: b.startsAt,
+        paidAmount: b.paidAmount,
       );
       if (decision.refunds &&
           (refundAccount == null ||
@@ -678,7 +846,11 @@ class InMemoryBackend {
         );
       }
     } else {
-      decision = BookingRules.fullRefund(status: b.status, price: b.price);
+      decision = BookingRules.fullRefund(
+        status: b.status,
+        price: b.price,
+        paidAmount: b.paidAmount,
+      );
     }
     // Bukti yang belum diverifikasi tidak boleh tertinggal di antrian admin.
     for (final p in payments.values.toList()) {
@@ -695,6 +867,7 @@ class InMemoryBackend {
       cancelledBy: by,
       cancelReason: reason,
       cancelledAt: now,
+      topupAmount: null,
     );
     // Paid tapi batal lewat batas: dana hangus → payout tetap berjalan.
     if (wasPaid) {
@@ -1008,6 +1181,7 @@ class InMemoryBackend {
     required String bookingId,
     required String description,
     required List<String> evidencePaths,
+    int? damages,
   }) {
     final role = profiles[reporterId]?.role;
     if (role != UserRole.renter && role != UserRole.partner) {
@@ -1044,6 +1218,15 @@ class InMemoryBackend {
         'Lampirkan ${BookingPolicy.disputeMinPhotos}–${BookingPolicy.disputeMaxPhotos} foto bukti.',
       );
     }
+    if (damages != null &&
+        (role != UserRole.partner ||
+            damages <= 0 ||
+            damages > BookingPolicy.maxDamages)) {
+      _fail(
+        'invalid_amount',
+        'Ganti rugi 1–${rupiah(BookingPolicy.maxDamages)} (hanya laporan mitra).',
+      );
+    }
     if (disputes.values.any(
       (d) => d.bookingId == b.id && d.reporterId == reporterId,
     )) {
@@ -1057,6 +1240,7 @@ class InMemoryBackend {
       reporterRole: role!,
       description: description.trim(),
       evidencePaths: evidencePaths,
+      damagesRequested: damages,
       openedAt: now,
     );
     disputes[id] = d;
@@ -1079,38 +1263,76 @@ class InMemoryBackend {
       );
     }
     notify();
+    if (role == UserRole.partner) {
+      _notify(
+        NotificationType.disputeOpened,
+        b.renterId,
+        'Mitra melaporkan masalah ${b.code}',
+        'Kamu bisa menanggapi satu kali dalam ${BookingPolicy.disputePartnerRespondHours} jam. Admin memutuskan setelahnya.',
+        bookingId: b.id,
+      );
+    }
+    _notifyAdmins(
+      NotificationType.disputeOpened,
+      'Sengketa baru ${b.code}',
+      '${role == UserRole.renter ? 'Penyewa' : 'Mitra'} melapor. Mitra punya ${BookingPolicy.disputePartnerRespondHours} jam untuk menanggapi.',
+      bookingId: b.id,
+    );
     return d;
   }
 
+  /// Tanggapan satu kali dari pihak lawan: mitra untuk laporan penyewa,
+  /// penyewa untuk laporan mitra. [responderId] = mitra atau penyewa.
   Dispute respondDispute({
-    required String partnerId,
+    required String responderId,
     required String disputeId,
     required String response,
     required List<String> evidencePaths,
   }) {
-    _requireRole(partnerId, UserRole.partner);
     final d =
         disputes[disputeId] ??
         (throw const RuleViolation('not_found', 'Laporan tidak ditemukan.'));
     final b = booking(d.bookingId);
-    if (_partnerOf(b) != partnerId) {
-      _fail('forbidden', 'Bukan booking tempatmu.');
+    final renterReport = d.reporterRole == UserRole.renter;
+    if (renterReport) {
+      _requireRole(responderId, UserRole.partner);
+      if (_partnerOf(b) != responderId) {
+        _fail('forbidden', 'Bukan booking tempatmu.');
+      }
+    } else {
+      _requireRole(responderId, UserRole.renter);
+      if (b.renterId != responderId) _fail('forbidden', 'Bukan bookingmu.');
     }
     if (d.status != DisputeStatus.open) {
       _fail('already_processed', 'Laporan sudah diputuskan.');
     }
-    if (d.reporterRole != UserRole.renter) {
-      _fail('invalid_status', 'Hanya laporan penyewa yang perlu ditanggapi.');
+    if ((renterReport ? d.partnerRespondedAt : d.renterRespondedAt) != null) {
+      _fail('already_responded', 'Tanggapan hanya bisa dikirim sekali.');
+    }
+    if (clockNow.isAfter(d.partnerDeadline)) {
+      _fail('respond_overdue', 'Batas waktu menanggapi sudah lewat.');
     }
     if (response.trim().length < 5) {
       _fail('description_required', 'Tulis tanggapanmu.');
     }
-    final u = d.copyWith(
-      partnerResponse: response.trim(),
-      partnerEvidencePaths: evidencePaths,
-      partnerRespondedAt: clockNow,
-    );
+    final u = renterReport
+        ? d.copyWith(
+            partnerResponse: response.trim(),
+            partnerEvidencePaths: evidencePaths,
+            partnerRespondedAt: clockNow,
+          )
+        : d.copyWith(
+            renterResponse: response.trim(),
+            renterEvidencePaths: evidencePaths,
+            renterRespondedAt: clockNow,
+          );
     disputes[d.id] = u;
+    _notifyAdmins(
+      NotificationType.disputeResponded,
+      'Tanggapan masuk ${b.code}',
+      'Sengketa siap diputuskan.',
+      bookingId: b.id,
+    );
     notify();
     return u;
   }
@@ -1121,6 +1343,7 @@ class InMemoryBackend {
     required DisputeOutcome outcome,
     int? partialRefund,
     String? note,
+    int? damages,
   }) {
     _requireRole(adminId, UserRole.admin);
     final d =
@@ -1131,15 +1354,34 @@ class InMemoryBackend {
     }
     final b = booking(d.bookingId);
     final renterReport = d.reporterRole == UserRole.renter;
+    if ((renterReport ? d.partnerRespondedAt : d.renterRespondedAt) == null &&
+        !clockNow.isAfter(d.partnerDeadline)) {
+      _fail(
+        'await_response',
+        'Tunggu tanggapan pihak lawan atau tenggat 24 jam lewat.',
+      );
+    }
     final allowed = renterReport
         ? {
             DisputeOutcome.release,
             DisputeOutcome.fullRefund,
             DisputeOutcome.partialRefund,
           }
-        : {DisputeOutcome.noted, DisputeOutcome.warning};
+        : {
+            DisputeOutcome.noted,
+            DisputeOutcome.warning,
+            DisputeOutcome.damages,
+          };
     if (!allowed.contains(outcome)) {
       _fail('invalid_outcome', 'Keputusan tidak sesuai jenis laporan.');
+    }
+    if (outcome == DisputeOutcome.damages &&
+        ((damages ?? 0) <= 0 ||
+            damages! > (d.damagesRequested ?? BookingPolicy.maxDamages))) {
+      _fail(
+        'invalid_amount',
+        'Ganti rugi harus 1–${d.damagesRequested ?? BookingPolicy.maxDamages}.',
+      );
     }
     if (outcome == DisputeOutcome.partialRefund &&
         ((partialRefund ?? 0) <= 0 || (partialRefund ?? 0) > b.price.net)) {
@@ -1181,8 +1423,45 @@ class InMemoryBackend {
         reason: 'Keputusan sengketa: ${outcome.label}',
       );
       _penalize(_partnerOf(b), b.id, PenaltyReason.disputeUpheld);
+      _notify(
+        NotificationType.refundAccountNeeded,
+        b.renterId,
+        'Isi rekening refund ${b.code}',
+        'Refund ${_rp(split.refundToRenter)} disetujui. Isi rekening tujuan di detail booking agar admin bisa mentransfer.',
+        bookingId: b.id,
+      );
+    }
+    if (outcome == DisputeOutcome.warning ||
+        outcome == DisputeOutcome.damages) {
+      _warnRenter(
+        b,
+        d.id,
+        outcome == DisputeOutcome.warning
+            ? RenterWarningReason.reportWarning
+            : RenterWarningReason.damagesOrdered,
+      );
+      _notify(
+        NotificationType.renterWarning,
+        b.renterId,
+        'Peringatan untuk akunmu',
+        'Laporan mitra untuk ${b.code} dinyatakan benar oleh admin.',
+        bookingId: b.id,
+      );
+    }
+    if (outcome == DisputeOutcome.damages) {
+      _notify(
+        NotificationType.damageClaim,
+        b.renterId,
+        'Ganti rugi ${b.code}',
+        'Bayar ${_rp(damages!)} lewat QRIS di detail booking dalam ${BookingPolicy.damagesPayDays} hari.',
+        bookingId: b.id,
+      );
     }
     final u = d.copyWith(
+      damagesAmount: outcome == DisputeOutcome.damages ? damages : null,
+      damagesDueAt: outcome == DisputeOutcome.damages
+          ? now.add(const Duration(days: BookingPolicy.damagesPayDays))
+          : null,
       status: DisputeStatus.resolved,
       outcome: outcome,
       partialRefundAmount: partialRefund,
@@ -1192,17 +1471,233 @@ class InMemoryBackend {
     );
     disputes[d.id] = u;
     _log(adminId, 'resolve_dispute', 'disputes', d.id, outcome.wire);
-    for (final to in {d.reporterId, if (renterReport) _partnerOf(b)}) {
+    for (final to in {
+      d.reporterId,
+      renterReport ? _partnerOf(b) : b.renterId,
+    }) {
       _notify(
         NotificationType.disputeResolved,
         to,
         'Laporan ${b.code} diputuskan',
-        'Keputusan admin: ${outcome.label}.',
+        'Keputusan admin: ${outcome.label}. Keputusan bersifat final.',
         bookingId: b.id,
       );
     }
     notify();
     return u;
+  }
+
+  // ===== Peringatan & ganti rugi penyewa =====
+
+  void _warnRenter(Booking b, String? disputeId, RenterWarningReason reason) {
+    final id = _id('warning');
+    renterWarnings[id] = RenterWarning(
+      id: id,
+      renterId: b.renterId,
+      bookingId: b.id,
+      disputeId: disputeId,
+      reason: reason,
+      createdAt: clockNow,
+    );
+  }
+
+  int renterWarningCount(String renterId) =>
+      renterWarnings.values.where((w) => w.renterId == renterId).length;
+
+  /// Penyewa diblokir booking baru: ada ganti rugi menunggak lewat tenggat.
+  bool renterBlocked(String renterId) => disputes.values.any(
+    (d) => d.blocksRenter && booking(d.bookingId).renterId == renterId,
+  );
+
+  Dispute _damagesDispute(String disputeId) {
+    final d =
+        disputes[disputeId] ??
+        (throw const RuleViolation('not_found', 'Sengketa tidak ditemukan.'));
+    if (!d.hasDamages) _fail('invalid_status', 'Tidak ada ganti rugi.');
+    return d;
+  }
+
+  Payment submitDamagesProof({
+    required String renterId,
+    required String disputeId,
+    required Uint8List bytes,
+    required String senderBank,
+    required String senderAccountName,
+  }) {
+    final d = _damagesDispute(disputeId);
+    final b = booking(d.bookingId);
+    if (b.renterId != renterId) _fail('forbidden', 'Bukan bookingmu.');
+    if (d.damagesSettled) _fail('invalid_status', 'Ganti rugi sudah selesai.');
+    if (payments.values.any(
+      (p) => p.disputeId == d.id && p.status == PaymentStatus.pending,
+    )) {
+      _fail('already_processed', 'Bukti sebelumnya masih diperiksa admin.');
+    }
+    if (senderAccountName.trim().length < 3) {
+      _fail('sender_name_required', 'Isi nama pemilik rekening pengirim.');
+    }
+    if (senderBank.trim().isEmpty) {
+      _fail('sender_bank_required', 'Pilih bank atau e-wallet pengirim.');
+    }
+    if (bytes.isEmpty) _fail('proof_required', 'Unggah bukti transfer.');
+    final hash = sha256.convert(bytes).toString();
+    if (payments.values.any(
+      (p) => p.proofHash == hash && p.status != PaymentStatus.rejected,
+    )) {
+      _fail(
+        'duplicate_proof',
+        'Bukti ini sudah dipakai untuk pembayaran lain.',
+      );
+    }
+    final id = _id('payment');
+    final path = 'payment-proofs/$renterId/${d.id}-$id.jpg';
+    photoStore.putAt(path, bytes);
+    final p = Payment(
+      id: id,
+      bookingId: b.id,
+      disputeId: d.id,
+      proofPath: path,
+      proofHash: hash,
+      senderBank: senderBank,
+      senderAccountName: senderAccountName.trim(),
+      uploadedAt: clockNow,
+    );
+    payments[id] = p;
+    _notifyAdmins(
+      NotificationType.damageClaim,
+      'Bukti ganti rugi ${b.code}',
+      'Verifikasi pembayaran ganti rugi.',
+      bookingId: b.id,
+    );
+    notify();
+    return p;
+  }
+
+  Dispute verifyDamagesPayment({
+    required String adminId,
+    required String paymentId,
+    required bool accept,
+    String? rejectReason,
+    int? amount,
+  }) {
+    _requireRole(adminId, UserRole.admin);
+    final p = payments[paymentId];
+    if (p == null || p.disputeId == null) {
+      _fail('payment_not_found', 'Pembayaran tidak ditemukan.');
+    }
+    if (p.status != PaymentStatus.pending) {
+      _fail('already_processed', 'Pembayaran sudah diproses.');
+    }
+    var d = _damagesDispute(p.disputeId!);
+    final b = booking(d.bookingId);
+    if (accept) {
+      if (amount == null || amount <= 0) {
+        _fail('amount_required', 'Isi nominal yang masuk.');
+      }
+      if (amount > d.damagesRemaining) {
+        _fail('invalid_amount', 'Nominal melebihi sisa ganti rugi.');
+      }
+      payments[p.id] = p.copyWith(
+        status: PaymentStatus.valid,
+        confirmedAmount: amount,
+        adminId: adminId,
+        verifiedAt: clockNow,
+      );
+      d = d.copyWith(damagesPaid: d.damagesPaid + amount);
+      disputes[d.id] = d;
+      _log(adminId, 'accept_damages', 'payments', p.id, '$amount');
+      final lunas = d.damagesRemaining <= 0;
+      _notify(
+        NotificationType.damageClaim,
+        b.renterId,
+        lunas ? 'Ganti rugi lunas' : 'Ganti rugi baru sebagian',
+        lunas
+            ? 'Terima kasih. Dana diteruskan ke mitra.'
+            : 'Sisa ${_rp(d.damagesRemaining)}. Unggah bukti pelunasan.',
+        bookingId: b.id,
+      );
+    } else {
+      if ((rejectReason ?? '').trim().isEmpty) {
+        _fail('reason_required', 'Pilih atau tulis alasan.');
+      }
+      payments[p.id] = p.copyWith(
+        status: PaymentStatus.rejected,
+        rejectReason: rejectReason!.trim(),
+        adminId: adminId,
+        verifiedAt: clockNow,
+      );
+      _log(adminId, 'reject_damages', 'payments', p.id, rejectReason);
+      _notify(
+        NotificationType.proofRejected,
+        b.renterId,
+        'Bukti ganti rugi ditolak',
+        rejectReason.trim(),
+        bookingId: b.id,
+      );
+    }
+    notify();
+    return d;
+  }
+
+  Dispute forwardDamages({
+    required String adminId,
+    required String disputeId,
+    required String reference,
+  }) {
+    _requireRole(adminId, UserRole.admin);
+    var d = _damagesDispute(disputeId);
+    if (d.damagesRemaining > 0) {
+      _fail('invalid_status', 'Ganti rugi belum lunas.');
+    }
+    if (d.damagesForwardedAt != null) {
+      _fail('already_processed', 'Sudah diteruskan.');
+    }
+    if (reference.trim().length < 4) {
+      _fail('reference_required', 'Isi referensi transfer.');
+    }
+    d = d.copyWith(
+      damagesForwardedAt: clockNow,
+      damagesForwardReference: reference.trim(),
+    );
+    disputes[d.id] = d;
+    final b = booking(d.bookingId);
+    _log(adminId, 'forward_damages', 'disputes', d.id, reference);
+    _notify(
+      NotificationType.damageClaim,
+      _partnerOf(b),
+      'Ganti rugi diteruskan',
+      '${_rp(d.damagesAmount!)} untuk ${b.code} sudah ditransfer ke rekeningmu (tanpa fee).',
+      bookingId: b.id,
+    );
+    notify();
+    return d;
+  }
+
+  Dispute waiveDamages({
+    required String adminId,
+    required String disputeId,
+    required String reason,
+  }) {
+    _requireRole(adminId, UserRole.admin);
+    var d = _damagesDispute(disputeId);
+    if (d.damagesSettled) _fail('invalid_status', 'Ganti rugi sudah selesai.');
+    if (reason.trim().isEmpty) _fail('reason_required', 'Isi alasan.');
+    d = d.copyWith(
+      damagesWaivedAt: clockNow,
+      damagesWaiveReason: reason.trim(),
+    );
+    disputes[d.id] = d;
+    final b = booking(d.bookingId);
+    _log(adminId, 'waive_damages', 'disputes', d.id, reason);
+    _notify(
+      NotificationType.damageClaim,
+      b.renterId,
+      'Ganti rugi dibebaskan',
+      'Admin membebaskan ganti rugi ${b.code}. Akunmu bisa booking lagi.',
+      bookingId: b.id,
+    );
+    notify();
+    return d;
   }
 
   // ===== Penalti =====
@@ -1529,15 +2024,7 @@ class InMemoryBackend {
       anonymous: anonymous,
       createdAt: clockNow,
     );
-    // Inkremental (ulasan tak bisa diubah), supaya angka seed tetap dihitung.
-    final v = venueOf(b.venueId);
-    final n = v.ratingCount + 1;
-    putVenue(
-      v.copyWith(
-        rating: ((v.rating * v.ratingCount + value) / n * 10).round() / 10,
-        ratingCount: n,
-      ),
-    );
+    _recomputeRating(b.venueId);
     notify();
   }
 
@@ -1621,18 +2108,10 @@ class InMemoryBackend {
       _fail('reason_required', 'Pilih atau tulis alasan.');
     }
     if (hidden == (r.hiddenAt != null)) return;
-    final v = venueOf(booking(bookingId).venueId);
-    final n = hidden ? v.ratingCount - 1 : v.ratingCount + 1;
-    final total = v.rating * v.ratingCount + (hidden ? -r.value : r.value);
-    putVenue(
-      v.copyWith(
-        rating: n <= 0 ? 0 : (total / n * 10).round() / 10,
-        ratingCount: n < 0 ? 0 : n,
-      ),
-    );
     ratings[bookingId] = hidden
         ? r.copyWith(hiddenAt: clockNow, hiddenReason: reason!.trim())
         : r.copyWith(hiddenAt: null, hiddenReason: null);
+    _recomputeRating(booking(bookingId).venueId);
     _log(
       adminId,
       hidden ? 'hide_rating' : 'unhide_rating',
@@ -1843,6 +2322,50 @@ class InMemoryBackend {
   /// Padanan SQL: `0005_cron.sql`.
   void tick() {
     final now = clockNow;
+    for (final d in disputes.values.toList()) {
+      final b = booking(d.bookingId);
+      if (d.hasDamages &&
+          !d.damagesSettled &&
+          d.damagesOverdueAt == null &&
+          d.damagesDueAt != null &&
+          now.isAfter(d.damagesDueAt!) &&
+          // Bukti yang menunggu verifikasi admin: penyewa sudah membayar.
+          !payments.values.any(
+            (p) => p.disputeId == d.id && p.status == PaymentStatus.pending,
+          )) {
+        disputes[d.id] = d.copyWith(damagesOverdueAt: now);
+        _warnRenter(b, d.id, RenterWarningReason.damagesUnpaid);
+        _notify(
+          NotificationType.renterWarning,
+          b.renterId,
+          'Ganti rugi belum dibayar',
+          'Tenggat ${BookingPolicy.damagesPayDays} hari lewat. Kamu tak bisa booking baru sampai ganti rugi dibayar.',
+          bookingId: b.id,
+        );
+        _notifyAdmins(
+          NotificationType.damageClaim,
+          'Ganti rugi menunggak ${b.code}',
+          'Penyewa diblokir dari booking baru sampai membayar atau dibebaskan.',
+          bookingId: b.id,
+        );
+      }
+      if (d.status == DisputeStatus.open &&
+          !d.respondOverdue &&
+          (d.reporterRole == UserRole.renter
+                  ? d.partnerRespondedAt
+                  : d.renterRespondedAt) ==
+              null &&
+          now.isAfter(d.partnerDeadline)) {
+        disputes[d.id] = d.copyWith(respondOverdue: true);
+        final code = b.code;
+        _notifyAdmins(
+          NotificationType.disputeOverdue,
+          '${d.reporterRole == UserRole.renter ? 'Mitra' : 'Penyewa'} tidak menanggapi $code',
+          'Tenggat 24 jam lewat. Sengketa bisa diputuskan sekarang.',
+          bookingId: d.bookingId,
+        );
+      }
+    }
     for (final b in bookings.values.toList()) {
       final partnerId = _partnerOf(b);
       switch (b.status) {
@@ -1908,6 +2431,49 @@ class InMemoryBackend {
               b.renterId,
               'Segera bayar ${b.code}',
               'Sisa ${BookingPolicy.paymentReminderBeforeMinutes} menit.',
+              bookingId: b.id,
+            );
+          }
+        case BookingStatus.partiallyPaid:
+          final d = b.paymentDeadline;
+          if (d != null && now.isAfter(d)) {
+            // Pelunasan lewat batas: batal otomatis, uang yang masuk dikembalikan.
+            final refund = (b.paidAmount - BookingPolicy.serviceFee).clamp(
+              0,
+              b.paidAmount,
+            );
+            bookings[b.id] = b.copyWith(
+              status: BookingStatus.cancelled,
+              cancelledBy: CancelledBy.admin,
+              cancelReason: 'Pelunasan melewati batas waktu',
+              cancelledAt: now,
+              topupAmount: null,
+            );
+            final cid = _id('cancellation');
+            cancellations[cid] = Cancellation(
+              id: cid,
+              bookingId: b.id,
+              cancelledBy: CancelledBy.admin,
+              refundAmount: refund,
+              requestedAt: now,
+              reason: 'Pelunasan melewati batas waktu',
+              status: refund > 0 ? RefundStatus.processing : RefundStatus.done,
+              completedAt: refund > 0 ? null : now,
+            );
+            _notify(
+              NotificationType.paymentExpired,
+              b.renterId,
+              'Booking ${b.code} dibatalkan',
+              refund > 0
+                  ? 'Pelunasan melewati batas. ${_rp(refund)} dikembalikan; isi rekening refund di detail booking.'
+                  : 'Pelunasan melewati batas waktu.',
+              bookingId: b.id,
+            );
+            _notify(
+              NotificationType.paymentExpired,
+              partnerId,
+              'Booking ${b.code} dibatalkan',
+              'Penyewa tidak melunasi tepat waktu. Slot dibuka kembali.',
               bookingId: b.id,
             );
           }
@@ -2010,6 +2576,30 @@ class InMemoryBackend {
         );
       }
     }
+  }
+
+  /// Rata-rata & jumlah ulasan tempat dari ulasan yang tampil (cermin trigger SQL).
+  void recomputeAllRatings() {
+    for (final id in venues.keys.toList()) {
+      _recomputeRating(id);
+    }
+  }
+
+  void _recomputeRating(String venueId) {
+    final vals = [
+      for (final e in ratings.entries)
+        if (e.value.hiddenAt == null && booking(e.key).venueId == venueId)
+          e.value.value,
+    ];
+    final v = venueOf(venueId);
+    putVenue(
+      v.copyWith(
+        rating: vals.isEmpty
+            ? 0
+            : (vals.reduce((a, b) => a + b) / vals.length * 10).round() / 10,
+        ratingCount: vals.length,
+      ),
+    );
   }
 
   /// Pengajuan tempat baru dan data referensi untuk seed.

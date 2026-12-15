@@ -387,7 +387,10 @@ class _BarisCocok extends StatelessWidget {
                         color: AppColors.accent,
                       ),
                       const SizedBox(width: 2),
-                      Text(ratingText(venue.rating), style: AppText.label),
+                      Text(
+                        ratingLabel(venue.rating, venue.ratingCount),
+                        style: AppText.label,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 2),
@@ -1230,6 +1233,12 @@ class AkunPenyewaTab extends StatelessWidget {
                   title: 'Edit profil',
                   subtitle: 'Foto, nama, email, nomor HP, kampus',
                   onTap: () => navPush(context, Routes.editProfil),
+                ),
+                MenuTile(
+                  icon: LucideIcons300.triangleAlert,
+                  title: 'Peringatan akun',
+                  subtitle: 'Riwayat peringatan dari laporan mitra',
+                  onTap: () => navPush(context, Routes.peringatan),
                 ),
                 ListenableBuilder(
                   listenable: renterData,

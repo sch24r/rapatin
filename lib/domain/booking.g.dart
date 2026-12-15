@@ -23,6 +23,8 @@ _Booking _$BookingFromJson(Map<String, dynamic> json) => _Booking(
   serviceFee: (json['service_fee'] as num?)?.toInt() ?? 3000,
   uniqueCode: (json['unique_code'] as num?)?.toInt() ?? 0,
   totalAmount: (json['total_amount'] as num).toInt(),
+  paidAmount: (json['paid_amount'] as num?)?.toInt() ?? 0,
+  topupAmount: (json['topup_amount'] as num?)?.toInt(),
   createdAt: DateTime.parse(json['created_at'] as String),
   status:
       $enumDecodeNullable(_$BookingStatusEnumMap, json['status']) ??
@@ -83,6 +85,8 @@ Map<String, dynamic> _$BookingToJson(_Booking instance) => <String, dynamic>{
   'service_fee': instance.serviceFee,
   'unique_code': instance.uniqueCode,
   'total_amount': instance.totalAmount,
+  'paid_amount': instance.paidAmount,
+  'topup_amount': ?instance.topupAmount,
   'created_at': instance.createdAt.toIso8601String(),
   'status': _$BookingStatusEnumMap[instance.status]!,
   'promo_id': ?instance.promoId,
@@ -108,6 +112,7 @@ const _$BookingStatusEnumMap = {
   BookingStatus.pendingConfirmation: 'pending_confirmation',
   BookingStatus.awaitingPayment: 'awaiting_payment',
   BookingStatus.awaitingVerification: 'awaiting_verification',
+  BookingStatus.partiallyPaid: 'partially_paid',
   BookingStatus.paid: 'paid',
   BookingStatus.completed: 'completed',
   BookingStatus.rejected: 'rejected',
@@ -133,7 +138,7 @@ _Payment _$PaymentFromJson(Map<String, dynamic> json) => _Payment(
   bookingId: json['booking_id'] as String,
   proofPath: json['proof_path'] as String,
   proofHash: json['proof_hash'] as String,
-  transferredAmount: (json['transferred_amount'] as num).toInt(),
+  confirmedAmount: (json['confirmed_amount'] as num?)?.toInt(),
   senderBank: json['sender_bank'] as String,
   senderAccountName: json['sender_account_name'] as String,
   status:
@@ -145,6 +150,7 @@ _Payment _$PaymentFromJson(Map<String, dynamic> json) => _Payment(
   verifiedAt: json['verified_at'] == null
       ? null
       : DateTime.parse(json['verified_at'] as String),
+  disputeId: json['dispute_id'] as String?,
 );
 
 Map<String, dynamic> _$PaymentToJson(_Payment instance) => <String, dynamic>{
@@ -152,7 +158,7 @@ Map<String, dynamic> _$PaymentToJson(_Payment instance) => <String, dynamic>{
   'booking_id': instance.bookingId,
   'proof_path': instance.proofPath,
   'proof_hash': instance.proofHash,
-  'transferred_amount': instance.transferredAmount,
+  'confirmed_amount': ?instance.confirmedAmount,
   'sender_bank': instance.senderBank,
   'sender_account_name': instance.senderAccountName,
   'status': _$PaymentStatusEnumMap[instance.status]!,
@@ -160,6 +166,7 @@ Map<String, dynamic> _$PaymentToJson(_Payment instance) => <String, dynamic>{
   'admin_id': ?instance.adminId,
   'uploaded_at': instance.uploadedAt.toIso8601String(),
   'verified_at': ?instance.verifiedAt?.toIso8601String(),
+  'dispute_id': ?instance.disputeId,
 };
 
 const _$PaymentStatusEnumMap = {
@@ -329,6 +336,33 @@ _Dispute _$DisputeFromJson(Map<String, dynamic> json) => _Dispute(
   partnerRespondedAt: json['partner_responded_at'] == null
       ? null
       : DateTime.parse(json['partner_responded_at'] as String),
+  respondOverdue: json['respond_overdue'] as bool? ?? false,
+  renterResponse: json['renter_response'] as String?,
+  renterEvidencePaths:
+      (json['renter_evidence_paths'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList() ??
+      const [],
+  renterRespondedAt: json['renter_responded_at'] == null
+      ? null
+      : DateTime.parse(json['renter_responded_at'] as String),
+  damagesRequested: (json['damages_requested'] as num?)?.toInt(),
+  damagesAmount: (json['damages_amount'] as num?)?.toInt(),
+  damagesPaid: (json['damages_paid'] as num?)?.toInt() ?? 0,
+  damagesDueAt: json['damages_due_at'] == null
+      ? null
+      : DateTime.parse(json['damages_due_at'] as String),
+  damagesOverdueAt: json['damages_overdue_at'] == null
+      ? null
+      : DateTime.parse(json['damages_overdue_at'] as String),
+  damagesWaivedAt: json['damages_waived_at'] == null
+      ? null
+      : DateTime.parse(json['damages_waived_at'] as String),
+  damagesWaiveReason: json['damages_waive_reason'] as String?,
+  damagesForwardedAt: json['damages_forwarded_at'] == null
+      ? null
+      : DateTime.parse(json['damages_forwarded_at'] as String),
+  damagesForwardReference: json['damages_forward_reference'] as String?,
   outcome: $enumDecodeNullable(_$DisputeOutcomeEnumMap, json['outcome']),
   partialRefundAmount: (json['partial_refund_amount'] as num?)?.toInt(),
   adminNote: json['admin_note'] as String?,
@@ -350,6 +384,19 @@ Map<String, dynamic> _$DisputeToJson(_Dispute instance) => <String, dynamic>{
   'partner_response': ?instance.partnerResponse,
   'partner_evidence_paths': instance.partnerEvidencePaths,
   'partner_responded_at': ?instance.partnerRespondedAt?.toIso8601String(),
+  'respond_overdue': instance.respondOverdue,
+  'renter_response': ?instance.renterResponse,
+  'renter_evidence_paths': instance.renterEvidencePaths,
+  'renter_responded_at': ?instance.renterRespondedAt?.toIso8601String(),
+  'damages_requested': ?instance.damagesRequested,
+  'damages_amount': ?instance.damagesAmount,
+  'damages_paid': instance.damagesPaid,
+  'damages_due_at': ?instance.damagesDueAt?.toIso8601String(),
+  'damages_overdue_at': ?instance.damagesOverdueAt?.toIso8601String(),
+  'damages_waived_at': ?instance.damagesWaivedAt?.toIso8601String(),
+  'damages_waive_reason': ?instance.damagesWaiveReason,
+  'damages_forwarded_at': ?instance.damagesForwardedAt?.toIso8601String(),
+  'damages_forward_reference': ?instance.damagesForwardReference,
   'outcome': ?_$DisputeOutcomeEnumMap[instance.outcome],
   'partial_refund_amount': ?instance.partialRefundAmount,
   'admin_note': ?instance.adminNote,
@@ -375,6 +422,7 @@ const _$DisputeOutcomeEnumMap = {
   DisputeOutcome.partialRefund: 'partial_refund',
   DisputeOutcome.noted: 'noted',
   DisputeOutcome.warning: 'warning',
+  DisputeOutcome.damages: 'damages',
 };
 
 _RescheduleRequest _$RescheduleRequestFromJson(Map<String, dynamic> json) =>
@@ -414,6 +462,32 @@ const _$RescheduleStatusEnumMap = {
   RescheduleStatus.approved: 'approved',
   RescheduleStatus.rejected: 'rejected',
   RescheduleStatus.lapsed: 'lapsed',
+};
+
+_RenterWarning _$RenterWarningFromJson(Map<String, dynamic> json) =>
+    _RenterWarning(
+      id: json['id'] as String,
+      renterId: json['renter_id'] as String,
+      bookingId: json['booking_id'] as String,
+      disputeId: json['dispute_id'] as String?,
+      reason: $enumDecode(_$RenterWarningReasonEnumMap, json['reason']),
+      createdAt: DateTime.parse(json['created_at'] as String),
+    );
+
+Map<String, dynamic> _$RenterWarningToJson(_RenterWarning instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'renter_id': instance.renterId,
+      'booking_id': instance.bookingId,
+      'dispute_id': ?instance.disputeId,
+      'reason': _$RenterWarningReasonEnumMap[instance.reason]!,
+      'created_at': instance.createdAt.toIso8601String(),
+    };
+
+const _$RenterWarningReasonEnumMap = {
+  RenterWarningReason.reportWarning: 'report_warning',
+  RenterWarningReason.damagesOrdered: 'damages_ordered',
+  RenterWarningReason.damagesUnpaid: 'damages_unpaid',
 };
 
 _PartnerPenalty _$PartnerPenaltyFromJson(Map<String, dynamic> json) =>

@@ -106,25 +106,25 @@ void main() {
       );
     });
 
-    test('sewa ruang minimal Rp20.000: ruang baru atau tarif diubah', () async {
+    test('sewa ruang minimal Rp10.000: ruang baru atau tarif diubah', () async {
       await masuk('mitra1@rapatin.id');
       final v = (await d.venues.mine((await _uid(d))))!;
       final r = v.rooms.first;
       await expectLater(
-        d.venues.saveRoom(r.copyWith(id: '', name: 'Murah', hourlyRate: 19999)),
+        d.venues.saveRoom(r.copyWith(id: '', name: 'Murah', hourlyRate: 9999)),
         throwsA(isA<RuleViolation>().having((e) => e.code, 'kode', 'min_rate')),
       );
       await expectLater(
-        d.venues.saveRoom(r.copyWith(hourlyRate: 5000)),
+        d.venues.saveRoom(r.copyWith(hourlyRate: 4000)),
         throwsA(isA<RuleViolation>()),
       );
       // Tarif lama di bawah minimum tidak diubah → ruang lama tetap bisa diedit.
       final lama = await d.venues.saveRoom(r.copyWith(name: '${r.name} '));
       expect(lama.hourlyRate, r.hourlyRate);
       final ok = await d.venues.saveRoom(
-        r.copyWith(id: '', name: 'Pas Minimum', hourlyRate: 20000),
+        r.copyWith(id: '', name: 'Pas Minimum', hourlyRate: 10000),
       );
-      expect(ok.hourlyRate, 20000);
+      expect(ok.hourlyRate, 10000);
     });
 
     test('arsip ruang tanpa booking berjalan: nonaktif + archivedAt', () async {

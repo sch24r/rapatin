@@ -1,3 +1,4 @@
+import '../core/policy/booking_policy.dart';
 import '../domain/enums.dart';
 import '../domain/venue.dart';
 
@@ -28,7 +29,7 @@ class FilterPencarian {
     this.fasilitas = const {},
   });
 
-  static const batasBawahOrder = 10000;
+  static const batasBawahOrder = BookingPolicy.minRoomRate;
   static const batasAtasOrder = 60000;
 
   /// Minimal 2 jam rapat harus muat di dalam jam buka tempat.

@@ -13,6 +13,7 @@ Enum booking_status {
   pending_confirmation
   awaiting_payment
   awaiting_verification
+  partially_paid
   paid
   completed
   rejected
@@ -75,6 +76,7 @@ Enum dispute_outcome {
   partial_refund
   noted
   warning
+  damages
 }
 
 Enum penalty_reason {
@@ -146,6 +148,8 @@ Table platform_settings {
   renter_reminder_hours integer [not null, default: `24`]
   partner_reminder_hours integer [not null, default: `2`]
   dispute_window_after_end_hours integer [not null, default: `24`]
+  min_room_rate integer [not null, default: `10000`]
+  settle_window_hours integer [not null, default: `24`]
   payout_ready_after_end_hours integer [not null, default: `24`]
   max_reschedules integer [not null, default: `1`]
 }
@@ -288,6 +292,8 @@ Table bookings {
   service_fee integer [not null, default: `3000`]
   unique_code integer [not null, default: `0`]
   total_amount integer [not null]
+  paid_amount integer [not null, default: `0`] // total nominal valid
+  topup_amount integer // QRIS sisa yang diterbitkan admin
   status booking_status [not null, default: `'pending_confirmation'`]
   reject_reason reject_reason
   created_at timestamptz [not null, default: `now()`]
@@ -317,7 +323,9 @@ Table payments {
   booking_id uuid [not null]
   proof_path text [not null]
   proof_hash text [not null]
-  transferred_amount integer [not null]
+  transferred_amount integer // lama; kini nominal ditetapkan admin
+  confirmed_amount integer // nominal masuk menurut admin
+  dispute_id uuid // terisi bila ini pembayaran ganti rugi sengketa
   sender_bank varchar(50) [not null]
   sender_account_name varchar(150) [not null]
   status payment_status [not null, default: `'pending'`]
@@ -392,6 +400,20 @@ Table disputes {
   partner_response text
   partner_evidence_paths text[] [not null, default: `'{}'`]
   partner_responded_at timestamptz
+  respond_by timestamptz [not null] // opened_at + 24 jam
+  respond_overdue boolean [not null, default: `false`]
+  renter_response text
+  renter_evidence_paths text[] [not null, default: `'{}'`]
+  renter_responded_at timestamptz
+  damages_requested integer
+  damages_amount integer
+  damages_paid integer [not null, default: `0`]
+  damages_due_at timestamptz
+  damages_overdue_at timestamptz
+  damages_waived_at timestamptz
+  damages_waive_reason text
+  damages_forwarded_at timestamptz
+  damages_forward_reference text
   outcome dispute_outcome
   partial_refund_amount integer
   admin_note text
@@ -399,6 +421,15 @@ Table disputes {
   opened_at timestamptz [not null, default: `now()`]
   resolved_at timestamptz
   // unique (booking_id, reporter_id)
+}
+
+Table renter_warnings {
+  id uuid [pk, default: `gen_random_uuid()`]
+  renter_id uuid [not null]
+  booking_id uuid [not null]
+  dispute_id uuid
+  reason text [not null] // report_warning | damages_ordered | damages_unpaid
+  created_at timestamptz [not null, default: `now()`]
 }
 
 Table partner_penalties {
@@ -465,6 +496,10 @@ Ref: bookings.room_id > rooms.id
 Ref: bookings.venue_id > venues.id
 Ref: cancellations.admin_id > profiles.id
 Ref: cancellations.booking_id > bookings.id
+Ref: renter_warnings.renter_id > profiles.id
+Ref: renter_warnings.booking_id > bookings.id
+Ref: renter_warnings.dispute_id > disputes.id
+Ref: payments.dispute_id > disputes.id
 Ref: disputes.admin_id > profiles.id
 Ref: disputes.booking_id > bookings.id
 Ref: disputes.reporter_id > profiles.id

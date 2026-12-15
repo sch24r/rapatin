@@ -151,9 +151,8 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
   _Bukti? _bukti;
   bool _memuat = false;
 
-  /// `pembayaran.nominal_transfer` dan `bank_pengirim` (dibaca admin saat
-  /// mencocokkan mutasi).
-  final _nominal = TextEditingController();
+  /// `bank_pengirim`: dibaca admin saat mencocokkan mutasi. Nominal tidak
+  /// diisi penyewa; admin yang menetapkan nominal yang masuk.
   String? _bank;
 
   BookingView? _view;
@@ -170,17 +169,14 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
     }
   }
 
-  int? get _nominalAngka => angkaDariTeks(_nominal.text);
   bool get _lengkap =>
       _bukti != null &&
-      (_nominalAngka ?? 0) > 0 &&
       _bank != null &&
       Validators.accountNameOk(_namaPengirim.text) &&
       !_kirim;
 
   @override
   void dispose() {
-    _nominal.dispose();
     _namaPengirim.dispose();
     super.dispose();
   }
@@ -344,7 +340,6 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
         b.id,
         PaymentProofInput(
           bytes: _bukti!.bytes,
-          transferredAmount: _nominalAngka!,
           senderBank: _bank!,
           senderAccountName: _namaPengirim.text.trim(),
         ),
@@ -355,17 +350,6 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
     if (ok) {
       navGoThen(context, Routes.penyewa, Routes.detailBooking, arguments: b.id);
     }
-  }
-
-  /// Peringatan bila nominal berbeda dari tagihan. Tidak memblokir kirim:
-  /// admin yang memutuskan, tapi penyewa diberi tahu lebih dulu.
-  String? _selisihTeks(int tagihan) {
-    final n = _nominalAngka;
-    if (n == null || n == tagihan) return null;
-    final beda = n - tagihan;
-    return beda < 0
-        ? 'Kurang ${rupiah(-beda)} dari tagihan. Bukti bisa ditolak admin.'
-        : 'Lebih ${rupiah(beda)} dari tagihan. Pastikan sesuai bukti.';
   }
 
   @override
@@ -380,7 +364,12 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
       );
     }
     final b = v.booking;
-    if (v.status != BookingStatus.awaitingPayment) {
+    // Pembayaran pertama, atau pelunasan setelah admin menerbitkan QRIS sisa.
+    final pelunasan = b.status == BookingStatus.partiallyPaid;
+    final bisaBayar =
+        v.status == BookingStatus.awaitingPayment ||
+        (pelunasan && b.topupAmount != null);
+    if (!bisaBayar) {
       return Scaffold(
         appBar: const TopBar(title: 'Pembayaran'),
         body: Padding(
@@ -397,12 +386,19 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
     final ditolak = v.latestPayment?.status == PaymentStatus.rejected;
     final batas =
         (ditolak ? b.reuploadDeadline : null) ?? b.paymentDeadline ?? appNow();
-    final total = rupiah(b.totalAmount);
+    final tagihan = pelunasan ? b.topupAmount! : b.totalAmount;
+    final total = rupiah(tagihan);
     final depan = total.substring(0, total.length - 3);
     final belakang = total.substring(total.length - 3);
 
     return Scaffold(
-      appBar: TopBar(title: ditolak ? 'Unggah ulang bukti' : 'Pembayaran'),
+      appBar: TopBar(
+        title: ditolak
+            ? 'Unggah ulang bukti'
+            : pelunasan
+            ? 'Bayar sisa tagihan'
+            : 'Pembayaran',
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(Gap.x16, 0, Gap.x16, Gap.x24),
         children: [
@@ -415,6 +411,16 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
               message:
                   '${v.latestPayment?.rejectReason ?? 'Bukti tidak sesuai.'} '
                   'Unggah bukti baru (sisa ${BookingPolicy.maxReuploads - b.reuploadCount} kali).',
+            ),
+            const SizedBox(height: Gap.x12),
+          ],
+          if (pelunasan) ...[
+            InfoBanner(
+              icon: LucideIcons300.info,
+              title: 'Pembayaran sebelumnya sudah masuk',
+              message:
+                  'Total masuk ${rupiah(b.paidAmount)} dari ${rupiah(b.totalAmount)}. '
+                  'Bayar sisa ${rupiah(tagihan)} lewat QRIS di bawah.',
             ),
             const SizedBox(height: Gap.x12),
           ],
@@ -433,7 +439,9 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
             child: Column(
               children: [
                 Text(
-                  'Total transfer (sampai 3 digit terakhir)',
+                  pelunasan
+                      ? 'Sisa yang harus ditransfer'
+                      : 'Total transfer (sampai 3 digit terakhir)',
                   style: AppText.caption.copyWith(fontSize: 13),
                 ),
                 const SizedBox(height: Gap.x8),
@@ -463,7 +471,7 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                         label: 'Salin nominal',
                         onTap: () {
                           Clipboard.setData(
-                            ClipboardData(text: b.totalAmount.toString()),
+                            ClipboardData(text: tagihan.toString()),
                           );
                           showToast(context, 'Nominal $total disalin');
                         },
@@ -512,7 +520,7 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                             style: AppText.caption.muted,
                           ),
                           Text(
-                            'Nominal ${rupiah(b.totalAmount)}',
+                            'Nominal ${rupiah(tagihan)}',
                             style: AppText.monoLabel,
                           ),
                         ],
@@ -547,7 +555,7 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                         borderRadius: Radii.mdAll,
                         border: Border.all(color: AppColors.border),
                       ),
-                      child: PaymentQr(amount: b.totalAmount),
+                      child: PaymentQr(amount: tagihan),
                     ),
                   ),
                 ),
@@ -599,20 +607,6 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
             onRemove: () => setState(() => _bukti = null),
           ),
           const SizedBox(height: Gap.x16),
-          LabeledField(
-            label: 'Nominal yang kamu transfer',
-            hint: rupiah(b.totalAmount, withPrefix: false),
-            controller: _nominal,
-            icon: LucideIcons300.banknote,
-            prefixText: 'Rp',
-            keyboardType: TextInputType.number,
-            maxLength: 11,
-            inputFormatters: const [RupiahInputFormatter()],
-            onChanged: (_) => setState(() {}),
-            errorText: _selisihTeks(b.totalAmount),
-            helperText: 'Tulis sesuai bukti, sampai 3 digit terakhir.',
-          ),
-          const SizedBox(height: Gap.x16),
           BankDropdown(
             label: 'Dibayar dari',
             value: _bank,
@@ -637,7 +631,7 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
       bottomNavigationBar: BottomActionBar(
         note: _lengkap
             ? 'Status jadi Menunggu verifikasi setelah dikirim'
-            : 'Lengkapi bukti, nominal, dan bank pengirim',
+            : 'Lengkapi bukti, bank pengirim, dan nama pemilik rekening',
         child: FilledButton(
           onPressed: _lengkap ? () => _kirimBukti(b) : null,
           child: Text(ditolak ? 'Kirim ulang bukti' : 'Kirim bukti bayar'),

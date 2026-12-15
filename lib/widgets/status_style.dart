@@ -13,8 +13,13 @@ class StatusStyle {
   final Color bg;
 
   static StatusStyle of(BookingStatus s) => switch (s) {
-    BookingStatus.pendingConfirmation || BookingStatus.awaitingPayment =>
-      StatusStyle(s.label, AppColors.warning, AppColors.warningSoft),
+    BookingStatus.pendingConfirmation ||
+    BookingStatus.awaitingPayment ||
+    BookingStatus.partiallyPaid => StatusStyle(
+      s.label,
+      AppColors.warning,
+      AppColors.warningSoft,
+    ),
     BookingStatus.awaitingVerification => StatusStyle(
       s.label,
       AppColors.primary,

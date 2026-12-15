@@ -303,8 +303,6 @@ abstract final class SeedData {
       open: 10,
       close: 22,
       photo: img.resto,
-      rating: 4.8,
-      ratingCount: 32,
       facilities: const [
         Facility.privateRoom,
         Facility.projector,
@@ -338,8 +336,6 @@ abstract final class SeedData {
       open: 8,
       close: 23,
       photo: img.rotan,
-      rating: 4.7,
-      ratingCount: 51,
       facilities: const [
         Facility.powerOutlet,
         Facility.wifi,
@@ -379,8 +375,6 @@ abstract final class SeedData {
       close: 21,
       closed: {DateTime.sunday},
       photo: img.kaca,
-      rating: 4.9,
-      ratingCount: 18,
       facilities: const [
         Facility.airConditioner,
         Facility.wifi,
@@ -397,8 +391,6 @@ abstract final class SeedData {
       open: 7,
       close: 22,
       photo: img.kantin,
-      rating: 4.5,
-      ratingCount: 64,
       facilities: const [Facility.whiteboard, Facility.powerOutlet],
       rooms: [
         room(
@@ -491,6 +483,7 @@ abstract final class SeedData {
         minOrderTotal: minOrder,
         uniqueCode: unique,
         totalAmount: price.total,
+        paidAmount: paidAt != null ? price.total : 0,
         createdAt: created,
         status: status,
         rejectReason: reject,
@@ -542,7 +535,9 @@ abstract final class SeedData {
         bookingId: bk.id,
         proofPath: path,
         proofHash: 'seed-hash-$id',
-        transferredAmount: amount ?? bk.totalAmount,
+        confirmedAmount: status == PaymentStatus.valid
+            ? (amount ?? bk.totalAmount)
+            : null,
         senderBank: bank,
         senderAccountName: name,
         status: status,
@@ -571,7 +566,7 @@ abstract final class SeedData {
         bookingId: bk.id,
         partnerId: partner.id,
         gross: bk.price.gross,
-        partnerFee: BookingPolicy.partnerFee,
+        partnerFee: bk.price.partnerFee,
         net: bk.price.net,
         readyAt: BookingRules.payoutReadyAt(bk.endsAt),
         recipientBank: acc.bank,
@@ -672,13 +667,7 @@ abstract final class SeedData {
       unique: 611,
       event: 'Panitia Dies Natalis',
     );
-    payment(
-      v2,
-      uploaded: ago(h: 1, m: 5),
-      bank: 'GoPay',
-      name: 'Salsa A',
-      amount: v2.totalAmount - 1000,
-    );
+    payment(v2, uploaded: ago(h: 1, m: 5), bank: 'GoPay', name: 'Salsa A');
 
     // 6. Selesai 3 hari lalu — payout siap dicairkan
     final done1 = booking(
@@ -1018,6 +1007,32 @@ abstract final class SeedData {
       responseDeadline: BookingRules.responseDeadline(ago(m: 15), kaca.hours),
     );
 
+    // 17. Dibayar sebagian: admin menetapkan 40% masuk; QRIS sisa belum terbit
+    final ps0 = booking(
+      kingKong,
+      kingKong.rooms[0],
+      3,
+      starts: at(8, 10),
+      hours: 2,
+      guests: 14,
+      status: BookingStatus.partiallyPaid,
+      created: ago(h: 6),
+      accepted: ago(h: 5),
+      unique: 417,
+      event: 'Workshop desain',
+      paymentDeadline: ago(h: -20),
+    );
+    final masuk = (ps0.totalAmount * 4 ~/ 10) ~/ 1000 * 1000;
+    b.bookings[ps0.id] = ps0.copyWith(paidAmount: masuk);
+    payment(
+      ps0,
+      uploaded: ago(h: 4),
+      status: PaymentStatus.valid,
+      amount: masuk,
+      name: 'Dewi Lestari',
+      bank: 'BNI',
+    );
+
     // Bantuan (tidak ada di seed.sql: chat bantuan menyusul di fase Supabase)
     void thread(
       int n,
@@ -1160,5 +1175,7 @@ abstract final class SeedData {
       pc,
       const Duration(hours: 3),
     );
+    // Rating tempat dihitung dari ulasan di atas, bukan angka bawaan.
+    b.recomputeAllRatings();
   }
 }

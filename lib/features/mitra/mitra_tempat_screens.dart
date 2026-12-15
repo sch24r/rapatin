@@ -166,7 +166,9 @@ class KelolaTempatTab extends StatelessWidget {
                       const SizedBox(height: 4),
                       IconLine(
                         Icons.star_rounded,
-                        '${ratingText(v.rating)} · ${v.ratingCount} ulasan',
+                        v.ratingCount == 0
+                            ? 'Baru · belum ada ulasan'
+                            : '${ratingText(v.rating)} · ${v.ratingCount} ulasan',
                         color: AppColors.accent,
                       ),
                     ],

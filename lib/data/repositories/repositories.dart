@@ -206,12 +206,10 @@ class EvidenceFile {
 class PaymentProofInput {
   const PaymentProofInput({
     required this.bytes,
-    required this.transferredAmount,
     required this.senderBank,
     required this.senderAccountName,
   });
   final Uint8List bytes;
-  final int transferredAmount;
   final String senderBank;
   final String senderAccountName;
 }
@@ -223,6 +221,12 @@ abstract interface class BookingRepository {
   Future<List<BookingView>> forPartner();
   Future<BookingView> byId(String id);
 
+  /// Peringatan akun milik penyewa yang masuk (terbaru dulu).
+  Future<List<RenterWarning>> myWarnings();
+
+  /// Penalti mitra yang masuk (terbaru dulu).
+  Future<List<PartnerPenalty>> myPenalties();
+
   // Penyewa
   Future<BookingView> create(NewBooking booking);
   Future<BookingView> cancel(
@@ -231,6 +235,12 @@ abstract interface class BookingRepository {
     BankAccount? refundAccount,
   });
   Future<BookingView> submitProof(String bookingId, PaymentProofInput input);
+
+  /// Bukti bayar ganti rugi sengketa (`submit_damages_proof`).
+  Future<BookingView> submitDamagesProof(
+    String disputeId,
+    PaymentProofInput input,
+  );
   Future<BookingView> submitRefundAccount(
     String bookingId,
     BankAccount account,
@@ -263,11 +273,13 @@ abstract interface class BookingRepository {
   Future<BookingView> checkIn(String code);
 
   // Sengketa (penyewa & mitra)
+  /// [damages]: ganti rugi yang diminta mitra (hanya laporan mitra).
   Future<BookingView> openDispute(
     String bookingId,
     String description,
-    List<EvidenceFile> evidence,
-  );
+    List<EvidenceFile> evidence, {
+    int? damages,
+  });
   Future<BookingView> respondDispute(
     String disputeId,
     String response,
@@ -331,10 +343,22 @@ abstract interface class AdminRepository {
   Stream<void> get changes;
   Future<AdminSnapshot> load();
 
+  /// [amount] = nominal yang masuk menurut admin (wajib saat [accept]).
   Future<void> verifyPayment(
     String paymentId, {
     required bool accept,
     String? rejectReason,
+    int? amount,
+  });
+
+  /// Terbitkan QRIS dinamis untuk sisa tagihan booking yang dibayar sebagian.
+  Future<void> issueTopupQris(String bookingId);
+
+  /// Koreksi nominal pembayaran valid yang salah diisi (booking belum lunas).
+  Future<void> correctPaymentAmount(
+    String paymentId,
+    int amount, {
+    String? note,
   });
   Future<void> completeRefund(
     String cancellationId, {
@@ -356,7 +380,18 @@ abstract interface class AdminRepository {
     DisputeOutcome outcome, {
     int? partialRefund,
     String? note,
+    int? damages,
   });
+
+  /// Admin menetapkan nominal ganti rugi yang masuk (atau menolak buktinya).
+  Future<void> verifyDamages(
+    String paymentId,
+    bool accept, {
+    String? rejectReason,
+    int? amount,
+  });
+  Future<void> forwardDamages(String disputeId, String reference);
+  Future<void> waiveDamages(String disputeId, String reason);
   Future<void> forceMajeure(String bookingId, String reason);
 
   /// Force majeure untuk banyak booking sekaligus (`force_majeure_bulk`):
@@ -407,6 +442,8 @@ class AdminSnapshot {
     required this.logs,
     required this.penaltyCounts,
     required this.threads,
+    this.renterWarnings = const [],
+    this.partnerPenalties = const [],
     this.partners = const {},
     this.users = const [],
   });
@@ -419,6 +456,12 @@ class AdminSnapshot {
   final List<AdminLog> logs;
   final Map<String, int> penaltyCounts;
   final List<SupportThread> threads;
+
+  /// Semua peringatan penyewa (3 = penyewa bermasalah).
+  final List<RenterWarning> renterWarnings;
+
+  /// Semua penalti mitra (3 = mitra bermasalah di admin).
+  final List<PartnerPenalty> partnerPenalties;
 
   /// Profil mitra menurut id (untuk antrian verifikasi tempat).
   final Map<String, Profile> partners;

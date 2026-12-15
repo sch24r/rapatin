@@ -61,11 +61,15 @@ void main() {
       renterId: renter,
       bookingId: id,
       bytes: proof(id.hashCode & 0xff),
-      transferredAmount: b.booking(id).totalAmount,
       senderBank: 'BCA',
       senderAccountName: 'Alden Pratama',
     );
-    b.verifyPayment(adminId: admin, paymentId: p.id, accept: true);
+    b.verifyPayment(
+      adminId: admin,
+      paymentId: p.id,
+      accept: true,
+      amount: b.booking(p.bookingId).totalAmount,
+    );
     return p.id;
   }
 
@@ -109,12 +113,16 @@ void main() {
             renterId: renter,
             bookingId: id,
             bytes: proof(77),
-            transferredAmount: b.booking(id).totalAmount,
             senderBank: 'BCA',
             senderAccountName: 'Alden Pratama',
           )
           .id;
-      b.verifyPayment(adminId: admin, paymentId: pid, accept: true);
+      b.verifyPayment(
+        adminId: admin,
+        paymentId: pid,
+        accept: true,
+        amount: b.booking(id).totalAmount,
+      );
       final paid = b.booking(id);
       expect(paid.status, BookingStatus.paid);
       expect(paid.cancelDeadline, DateTime(2026, 12, 16, 10));
@@ -221,7 +229,6 @@ void main() {
       renterId: renter,
       bookingId: id,
       bytes: proof(1),
-      transferredAmount: b.booking(id).totalAmount,
       senderBank: 'BCA',
       senderAccountName: 'Alden Pratama',
     );
@@ -239,7 +246,6 @@ void main() {
           renterId: renter,
           bookingId: id,
           bytes: proof(2),
-          transferredAmount: 1,
           senderBank: 'BCA',
           senderAccountName: ' ',
         ),
@@ -252,7 +258,6 @@ void main() {
       renterId: renter,
       bookingId: id,
       bytes: proof(3),
-      transferredAmount: 1,
       senderBank: 'BCA',
       senderAccountName: 'Alden',
     );
@@ -262,7 +267,6 @@ void main() {
           renterId: renter,
           bookingId: id2,
           bytes: proof(3),
-          transferredAmount: 1,
           senderBank: 'BCA',
           senderAccountName: 'Alden',
         ),
@@ -279,7 +283,6 @@ void main() {
         renterId: renter,
         bookingId: id,
         bytes: proof(10 + i),
-        transferredAmount: 1,
         senderBank: 'BCA',
         senderAccountName: 'Alden',
       );
@@ -305,7 +308,6 @@ void main() {
       renterId: renter,
       bookingId: id,
       bytes: proof(20),
-      transferredAmount: 1,
       senderBank: 'BCA',
       senderAccountName: 'Alden',
     );
@@ -555,7 +557,7 @@ void main() {
         isTrue,
       );
       b.respondDispute(
-        partnerId: partner,
+        responderId: partner,
         disputeId: d.id,
         response: 'Sudah kami ganti',
         evidencePaths: [],
@@ -586,6 +588,77 @@ void main() {
       expect(b.payouts[p.id]!.status, PayoutStatus.ready);
     });
 
+    test('sengketa: admin tunggu mitra / tenggat 24 jam, tanggapan sekali, refund minta rekening', () {
+      at(DateTime(2026, 12, 10, 9, 40));
+      b.checkIn(partnerId: partner, code: b.booking(id).code);
+      at(DateTime(2026, 12, 10, 10, 30));
+      final d = b.openDispute(
+        reporterId: renter,
+        bookingId: id,
+        description: 'Proyektor mati total',
+        evidencePaths: ['a.jpg'],
+      );
+      expect(
+        b.notifications.values.where(
+          (n) =>
+              n.type == NotificationType.disputeOpened &&
+              n.recipientId == admin,
+        ),
+        hasLength(1),
+      );
+      expect(
+        fails(
+          () => b.resolveDispute(
+            adminId: admin,
+            disputeId: d.id,
+            outcome: DisputeOutcome.release,
+          ),
+        )?.code,
+        'await_response',
+      );
+      at(DateTime(2026, 12, 11, 11)); // lewat 24 jam
+      at(DateTime(2026, 12, 11, 11, 5));
+      expect(b.disputes[d.id]!.respondOverdue, isTrue);
+      expect(
+        b.notifications.values.where(
+          (n) => n.type == NotificationType.disputeOverdue && n.bookingId == id,
+        ),
+        hasLength(1),
+      );
+      expect(
+        fails(
+          () => b.respondDispute(
+            responderId: partner,
+            disputeId: d.id,
+            response: 'Terlambat',
+            evidencePaths: [],
+          ),
+        )?.code,
+        'respond_overdue',
+      );
+      b.resolveDispute(
+        adminId: admin,
+        disputeId: d.id,
+        outcome: DisputeOutcome.fullRefund,
+      );
+      expect(
+        b.notifications.values.where(
+          (n) => n.type == NotificationType.refundAccountNeeded,
+        ),
+        hasLength(1),
+      );
+      expect(
+        fails(
+          () => b.resolveDispute(
+            adminId: admin,
+            disputeId: d.id,
+            outcome: DisputeOutcome.release,
+          ),
+        )?.code,
+        'already_processed',
+      );
+    });
+
     test('laporan mitra hanya dicatat, tidak menahan dana', () {
       at(DateTime(2026, 12, 10, 9, 40));
       b.checkIn(partnerId: partner, code: b.booking(id).code);
@@ -599,6 +672,12 @@ void main() {
       expect(
         b.payouts.values.firstWhere((p) => p.bookingId == id).heldByDispute,
         isFalse,
+      );
+      b.respondDispute(
+        responderId: renter,
+        disputeId: d.id,
+        response: 'Kursi memang sudah rusak',
+        evidencePaths: [],
       );
       expect(
         fails(
@@ -616,6 +695,167 @@ void main() {
         outcome: DisputeOutcome.warning,
       );
       expect(b.penaltyCount(partner), 0);
+    });
+
+    test('bukti ganti rugi menunggu verifikasi: tidak dianggap menunggak', () {
+      at(DateTime(2026, 12, 10, 9, 40));
+      b.checkIn(partnerId: partner, code: b.booking(id).code);
+      at(DateTime(2026, 12, 10, 11));
+      final d = b.openDispute(
+        reporterId: partner,
+        bookingId: id,
+        description: 'Tamu merusak kursi',
+        evidencePaths: ['k.jpg'],
+        damages: 300000,
+      );
+      b.respondDispute(
+        responderId: renter,
+        disputeId: d.id,
+        response: 'Kursinya sudah goyah',
+        evidencePaths: [],
+      );
+      b.resolveDispute(
+        adminId: admin,
+        disputeId: d.id,
+        outcome: DisputeOutcome.damages,
+        damages: 200000,
+      );
+      final p = b.submitDamagesProof(
+        renterId: renter,
+        disputeId: d.id,
+        bytes: proof(71),
+        senderBank: 'BCA',
+        senderAccountName: 'Alden Pratama',
+      );
+      // Lewat tenggat 3 hari, tetapi bukti masih menunggu admin.
+      at(DateTime(2026, 12, 14, 12));
+      expect(b.disputes[d.id]!.damagesOverdueAt, isNull);
+      expect(b.renterBlocked(renter), isFalse);
+      expect(b.renterWarningCount(renter), 1);
+      // Admin menolak bukti: tunggakan ditandai pada putaran berikutnya.
+      b.verifyDamagesPayment(
+        adminId: admin,
+        paymentId: p.id,
+        accept: false,
+        rejectReason: 'Nominal tidak cocok',
+      );
+      at(DateTime(2026, 12, 14, 13));
+      expect(b.disputes[d.id]!.damagesOverdueAt, isNotNull);
+      expect(b.renterBlocked(renter), isTrue);
+      expect(b.renterWarningCount(renter), 2);
+    });
+
+    test('laporan mitra: ganti rugi dibayar penyewa, diteruskan; tunggakan memblokir', () {
+      at(DateTime(2026, 12, 10, 9, 40));
+      b.checkIn(partnerId: partner, code: b.booking(id).code);
+      at(DateTime(2026, 12, 10, 11));
+      final d = b.openDispute(
+        reporterId: partner,
+        bookingId: id,
+        description: 'Tamu merusak kursi',
+        evidencePaths: ['k.jpg'],
+        damages: 300000,
+      );
+      expect(
+        b.notifications.values.where(
+          (n) =>
+              n.type == NotificationType.disputeOpened &&
+              n.recipientId == renter &&
+              n.bookingId == id,
+        ),
+        hasLength(1),
+      );
+      expect(
+        fails(
+          () => b.resolveDispute(
+            adminId: admin,
+            disputeId: d.id,
+            outcome: DisputeOutcome.damages,
+            damages: 100000,
+          ),
+        )?.code,
+        'await_response',
+      );
+      b.respondDispute(
+        responderId: renter,
+        disputeId: d.id,
+        response: 'Kursinya sudah goyah',
+        evidencePaths: [],
+      );
+      expect(
+        fails(
+          () => b.respondDispute(
+            responderId: renter,
+            disputeId: d.id,
+            response: 'Kedua kali',
+            evidencePaths: [],
+          ),
+        )?.code,
+        'already_responded',
+      );
+      expect(
+        fails(
+          () => b.resolveDispute(
+            adminId: admin,
+            disputeId: d.id,
+            outcome: DisputeOutcome.damages,
+            damages: 400000,
+          ),
+        )?.code,
+        'invalid_amount',
+      );
+      b.resolveDispute(
+        adminId: admin,
+        disputeId: d.id,
+        outcome: DisputeOutcome.damages,
+        damages: 200000,
+      );
+      expect(b.renterWarningCount(renter), 1);
+      final p1 = b.submitDamagesProof(
+        renterId: renter,
+        disputeId: d.id,
+        bytes: proof(61),
+        senderBank: 'BCA',
+        senderAccountName: 'Alden Pratama',
+      );
+      b.verifyDamagesPayment(
+        adminId: admin,
+        paymentId: p1.id,
+        accept: true,
+        amount: 150000,
+      );
+      expect(b.disputes[d.id]!.damagesRemaining, 50000);
+      expect(
+        fails(
+          () => b.forwardDamages(
+            adminId: admin,
+            disputeId: d.id,
+            reference: 'TRF-1',
+          ),
+        )?.code,
+        'invalid_status',
+      );
+      // Lewat 3 hari tanpa lunas: peringatan tambahan + blokir booking baru.
+      at(DateTime(2026, 12, 14, 12));
+      expect(b.renterWarningCount(renter), 2);
+      expect(b.renterBlocked(renter), isTrue);
+      expect(fails(() => create(days: 20, hour: 10))?.code, 'renter_blocked');
+      final p2 = b.submitDamagesProof(
+        renterId: renter,
+        disputeId: d.id,
+        bytes: proof(62),
+        senderBank: 'BCA',
+        senderAccountName: 'Alden Pratama',
+      );
+      b.verifyDamagesPayment(
+        adminId: admin,
+        paymentId: p2.id,
+        accept: true,
+        amount: 50000,
+      );
+      expect(b.renterBlocked(renter), isFalse);
+      b.forwardDamages(adminId: admin, disputeId: d.id, reference: 'TRF-1');
+      expect(b.disputes[d.id]!.damagesForwardedAt, isNotNull);
     });
   });
 

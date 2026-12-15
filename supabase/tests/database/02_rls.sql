@@ -6,7 +6,7 @@ select is(tests.as_user(tests.renter(1), 'select count(*) from public.bookings w
 select is(tests.as_user(tests.renter(1), 'select count(*) from public.bookings')::int,
   (select count(*)::int from public.bookings where renter_id = tests.renter(1)), 'penyewa melihat semua bookingnya');
 select is(tests.as_user(tests.partner(1), 'select count(*) from public.bookings where venue_id <> tests.id(3,1)')::int, 0, 'mitra hanya booking tempatnya');
-select is(tests.as_user(tests.admin(), 'select count(*) from public.bookings')::int, 16, 'admin melihat semua');
+select is(tests.as_user(tests.admin(), 'select count(*) from public.bookings')::int, 17, 'admin melihat semua');
 select throws_ok(format($q$select tests.call(%L, $x$insert into public.bookings (code, renter_id, organization_id, room_id, venue_id, event_name, starts_at, ends_at, guest_count, room_fee, min_order_total, total_amount, response_deadline) values ('RPT-9999', %L, %L, %L, %L, 'x', now(), now(), 1, 25000, 0, 25000, now())$x$)$q$,
   tests.renter(1), tests.renter(1), tests.id(2,1), tests.id(4,2), tests.id(3,1)), '42501', null, 'insert langsung ke bookings ditolak (hanya RPC)');
 select is(tests.dml(tests.renter(1), $q$update public.bookings set status = 'paid'$q$), 0, 'update langsung bookings tidak berpengaruh');

@@ -74,14 +74,18 @@ end $$;
 create or replace function tests.pay(p_booking uuid, p_seed text, p_renter int default 1) returns uuid language plpgsql as $$
 begin
   return tests.as_user(tests.renter(p_renter), format(
-    $q$select (public.submit_payment_proof(%L, %L, %L, (select total_amount from public.bookings where id = %L), 'BCA', 'Alden Pratama')).id$q$,
-    p_booking, 'payment-proofs/' || p_seed, md5(p_seed), p_booking))::uuid;
+    $q$select (public.submit_payment_proof(%L, %L, %L, 'BCA', 'Alden Pratama')).id$q$,
+    p_booking, 'payment-proofs/' || p_seed, md5(p_seed)))::uuid;
 end $$;
 
-create or replace function tests.verify(p_payment uuid, p_accept boolean default true) returns void language plpgsql as $$
+-- p_amount null = admin mengisi seluruh sisa tagihan.
+create or replace function tests.verify(p_payment uuid, p_accept boolean default true, p_amount integer default null)
+returns void language plpgsql as $$
 begin
   perform tests.as_user(tests.admin(), format(
-    'select (public.verify_payment(%L, %L, %L)).id', p_payment, p_accept, case when p_accept then null else 'Buram' end));
+    $q$select (public.verify_payment(%L, %L, %L, case when %L then coalesce(%L::integer,
+      (select b.total_amount - b.paid_amount from public.bookings b join public.payments p on p.booking_id = b.id where p.id = %L)) end)).id$q$,
+    p_payment, p_accept, case when p_accept then null else 'Buram' end, p_accept, p_amount, p_payment));
 end $$;
 
 create or replace function tests.paid_booking(p_day int, p_hour numeric, p_seed text, p_renter int default 1) returns uuid

@@ -17,6 +17,7 @@ import '../../widgets/cards.dart';
 import '../../widgets/common.dart';
 import '../../widgets/nav_bar.dart';
 import 'mitra_booking_screens.dart';
+import 'mitra_laporan_saya_screen.dart';
 import 'mitra_tempat_screens.dart';
 import 'mitra_uang_screens.dart';
 
@@ -249,6 +250,8 @@ class MitraBerandaTab extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(height: Gap.x12),
+          _KartuLaporan(ringkasan: RingkasanLaporanMitra(data.bookings, now)),
           const SizedBox(height: Gap.x16),
           const _CheckInCard(),
           const SizedBox(height: Gap.x24),
@@ -346,6 +349,38 @@ class _CheckInCardState extends State<_CheckInCard> {
       ],
     ),
   );
+}
+
+/// Laporan/sengketa yang perlu perhatian mitra; disembunyikan bila kosong.
+class _KartuLaporan extends StatelessWidget {
+  const _KartuLaporan({required this.ringkasan});
+  final RingkasanLaporanMitra ringkasan;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = ringkasan;
+    if (r.kosong) return const SizedBox.shrink();
+    final perlu = r.perluDitanggapi.length;
+    final bahaya = perlu > 0;
+    return _Ringkas(
+      icon: LucideIcons300.shieldAlert,
+      tone: bahaya ? AppColors.warning : AppColors.primary,
+      bg: bahaya ? AppColors.warningSoft : AppColors.primarySoft,
+      label: 'Laporan & sengketa',
+      value: bahaya
+          ? '$perlu perlu ditanggapi'
+          : '${r.menungguHasil.length} menunggu hasil',
+      note: bahaya
+          ? 'Tanggapi sebelum ${tanggalJam(r.perluDitanggapi.first.$2.partnerDeadline)}'
+          : [
+              if (r.gantiRugiBelumLunas.isNotEmpty)
+                '${r.gantiRugiBelumLunas.length} ganti rugi belum lunas',
+              if (r.menungguHasil.isNotEmpty && perlu == 0)
+                'Penyewa/admin sedang memproses',
+            ].join(' · '),
+      onTap: () => navPush(context, Routes.mitraLaporanSaya),
+    );
+  }
 }
 
 class _Ringkas extends StatelessWidget {

@@ -30,6 +30,7 @@ import '../../widgets/dialogs.dart';
 import '../../widgets/live.dart';
 import '../../widgets/slip.dart';
 import '../../widgets/status_style.dart';
+import 'partner_report_section.dart';
 import 'payment_screens.dart';
 
 /// 15 & 16 · Status booking, slip reservasi, pembatalan, ubah jadwal, laporan.
@@ -58,6 +59,7 @@ class _DetailBody extends StatelessWidget {
     BookingStatus.paid || BookingStatus.completed => SlipCap.lunas,
     BookingStatus.pendingConfirmation ||
     BookingStatus.awaitingPayment ||
+    BookingStatus.partiallyPaid ||
     BookingStatus.awaitingVerification => SlipCap.menunggu,
     _ => null,
   };
@@ -68,6 +70,13 @@ class _DetailBody extends StatelessWidget {
   Dispute? get _myDispute {
     for (final d in view.disputes) {
       if (d.reporterRole == UserRole.renter) return d;
+    }
+    return null;
+  }
+
+  Dispute? get _partnerReport {
+    for (final d in view.disputes) {
+      if (d.reporterRole == UserRole.partner) return d;
     }
     return null;
   }
@@ -103,6 +112,15 @@ class _DetailBody extends StatelessWidget {
           if (_myDispute != null) ...[
             const SizedBox(height: Gap.x16),
             _DisputeCard(dispute: _myDispute!),
+          ],
+          if (_partnerReport != null) ...[
+            const SizedBox(height: Gap.x16),
+            PartnerReportSection(view: view, dispute: _partnerReport!),
+          ],
+          if (b.status != BookingStatus.cancelled &&
+              (view.cancellation?.hasRefund ?? false)) ...[
+            const SizedBox(height: Gap.x16),
+            ..._cancelledPanel(context),
           ],
           if (view.reschedule != null) ...[
             const SizedBox(height: Gap.x16),
@@ -172,11 +190,54 @@ class _DetailBody extends StatelessWidget {
           InfoBanner(
             title: 'Bukti sedang diverifikasi',
             message:
-                'Admin mencocokkan nominal dan kode unik. Target selesai ${tanggalJam(BookingRules.adminVerifyTarget(up))} '
+                'Admin memeriksa bukti dan menetapkan nominal yang masuk. Target selesai ${tanggalJam(BookingRules.adminVerifyTarget(up))} '
                 '(jam kerja admin ${BookingPolicy.adminHoursLabel}).',
           ),
           const SizedBox(height: Gap.x12),
-          _cancelButton(context, 'Batalkan booking'),
+          _cancelButton(
+            context,
+            b.paidAmount > 0 ? 'Batalkan & minta refund' : 'Batalkan booking',
+          ),
+        ];
+      case BookingStatus.partiallyPaid:
+        final batas = b.paymentDeadline;
+        final sisa = b.remainingAmount;
+        final ditolak = view.latestPayment?.status == PaymentStatus.rejected;
+        return [
+          InfoBanner(
+            tone: BannerTone.warning,
+            title: 'Pembayaran baru sebagian',
+            message:
+                'Masuk ${rupiah(b.paidAmount)} dari ${rupiah(b.totalAmount)}, sisa ${rupiah(sisa)}. '
+                '${ditolak ? '${view.latestPayment?.rejectReason ?? 'Bukti ditolak.'} ' : ''}'
+                '${b.topupAmount == null ? 'Admin akan menerbitkan QRIS untuk sisanya.' : 'Bayar sisa lewat QRIS sebelum ${batas == null ? '-' : tanggalJam(batas)}.'}',
+            trailing: batas == null
+                ? null
+                : Countdown(
+                    start: sisaWaktu(batas),
+                    style: AppText.monoCode.copyWith(fontSize: 15),
+                  ),
+          ),
+          const SizedBox(height: Gap.x12),
+          if (b.topupAmount != null) ...[
+            FilledButton(
+              onPressed: () =>
+                  navPush(context, Routes.pembayaran, arguments: b.id),
+              child: Text(
+                ditolak
+                    ? 'Unggah ulang bukti'
+                    : 'Bayar sisa ${rupiah(b.topupAmount!)}',
+              ),
+            ),
+            const SizedBox(height: Gap.x8),
+          ],
+          OutlinedButton.icon(
+            onPressed: () => _laporPembayaran(context),
+            icon: const Icon(LucideIcons300.messageSquareWarning, size: 18),
+            label: const Text('Laporkan masalah pembayaran'),
+          ),
+          const SizedBox(height: Gap.x8),
+          _cancelButton(context, 'Batalkan & minta refund'),
         ];
       case BookingStatus.paid:
         final canRefund =
@@ -313,11 +374,13 @@ class _DetailBody extends StatelessWidget {
 
   List<Widget> _cancelledPanel(BuildContext context) {
     final c = view.cancellation;
-    final byWho = switch (b.cancelledBy) {
-      CancelledBy.partner => 'Mitra membatalkan booking ini.',
-      CancelledBy.admin => 'Booking dibatalkan Rapatin.',
-      _ => 'Kamu membatalkan booking ini.',
-    };
+    final byWho = b.status != BookingStatus.cancelled
+        ? 'Refund dari keputusan sengketa (final).'
+        : switch (b.cancelledBy) {
+            CancelledBy.partner => 'Mitra membatalkan booking ini.',
+            CancelledBy.admin => 'Booking dibatalkan Rapatin.',
+            _ => 'Kamu membatalkan booking ini.',
+          };
     if (c == null || !c.hasRefund) {
       return [
         InfoBanner(
@@ -373,8 +436,9 @@ class _DetailBody extends StatelessWidget {
 
   Future<void> _cancel(BuildContext context) async {
     final now = appNow();
-    if (view.status == BookingStatus.paid) {
+    if (view.status == BookingStatus.paid || b.paidAmount > 0) {
       final decision = BookingRules.renterCancel(
+        paidAmount: b.paidAmount,
         status: b.status,
         price: b.price,
         now: now,
@@ -418,6 +482,57 @@ class _DetailBody extends StatelessWidget {
         () => deps.bookings.cancel(b.id),
         done: 'Booking dibatalkan.',
       );
+    }
+  }
+
+  /// Penyewa merasa hasil verifikasi pembayaran salah (nominal, bukti ditolak,
+  /// dst.): laporan masuk ke chat Bantuan sebagai percakapan baru untuk admin.
+  Future<void> _laporPembayaran(BuildContext context) async {
+    final c = TextEditingController();
+    final teks = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Laporkan masalah pembayaran'),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          minLines: 3,
+          maxLines: 6,
+          decoration: const InputDecoration(
+            hintText: 'Contoh: saya transfer Rp100.000 tapi nominal yang tercatat Rp60.000.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, c.text.trim()),
+            child: const Text('Kirim ke admin'),
+          ),
+        ],
+      ),
+    );
+    c.dispose();
+    if (teks == null || teks.length < 10 || !context.mounted) {
+      if (teks != null && context.mounted) {
+        showToast(context, 'Jelaskan masalahnya minimal 10 karakter.');
+      }
+      return;
+    }
+    final ok = await runAction(
+      context,
+      () => deps.support.open(
+        subject: 'Pembayaran ${view.code}',
+        body:
+            'Masalah pembayaran ${view.code} '
+            '(masuk ${rupiah(b.paidAmount)} dari ${rupiah(b.totalAmount)}): $teks',
+      ),
+      done: 'Laporan terkirim. Admin membalas lewat Bantuan.',
+    );
+    if (ok && context.mounted) {
+      navPush(context, Routes.chatAdmin, arguments: Peran.penyewa);
     }
   }
 

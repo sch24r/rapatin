@@ -34,7 +34,9 @@ class Verifikasi {
 
   String get namaPenyewa => booking.renterName;
   DateTime get diunggah => payment.uploadedAt;
-  int get nominalTransfer => payment.transferredAmount;
+
+  /// Nominal yang ditetapkan admin (null sampai diverifikasi).
+  int? get nominalMasuk => payment.confirmedAmount;
   String get bankPengirim => payment.senderBank;
   String get namaPengirim => payment.senderAccountName;
   DateTime? get diproses => payment.verifiedAt;
@@ -46,9 +48,9 @@ class Verifikasi {
     PaymentStatus.rejected => StatusAntrian.ditolak,
   };
 
-  int get seharusnya => booking.booking.totalAmount;
-  int get selisih => nominalTransfer - seharusnya;
-  bool get cocok => selisih == 0;
+  /// Tagihan yang masih terbuka untuk bukti ini: seluruh sisa booking.
+  int get sisaTagihan =>
+      booking.booking.totalAmount - booking.booking.paidAmount;
 
   /// Target 30 menit pada jam kerja admin.
   DateTime get tenggat => BookingRules.adminVerifyTarget(diunggah);
@@ -197,6 +199,22 @@ class Sengketa {
   final Dispute dispute;
 
   bool get terbuka => dispute.status == DisputeStatus.open;
+
+  /// Bukti bayar ganti rugi dari penyewa yang belum diverifikasi admin.
+  List<Payment> get buktiGantiRugiMenunggu => [
+    for (final p in booking.damagesPayments)
+      if (p.disputeId == dispute.id && p.status == PaymentStatus.pending) p,
+  ];
+
+  bool get menungguVerifikasiGantiRugi =>
+      dispute.hasDamages && buktiGantiRugiMenunggu.isNotEmpty;
+
+  /// Ganti rugi lewat tenggat dan belum lunas/dibebaskan (penyewa diblokir).
+  bool get gantiRugiMenunggak => dispute.blocksRenter;
+
+  /// Admin masih harus bertindak: memutuskan, memverifikasi bukti, atau menindak tunggakan.
+  bool get perluTindakan =>
+      terbuka || menungguVerifikasiGantiRugi || gantiRugiMenunggak;
 
   @override
   bool operator ==(Object other) =>

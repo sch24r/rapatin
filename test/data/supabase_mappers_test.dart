@@ -9,6 +9,7 @@ import 'package:rapatin/data/supabase/supabase_admin_repository.dart';
 import 'package:rapatin/data/supabase/supabase_repositories.dart'
     show isiNull, snake;
 import 'package:rapatin/data/supabase/supabase_support.dart';
+import 'package:rapatin/domain/booking.dart';
 import 'package:rapatin/domain/enums.dart';
 import 'package:rapatin/domain/venue.dart';
 
@@ -329,4 +330,29 @@ void main() {
     expect(m.containsKey('description'), isTrue);
     expect(m['description'], isNull);
   });
+
+  test(
+    'baris partner_penalties & renter_warnings (bentuk PostgREST) terbaca',
+    () {
+      final pen = PartnerPenalty.fromJson({
+        'id': 'a0000000-0000-4000-8000-000000000001',
+        'partner_id': 'a0000000-0000-4000-8000-000000000002',
+        'booking_id': 'a0000000-0000-4000-8000-000000000003',
+        'reason': 'dispute_upheld',
+        'created_at': '2026-12-15T10:00:00+00:00',
+      });
+      expect(pen.reason, PenaltyReason.disputeUpheld);
+      expect(pen.reason.label, isNotEmpty);
+      final w = RenterWarning.fromJson({
+        'id': 'b0000000-0000-4000-8000-000000000001',
+        'renter_id': 'b0000000-0000-4000-8000-000000000002',
+        'booking_id': 'b0000000-0000-4000-8000-000000000003',
+        'dispute_id': null,
+        'reason': 'damages_unpaid',
+        'created_at': '2026-12-15T10:00:00+00:00',
+      });
+      expect(w.reason, RenterWarningReason.damagesUnpaid);
+      expect(w.disputeId, isNull);
+    },
+  );
 }

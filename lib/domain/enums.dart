@@ -23,6 +23,7 @@ enum BookingStatus {
   pendingConfirmation('Menunggu konfirmasi'),
   awaitingPayment('Menunggu pembayaran'),
   awaitingVerification('Menunggu verifikasi'),
+  partiallyPaid('Dibayar sebagian'),
   paid('Lunas'),
   completed('Selesai'),
   rejected('Ditolak'),
@@ -40,7 +41,7 @@ enum BookingStatus {
 
   /// Slot ruang masih terkunci untuk booking ini.
   bool get holdsSlot => switch (this) {
-    awaitingPayment || awaitingVerification || paid => true,
+    awaitingPayment || awaitingVerification || partiallyPaid || paid => true,
     _ => false,
   };
 }
@@ -91,14 +92,32 @@ enum DisputeOutcome {
   fullRefund('Refund penuh'),
   partialRefund('Refund sebagian'),
   noted('Dicatat'),
-  warning('Peringatan');
+  warning('Peringatan'),
+  damages('Ganti rugi');
 
   const DisputeOutcome(this.label);
   final String label;
 }
 
 @JsonEnum(fieldRename: FieldRename.snake)
-enum PenaltyReason { partnerCancel, disputeUpheld }
+enum PenaltyReason {
+  partnerCancel('Mitra membatalkan booking yang sudah lunas'),
+  disputeUpheld('Laporan penyewa dinyatakan benar admin');
+
+  const PenaltyReason(this.label);
+  final String label;
+}
+
+/// Alasan peringatan penyewa (`renter_warnings.reason`).
+@JsonEnum(fieldRename: FieldRename.snake)
+enum RenterWarningReason {
+  reportWarning('Laporan mitra terbukti'),
+  damagesOrdered('Diwajibkan ganti rugi'),
+  damagesUnpaid('Ganti rugi tak dibayar');
+
+  const RenterWarningReason(this.label);
+  final String label;
+}
 
 @JsonEnum(fieldRename: FieldRename.snake)
 enum NotificationType {
@@ -134,6 +153,13 @@ enum NotificationType {
   partnerPenalty,
   ratingRequest,
   reviewReplied,
+  paymentPartial,
+  topupIssued,
+  disputeResponded,
+  disputeOverdue,
+  renterWarning,
+  damageClaim,
+  refundAccountNeeded,
 }
 
 @JsonEnum(fieldRename: FieldRename.snake)

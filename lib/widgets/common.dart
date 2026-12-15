@@ -291,7 +291,13 @@ class StatusBadge extends StatelessWidget {
           children: [
             CircleAvatar(radius: 3, backgroundColor: status.fg),
             const SizedBox(width: 6),
-            Text(status.label, style: AppText.label.tint(status.fg)),
+            Flexible(
+              child: Text(
+                status.label,
+                style: AppText.label.tint(status.fg),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ],
         ),
       ),

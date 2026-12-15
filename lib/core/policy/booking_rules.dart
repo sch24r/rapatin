@@ -23,8 +23,13 @@ class PriceBreakdown {
   /// Pendapatan kotor mitra.
   int get gross => roomFee + minOrderTotal - discount;
 
+  /// Fee flat mitra, tak melebihi gross (booking kecil: net 0, bukan negatif).
+  int get partnerFee => gross < BookingPolicy.partnerFee
+      ? (gross < 0 ? 0 : gross)
+      : BookingPolicy.partnerFee;
+
   /// Pendapatan bersih mitra (setelah fee flat).
-  int get net => gross - BookingPolicy.partnerFee;
+  int get net => gross - partnerFee;
 
   /// Yang ditransfer penyewa. Kode unik mengurangi total.
   int get total => gross + serviceFee - uniqueCode;
@@ -213,7 +218,8 @@ abstract final class BookingRules {
         return DisputeSplit(refundToRenter: r, payoutNet: price.net - r);
       case DisputeOutcome.release ||
           DisputeOutcome.noted ||
-          DisputeOutcome.warning:
+          DisputeOutcome.warning ||
+          DisputeOutcome.damages:
         return DisputeSplit(refundToRenter: 0, payoutNet: price.net);
     }
   }
@@ -223,21 +229,28 @@ abstract final class BookingRules {
   /// Refund pembatalan oleh penyewa. Sebelum lunas tidak ada uang yang
   /// dibayar, jadi tidak ada refund. Setelah lunas: sebelum H-1 → total −
   /// biaya layanan; sesudahnya → hangus.
+  ///
+  /// [paidAmount] = nominal valid yang sudah masuk (null: lunas penuh bila
+  /// [status] paid, selain itu 0). Pembayaran sebagian selalu bisa dibatalkan
+  /// (booking belum terkonfirmasi, jadi tanpa batas H-1): refund = masuk −
+  /// biaya layanan, minimal 0.
   static RefundDecision renterCancel({
     required BookingStatus status,
     required PriceBreakdown price,
     required DateTime now,
     required DateTime startsAt,
+    int? paidAmount,
   }) {
-    if (status != BookingStatus.paid) {
+    final paid = paidAmount ?? (status == BookingStatus.paid ? price.total : 0);
+    if (paid <= 0) return const RefundDecision(RefundKind.none, 0);
+    if (status == BookingStatus.paid &&
+        !canRenterCancelWithRefund(now, startsAt)) {
       return const RefundDecision(RefundKind.none, 0);
     }
-    if (!canRenterCancelWithRefund(now, startsAt)) {
-      return const RefundDecision(RefundKind.none, 0);
-    }
+    final amount = paid - BookingPolicy.serviceFee;
     return RefundDecision(
-      RefundKind.renterStandard,
-      price.total - BookingPolicy.serviceFee,
+      amount > 0 ? RefundKind.renterStandard : RefundKind.none,
+      amount > 0 ? amount : 0,
     );
   }
 
@@ -245,9 +258,13 @@ abstract final class BookingRules {
   static RefundDecision fullRefund({
     required BookingStatus status,
     required PriceBreakdown price,
-  }) => status == BookingStatus.paid
-      ? RefundDecision(RefundKind.full, price.total)
-      : const RefundDecision(RefundKind.none, 0);
+    int? paidAmount,
+  }) {
+    final paid = paidAmount ?? (status == BookingStatus.paid ? price.total : 0);
+    return paid > 0
+        ? RefundDecision(RefundKind.full, paid)
+        : const RefundDecision(RefundKind.none, 0);
+  }
 
   // ----- Pendapatan Rapatin -----
 
@@ -313,8 +330,14 @@ abstract final class BookingRules {
     },
     BookingStatus.awaitingVerification: {
       BookingStatus.paid,
+      BookingStatus.partiallyPaid,
       BookingStatus.awaitingPayment,
       BookingStatus.expired,
+      BookingStatus.cancelled,
+    },
+    BookingStatus.partiallyPaid: {
+      BookingStatus.awaitingVerification,
+      BookingStatus.paid,
       BookingStatus.cancelled,
     },
     BookingStatus.paid: {

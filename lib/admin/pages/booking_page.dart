@@ -1,4 +1,3 @@
-import '../../core/policy/booking_policy.dart';
 import '../../core/validators.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -28,6 +27,7 @@ enum _Grup {
   static const _berjalan = {
     BookingStatus.pendingConfirmation,
     BookingStatus.awaitingPayment,
+    BookingStatus.partiallyPaid,
     BookingStatus.paid,
   };
 
@@ -41,6 +41,7 @@ enum _Grup {
       semua => true,
       perluAdmin =>
         b.status == BookingStatus.awaitingVerification ||
+            b.status == BookingStatus.partiallyPaid ||
             refund?.status == RefundStatus.processing,
       berjalan => _berjalan.contains(b.status),
       selesai =>
@@ -494,6 +495,10 @@ class _DetailBooking extends StatelessWidget {
               const Divider(height: 16),
               RincianRow('Total', rupiah(b.total), strong: true),
               const SizedBox(height: 20),
+              if (b.booking.paidAmount > 0 &&
+                  b.status != BookingStatus.paid &&
+                  !b.status.isTerminal)
+                _PanelPelunasan(b: b),
               if (b.isPaid) ...[
                 Text('Bagian mitra', style: AdminText.label),
                 const SizedBox(height: 4),
@@ -505,7 +510,7 @@ class _DetailBooking extends StatelessWidget {
                 ),
                 RincianRow(
                   'Fee Rapatin',
-                  '−${rupiah(b.payout?.partnerFee ?? BookingPolicy.partnerFee)}',
+                  '−${rupiah(b.payout?.partnerFee ?? b.booking.price.partnerFee)}',
                 ),
                 const Divider(height: 16),
                 RincianRow(
@@ -515,7 +520,8 @@ class _DetailBooking extends StatelessWidget {
                         b.roomFee +
                             b.minOrderTotal -
                             b.discount -
-                            (b.payout?.partnerFee ?? BookingPolicy.partnerFee),
+                            (b.payout?.partnerFee ??
+                                b.booking.price.partnerFee),
                   ),
                   strong: true,
                 ),
@@ -552,6 +558,7 @@ class _DetailBooking extends StatelessWidget {
               ),
               if (b.status == BookingStatus.paid ||
                   b.status == BookingStatus.awaitingPayment ||
+                  b.status == BookingStatus.partiallyPaid ||
                   b.status == BookingStatus.awaitingVerification) ...[
                 const SizedBox(height: 16),
                 GhostButton(
@@ -600,7 +607,7 @@ Future<void> _batalkan(
   AdminStore store,
   BookingView b,
 ) async {
-  final fm = b.status == BookingStatus.paid;
+  final fm = b.status == BookingStatus.paid || b.booking.paidAmount > 0;
   final ctrl = TextEditingController();
   var coba = false;
   final alasan = await showDialog<String>(
@@ -619,7 +626,7 @@ Future<void> _batalkan(
             children: [
               Text(
                 fm
-                    ? 'Penyewa mendapat refund 100% (${rupiah(b.total)}) dan mitra tidak dikenai penalti.'
+                    ? 'Penyewa mendapat refund 100% (${rupiah(b.booking.paidAmount)}) dan mitra tidak dikenai penalti.'
                     : 'Booking dibatalkan tanpa biaya dan slot dibuka kembali.',
                 style: AdminText.body,
               ),
@@ -663,4 +670,136 @@ Future<void> _batalkan(
     () => fm ? store.forceMajeure(b, alasan) : store.batalkanBooking(b, alasan),
     sukses: '${b.code} dibatalkan.',
   );
+}
+
+/// Pembayaran bertahap: nominal masuk, sisa tagihan, QRIS sisa, koreksi.
+class _PanelPelunasan extends StatelessWidget {
+  const _PanelPelunasan({required this.b});
+  final BookingView b;
+
+  Future<void> _terbitkan(BuildContext context, AdminStore store) async {
+    await jalankanAksi(
+      context,
+      () => store.terbitkanQrisSisa(b.booking.id),
+      sukses:
+          'QRIS sisa ${rupiah(b.booking.remainingAmount)} diterbitkan. Penyewa diberi tahu.',
+    );
+  }
+
+  Future<void> _koreksi(
+    BuildContext context,
+    AdminStore store,
+    Verifikasi v,
+  ) async {
+    final ctrl = TextEditingController(text: '${v.nominalMasuk ?? 0}');
+    final maks =
+        b.booking.totalAmount - (b.booking.paidAmount - (v.nominalMasuk ?? 0));
+    final n = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Koreksi nominal', style: AdminText.panelTitle),
+        content: SizedBox(
+          width: 360,
+          child: TextField(
+            controller: ctrl,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: 'Nominal yang benar',
+              prefixText: 'Rp ',
+              helperText: 'Maksimal ${rupiah(maks)}.',
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final x = int.tryParse(
+                ctrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
+              );
+              if (x != null && x > 0 && x <= maks) Navigator.pop(ctx, x);
+            },
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (n == null || !context.mounted) return;
+    await jalankanAksi(
+      context,
+      () => store.koreksiNominal(v, n),
+      sukses: 'Nominal dikoreksi menjadi ${rupiah(n)}.',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<AdminStore>();
+    final bk = b.booking;
+    final bayar = [
+      for (final v in store.verifikasi)
+        if (v.booking.code == b.code && v.status == StatusAntrian.selesai) v,
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AdminColors.warningSoft,
+          borderRadius: AdminRadii.tileAll,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Pembayaran bertahap', style: AdminText.label),
+            const SizedBox(height: 6),
+            RincianRow('Sudah masuk', rupiah(bk.paidAmount)),
+            RincianRow(
+              'Sisa tagihan',
+              rupiah(bk.remainingAmount),
+              strong: true,
+            ),
+            if (bk.topupAmount != null)
+              RincianRow('QRIS sisa terbit', rupiah(bk.topupAmount!)),
+            if (bk.paymentDeadline != null)
+              RincianRow('Batas pelunasan', tanggalJam(bk.paymentDeadline!)),
+            for (final v in bayar)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${tanggalJam(v.diproses ?? v.diunggah)} · ${rupiah(v.nominalMasuk ?? 0)} · ${v.bankPengirim}',
+                        style: AdminText.caption,
+                      ),
+                    ),
+                    if (b.status == BookingStatus.partiallyPaid)
+                      TextButton(
+                        onPressed: () => _koreksi(context, store, v),
+                        child: const Text('Koreksi'),
+                      ),
+                  ],
+                ),
+              ),
+            if (b.status == BookingStatus.partiallyPaid) ...[
+              const SizedBox(height: 10),
+              InkButton(
+                label: bk.topupAmount == null
+                    ? 'Terbitkan QRIS sisa'
+                    : 'Terbitkan ulang QRIS sisa',
+                icon: LucideIcons300.qrCode,
+                onPressed: () => _terbitkan(context, store),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }

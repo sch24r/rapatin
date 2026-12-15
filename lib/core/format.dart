@@ -113,6 +113,9 @@ String jamRentang(DateTime start, DateTime end) =>
     '${jamMenit(start)}–${jamMenit(end)}';
 
 /// Rating satu desimal dengan koma: 4,8.
+/// Tempat tanpa ulasan tampil "Baru", bukan angka 0,0.
+String ratingLabel(double r, int count) => count == 0 ? 'Baru' : ratingText(r);
+
 String ratingText(double r) => r.toStringAsFixed(1).replaceAll('.', ',');
 
 /// "Budi Santoso" → "B*** S***". Sama dengan `mask_name()` di SQL.
