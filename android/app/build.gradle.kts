@@ -16,8 +16,7 @@ val keystoreProps = Properties().apply {
 android {
     namespace = "id.rapatin.rapatin"
     compileSdk = flutter.compileSdkVersion
-    // NDK yang terpasang di mesin tim (28.2 bawaan Flutter gagal diunduh otomatis).
-    ndkVersion = "30.0.16248370"
+    ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
