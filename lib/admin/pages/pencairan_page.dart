@@ -10,6 +10,9 @@ import '../admin_data.dart';
 import '../admin_store.dart';
 import '../admin_theme.dart';
 import '../admin_widgets.dart';
+import '../koreksi_rekening.dart';
+import '../../domain/account.dart' show RecipientKind;
+import '../../domain/bank_account.dart';
 
 enum _Filter { menunggu, riwayat }
 
@@ -68,7 +71,14 @@ class _PencairanPageState extends State<PencairanPage> {
     // Kelompokkan per tempat (mitra).
     final grup = <String, List<Pencairan>>{};
     for (final p in menunggu) {
-      grup.putIfAbsent(p.booking.venue.id, () => []).add(p);
+      // Rekening terkunci per payout: beda rekening = beda transfer.
+      final r = p.rekening;
+      grup
+          .putIfAbsent(
+            '${p.booking.venue.id}|${r.bank}|${r.nomor}|${r.atasNama}',
+            () => [],
+          )
+          .add(p);
     }
 
     return SingleChildScrollView(
@@ -263,10 +273,36 @@ class _GrupMitra extends StatelessWidget {
               ),
               SizedBox(
                 width: 340,
-                child: RekeningCard(
-                  bank: rek.bank,
-                  nomor: rek.nomor,
-                  atasNama: rek.atasNama,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    RekeningCard(
+                      bank: rek.bank,
+                      nomor: rek.nomor,
+                      atasNama: rek.atasNama,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Terkunci saat booking dibayar.',
+                      style: AdminText.caption,
+                    ),
+                    const SizedBox(height: 6),
+                    // Satu koreksi per payout; semua payout di grup ini
+                    // memakai rekening yang sama.
+                    for (final p in daftar)
+                      KoreksiRekening(
+                        kind: RecipientKind.payout,
+                        label: 'Koreksi rekening ${p.booking.code}',
+                        itemId: p.payout.id,
+                        ownerId: p.booking.venue.partnerId,
+                        sejak: p.booking.booking.paidAt ?? p.siapCairAt,
+                        lama: BankAccount(
+                          bank: rek.bank,
+                          accountName: rek.atasNama,
+                          accountNumber: rek.nomor,
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ],

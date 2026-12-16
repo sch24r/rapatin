@@ -9,8 +9,27 @@ import '../domain/account.dart';
 
 /// QRIS dinamis untuk [amount]: QRIS statis admin diubah per booking.
 /// Bila admin belum memasang QRIS, tampil "QRIS belum tersedia".
+/// QRIS milik transaksi: dikunci saat booking dibuat ([bookingId]) atau saat
+/// keputusan ganti rugi ([disputeId]); keduanya kosong = QRIS aktif sekarang.
+/// QRIS baru hanya berlaku untuk transaksi berikutnya.
+Future<PaymentSettings> loadQris({String? bookingId, String? disputeId}) =>
+    disputeId != null
+    ? deps.settings.damagesQris(disputeId)
+    : bookingId != null
+    ? deps.settings.bookingQris(bookingId)
+    : deps.settings.paymentSettings();
+
 class PaymentQr extends StatelessWidget {
-  const PaymentQr({super.key, required this.amount, this.size = 180});
+  const PaymentQr({
+    super.key,
+    required this.amount,
+    this.size = 180,
+    this.bookingId,
+    this.disputeId,
+  });
+
+  final String? bookingId;
+  final String? disputeId;
 
   final int amount;
   final double size;
@@ -18,7 +37,7 @@ class PaymentQr extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<PaymentSettings>(
-      future: deps.settings.paymentSettings(),
+      future: loadQris(bookingId: bookingId, disputeId: disputeId),
       builder: (context, snap) {
         if (!snap.hasData) {
           return SizedBox.square(

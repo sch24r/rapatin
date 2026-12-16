@@ -829,6 +829,21 @@ class SupabaseSettingsRepository implements SettingsRepository {
     if (list.isEmpty) return const PaymentSettings();
     return paymentSettingsDariBaris(list.first);
   });
+
+  Future<PaymentSettings> _qris(String fn, Map<String, dynamic> params) =>
+      guard(() async {
+        final list = daftarBaris(await _c.rpc(fn, params: params));
+        if (list.isEmpty) return const PaymentSettings();
+        return paymentSettingsDariBaris(list.first);
+      });
+
+  @override
+  Future<PaymentSettings> bookingQris(String bookingId) =>
+      _qris('get_booking_qris', {'p_booking_id': bookingId});
+
+  @override
+  Future<PaymentSettings> damagesQris(String disputeId) =>
+      _qris('get_damages_qris', {'p_dispute_id': disputeId});
 }
 
 class SupabaseSupportRepository implements SupportRepository {

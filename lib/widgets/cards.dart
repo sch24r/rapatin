@@ -47,8 +47,12 @@ class VenueCard extends StatelessWidget {
                 if (v.promoLabel != null)
                   Positioned(
                     left: 12,
+                    right: 12,
                     top: 12,
-                    child: PromoBadge(v.promoLabel!, compact: true),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: PromoBadge(v.promoLabel!, compact: true),
+                    ),
                   ),
               ],
             ),
@@ -278,13 +282,17 @@ class SlotTile extends StatelessWidget {
               children: [
                 Text(jamLabel, style: AppText.bodyMedium.semi.tint(fg)),
                 if (promoLabel != null)
-                  Text(
-                    promoLabel!,
-                    style: AppText.label.copyWith(
-                      fontSize: 11,
-                      color: state == SlotState.dipilih
-                          ? AppColors.onPrimary
-                          : AppColors.warning,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      promoLabel!,
+                      maxLines: 1,
+                      style: AppText.label.copyWith(
+                        fontSize: 11,
+                        color: state == SlotState.dipilih
+                            ? AppColors.onPrimary
+                            : AppColors.warning,
+                      ),
                     ),
                   ),
               ],

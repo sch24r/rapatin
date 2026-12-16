@@ -26,6 +26,14 @@ class MitraShell extends StatefulWidget {
   const MitraShell({super.key, this.initialTab = 0});
   final int initialTab;
 
+  /// Jumlah tab di bilah navigasi (batas `?tab=` di URL).
+  static const tabCount = 5;
+
+  /// Indeks tab Booking, Tempat, dan Akun.
+  static const tabBooking = 1;
+  static const tabTempat = 3;
+  static const tabAkun = 4;
+
   @override
   State<MitraShell> createState() => _MitraShellState();
 }

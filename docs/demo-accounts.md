@@ -1,6 +1,6 @@
 # Akun demo
 
-Dipakai backend in-memory (`USE_DUMMY=true`) dan `supabase/seed.sql`. Semua akun memakai sandi `rapatin-demo`.
+Dipakai backend in-memory (`USE_DUMMY=true`) dan `supabase/seed.sql`. Semua akun memakai sandi `rapatin-demo` HANYA di lokal/CI/in-memory. Di cloud sandi berasal dari env `ADMIN_PW`/`DEMO_PW` saat reseed (`scripts/reseed_remote.sh`); UUID akun acak per seed.
 
 | Peran | Email | Catatan |
 |---|---|---|
@@ -9,7 +9,7 @@ Dipakai backend in-memory (`USE_DUMMY=true`) dan `supabase/seed.sql`. Semua akun
 | Mitra | `mitra5@rapatin.id` | tempat masih menunggu verifikasi |
 | Penyewa | `penyewa1@rapatin.id` … `penyewa4@rapatin.id` | booking di berbagai status |
 
-Seed memuat 16 booking yang mencakup kesembilan status, bukti bayar, satu sengketa, satu permintaan reschedule, satu penalti mitra, notifikasi, dan tiga percakapan bantuan (percakapan hanya ada di backend in-memory). QRIS contoh terpasang; untuk menguji kondisi "QRIS belum tersedia", hapus QRIS di **Pengaturan pembayaran** admin.
+Seed memuat 20 booking yang mencakup sepuluh status (menunggu konfirmasi, menunggu pembayaran, menunggu verifikasi, dibayar sebagian, lunas, selesai, tidak datang, dibatalkan, ditolak, kedaluwarsa), beserta pembayaran, payout, dan pembatalan/refund; empat sengketa (satu masih terbuka, tiga sudah diputuskan: peringatan, ganti rugi, refund sebagian) dengan dua peringatan penyewa dan dua penalti mitra; satu permintaan ubah jadwal; dua ulasan; notifikasi awal; dan percakapan bantuan (hanya ada di backend in-memory). Setiap baris punya induk dan alasan; keterkaitannya dijaga `test/data/seed_integrity_test.dart`. Seluruh UUID diacak saat `seed.sql` dijalankan. QRIS contoh terpasang; untuk menguji kondisi "QRIS belum tersedia", hapus QRIS di **Pengaturan pembayaran** admin.
 
 Data dibangkitkan dari satu sumber, `lib/data/dummy/seed_data.dart`. Setelah mengubahnya jalankan `flutter test tool/gen_seed.dart` supaya `supabase/seed.sql` ikut mutakhir (CI dan `test/seed_sql_test.dart` memeriksanya).
 

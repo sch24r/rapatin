@@ -643,7 +643,9 @@ void main() {
       );
       expect(
         b.notifications.values.where(
-          (n) => n.type == NotificationType.refundAccountNeeded,
+          (n) =>
+              n.type == NotificationType.refundAccountNeeded &&
+              n.bookingId == id,
         ),
         hasLength(1),
       );

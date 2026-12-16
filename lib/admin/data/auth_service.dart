@@ -66,9 +66,14 @@ class RepoAuthService extends AuthService {
 
   @override
   Future<void> masuk({required String email, required String sandi}) async {
-    final p = await deps.auth.signIn(email: email.trim(), password: sandi);
-    if (p.role != UserRole.admin) {
-      await deps.auth.signOut();
+    try {
+      await deps.auth.signIn(
+        email: email.trim(),
+        password: sandi,
+        role: UserRole.admin,
+      );
+    } on RuleViolation catch (e) {
+      if (e.code != 'wrong_role') rethrow;
       throw const RuleViolation(
         'forbidden',
         'Akun ini tidak punya akses admin.',

@@ -17,6 +17,8 @@ import '../../core/brand.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
+import '../penyewa/penyewa_shell.dart';
+import '../../core/validators.dart';
 import '../../widgets/common.dart';
 
 /// 02 · Pilih peran.
@@ -34,59 +36,70 @@ class _PilihPeranScreenState extends State<PilihPeranScreen> {
   Widget build(BuildContext context) {
     final penyewa = _peran == Peran.penyewa;
     return Scaffold(
+      // Bisa digulir di layar pendek/teks besar; Spacer tetap mendorong
+      // tombol ke bawah di layar tinggi.
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Gap.x20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: Gap.x16),
-              const _HeroSlip(),
-              const SizedBox(height: Gap.x24),
-              Text('Masuk sebagai siapa?', style: AppText.h1),
-              const SizedBox(height: Gap.x4),
-              Text(
-                'Pilih peranmu. Satu akun hanya untuk satu peran.',
-                style: AppText.body.muted,
-              ),
-              const SizedBox(height: Gap.x20),
-              _RoleCard(
-                icon: LucideIcons300.users,
-                title: 'Penyewa',
-                desc: 'Mahasiswa atau panitia yang mencari tempat rapat',
-                selected: penyewa,
-                onTap: () => setState(() => _peran = Peran.penyewa),
-              ),
-              const SizedBox(height: Gap.x12),
-              _RoleCard(
-                icon: LucideIcons300.store,
-                title: 'Mitra',
-                desc: 'Pengelola kafe atau resto yang punya ruang rombongan',
-                selected: !penyewa,
-                onTap: () => setState(() => _peran = Peran.mitra),
-              ),
-              const Spacer(),
-              FilledButton(
-                onPressed: () =>
-                    navPush(context, Routes.login, arguments: _peran),
-                child: Text('Masuk sebagai ${penyewa ? 'Penyewa' : 'Mitra'}'),
-              ),
-              const SizedBox(height: Gap.x8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text('Belum punya akun?', style: AppText.body.muted),
-                  TextButton(
-                    onPressed: () => navPush(
-                      context,
-                      penyewa ? Routes.register : Routes.mitraRegister,
+        child: LayoutBuilder(
+          builder: (context, box) => SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: Gap.x20),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: box.maxHeight),
+              child: IntrinsicHeight(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: Gap.x16),
+                    const _HeroSlip(),
+                    const SizedBox(height: Gap.x24),
+                    Text('Masuk sebagai siapa?', style: AppText.h1),
+                    const SizedBox(height: Gap.x4),
+                    Text(
+                      'Pilih peranmu. Satu akun hanya untuk satu peran.',
+                      style: AppText.body.muted,
                     ),
-                    child: const Text('Daftar'),
-                  ),
-                ],
+                    const SizedBox(height: Gap.x20),
+                    _RoleCard(
+                      icon: LucideIcons300.users,
+                      title: 'Penyewa',
+                      desc: 'Mahasiswa atau panitia yang mencari tempat rapat',
+                      selected: penyewa,
+                      onTap: () => setState(() => _peran = Peran.penyewa),
+                    ),
+                    const SizedBox(height: Gap.x12),
+                    _RoleCard(
+                      icon: LucideIcons300.store,
+                      title: 'Mitra',
+                      desc: 'Pengelola kafe atau resto yang punya ruang rombongan',
+                      selected: !penyewa,
+                      onTap: () => setState(() => _peran = Peran.mitra),
+                    ),
+                    const Spacer(),
+                    FilledButton(
+                      onPressed: () =>
+                          navPush(context, Routes.login, arguments: _peran),
+                      child: Text(
+                        'Masuk sebagai ${penyewa ? 'Penyewa' : 'Mitra'}',
+                      ),
+                    ),
+                    const SizedBox(height: Gap.x8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text('Belum punya akun?', style: AppText.body.muted),
+                        TextButton(
+                          onPressed: () => navPush(
+                            context,
+                            penyewa ? Routes.register : Routes.mitraRegister,
+                          ),
+                          child: const Text('Daftar'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: Gap.x8),
+                  ],
+                ),
               ),
-              const SizedBox(height: Gap.x8),
-            ],
+            ),
           ),
         ),
       ),
@@ -99,6 +112,11 @@ class _HeroSlip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Ilustrasi dekoratif berukuran tetap: tidak ikut skala teks sistem.
+    return MediaQuery.withNoTextScaling(child: _kartu());
+  }
+
+  Widget _kartu() {
     return Container(
       height: 200,
       clipBehavior: Clip.antiAlias,
@@ -422,15 +440,13 @@ class _LoginScreenState extends State<LoginScreen> {
     });
     final auth = deps.auth;
     try {
-      final p = await auth.signIn(email: _email.text, password: _password.text);
-      final want = widget.peran == Peran.penyewa
-          ? UserRole.renter
-          : UserRole.partner;
-      if (p.role != want) {
-        await auth.signOut();
-        if (mounted) setState(() => _salahPeran = true);
-        return;
-      }
+      await auth.signIn(
+        email: _email.text,
+        password: _password.text,
+        role: widget.peran == Peran.penyewa
+            ? UserRole.renter
+            : UserRole.partner,
+      );
       if (!mounted) return;
       final home = widget.peran == Peran.penyewa
           ? Routes.penyewa
@@ -445,7 +461,9 @@ class _LoginScreenState extends State<LoginScreen> {
       }
     } on RuleViolation catch (e) {
       if (!mounted) return;
-      if (e.code == 'email_confirmation_required') {
+      if (e.code == 'wrong_role') {
+        setState(() => _salahPeran = true);
+      } else if (e.code == 'email_confirmation_required') {
         navPush(
           context,
           Routes.cekEmail,
@@ -655,9 +673,32 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
+  @override
+  void initState() {
+    super.initState();
+    keBerandaBilaSudahMasuk(context);
+  }
+
   Future<void> _daftar() async {
-    if ([_nama, _email, _kampus, _sandi].any((c) => c.text.trim().isEmpty)) {
-      setState(() => _galat = 'Lengkapi nama, email, kampus, dan kata sandi.');
+    if ([
+      _nama,
+      _email,
+      _hp,
+      _kampus,
+      _sandi,
+    ].any((c) => c.text.trim().isEmpty)) {
+      setState(
+        () =>
+            _galat = 'Lengkapi nama, email, nomor HP, kampus, dan kata sandi.',
+      );
+      return;
+    }
+    final galatProfil = Validators.signUpProfile(
+      name: _nama.text,
+      phone: _hp.text,
+    );
+    if (galatProfil != null) {
+      setState(() => _galat = galatProfil);
       return;
     }
     setState(() {
@@ -670,7 +711,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         name: _nama.text,
         email: _email.text,
         password: _sandi.text,
-        phone: _hp.text.trim().isEmpty ? null : _hp.text.trim(),
+        phone: Validators.normalizePhone(_hp.text),
         campus: _kampus.text.trim(),
       );
       if (!mounted) return;
@@ -699,6 +740,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
       title: 'Daftar sebagai Penyewa',
       subtitle: 'Untuk mahasiswa dan panitia kegiatan kampus.',
       fields: [
+        // Galat umum di atas form (mis. email terdaftar), bukan di kolom sandi.
+        if (_galat != null) ...[
+          InfoBanner(tone: BannerTone.danger, message: _galat!),
+          const SizedBox(height: Gap.x16),
+        ],
         LabeledField(
           label: 'Nama lengkap',
           hint: 'Nama sesuai KTM',
@@ -729,7 +775,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           controller: _kampus,
         ),
         const SizedBox(height: Gap.x16),
-        PasswordField(controller: _sandi, errorText: _galat),
+        PasswordField(controller: _sandi),
       ],
       cta: FilledButton(
         onPressed: _kirim ? null : _daftar,
@@ -770,6 +816,12 @@ class _LupaPasswordScreenState extends State<LupaPasswordScreen> {
   bool _sudahCoba = false;
   int _sisaDetik = 0;
   Timer? _hitungMundur;
+
+  @override
+  void initState() {
+    super.initState();
+    keBerandaBilaSudahMasuk(context);
+  }
 
   String get _alamat => _email.text.trim().toLowerCase();
 
@@ -860,7 +912,7 @@ class _LupaPasswordScreenState extends State<LupaPasswordScreen> {
         onPressed: _mengirim
             ? null
             : terkirim != null
-            ? () => Navigator.pop(context)
+            ? () => navBack(context, fallback: Routes.login)
             : _kirim,
         child: _mengirim
             ? const SizedBox.square(
@@ -1004,7 +1056,11 @@ class _ProfilOrganisasiScreenState extends State<ProfilOrganisasiScreen> {
     await renterData.refresh();
     if (!mounted) return;
     if (isTambah || edit != null) {
-      Navigator.pop(context);
+      navBack(
+        context,
+        fallback: Routes.penyewa,
+        arguments: PenyewaShell.tabAkun,
+      );
     } else {
       navGo(context, Routes.penyewa);
     }

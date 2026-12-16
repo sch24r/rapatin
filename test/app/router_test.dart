@@ -50,7 +50,9 @@ void main() {
           r(UserRole.renter, '/login?peran=penyewa&dari=%2F%2Fevil.com'),
           '/penyewa',
         );
-        expect(r(UserRole.partner, '/login?peran=penyewa'), isNull);
+        // Sudah masuk sebagai peran lain: tak boleh tinggal di layar masuk.
+        expect(r(UserRole.partner, '/login?peran=penyewa'), '/mitra');
+        expect(r(UserRole.renter, '/login?peran=mitra'), '/penyewa');
         expect(
           r(UserRole.partner, '/login?peran=mitra&dari=%2Fpenyewa'),
           '/mitra',

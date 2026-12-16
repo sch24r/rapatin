@@ -556,6 +556,14 @@ class _DetailBooking extends StatelessWidget {
                   ],
                 ),
               ),
+              if (store.bisaPindahQris(b)) ...[
+                const SizedBox(height: 16),
+                GhostButton(
+                  label: 'Pindahkan ke QRIS aktif',
+                  icon: LucideIcons300.arrowRightLeft,
+                  onPressed: () => _pindahQris(context, store, b),
+                ),
+              ],
               if (b.status == BookingStatus.paid ||
                   b.status == BookingStatus.awaitingPayment ||
                   b.status == BookingStatus.partiallyPaid ||
@@ -677,15 +685,6 @@ class _PanelPelunasan extends StatelessWidget {
   const _PanelPelunasan({required this.b});
   final BookingView b;
 
-  Future<void> _terbitkan(BuildContext context, AdminStore store) async {
-    await jalankanAksi(
-      context,
-      () => store.terbitkanQrisSisa(b.booking.id),
-      sukses:
-          'QRIS sisa ${rupiah(b.booking.remainingAmount)} diterbitkan. Penyewa diberi tahu.',
-    );
-  }
-
   Future<void> _koreksi(
     BuildContext context,
     AdminStore store,
@@ -787,19 +786,56 @@ class _PanelPelunasan extends StatelessWidget {
                   ],
                 ),
               ),
-            if (b.status == BookingStatus.partiallyPaid) ...[
-              const SizedBox(height: 10),
-              InkButton(
-                label: bk.topupAmount == null
-                    ? 'Terbitkan QRIS sisa'
-                    : 'Terbitkan ulang QRIS sisa',
-                icon: LucideIcons300.qrCode,
-                onPressed: () => _terbitkan(context, store),
+            if (b.status == BookingStatus.partiallyPaid)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                  'QRIS sisa diterbitkan dari halaman Verifikasi bayar.',
+                  style: AdminText.caption,
+                ),
               ),
-            ],
           ],
         ),
       ),
     );
   }
+}
+
+/// Pindahkan satu booking dari QRIS lama (mis. merchant tutup) ke QRIS aktif.
+Future<void> _pindahQris(
+  BuildContext context,
+  AdminStore store,
+  BookingView b,
+) async {
+  final ctrl = TextEditingController();
+  final alasan = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Pindahkan ke QRIS aktif?'),
+      content: TextField(
+        controller: ctrl,
+        autofocus: true,
+        decoration: const InputDecoration(labelText: 'Alasan'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Batal'),
+        ),
+        TextButton(
+          onPressed: () {
+            if (ctrl.text.trim().isEmpty) return;
+            Navigator.pop(ctx, ctrl.text.trim());
+          },
+          child: const Text('Pindahkan'),
+        ),
+      ],
+    ),
+  );
+  if (alasan == null || !context.mounted) return;
+  await jalankanAksi(
+    context,
+    () => store.pindahkanQris(b, alasan),
+    sukses: 'Booking dipindahkan ke QRIS aktif.',
+  );
 }

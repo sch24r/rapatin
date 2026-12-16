@@ -13,6 +13,8 @@ import '../admin_data.dart';
 import '../admin_store.dart';
 import '../admin_theme.dart';
 import '../admin_widgets.dart';
+import '../koreksi_rekening.dart';
+import '../../domain/account.dart' show RecipientKind;
 
 enum _Filter { terbuka, selesai }
 
@@ -174,6 +176,29 @@ class _Item extends StatelessWidget {
   const _Item({required this.s});
   final Sengketa s;
 
+  Widget _statusPil() {
+    if (s.terbuka) return SlaPill(tenggat: s.dispute.adminDeadline);
+    if (s.menungguVerifikasiGantiRugi) {
+      return const Pill(
+        'Bukti menunggu',
+        fg: AdminColors.warning,
+        bg: AdminColors.warningSoft,
+      );
+    }
+    if (s.gantiRugiMenunggak) {
+      return const Pill(
+        'Menunggak',
+        fg: AdminColors.danger,
+        bg: AdminColors.dangerSoft,
+      );
+    }
+    return Pill(
+      s.dispute.outcome?.label ?? 'Selesai',
+      fg: AdminColors.success,
+      bg: AdminColors.successSoft,
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -181,27 +206,11 @@ class _Item extends StatelessWidget {
       Row(
         children: [
           Text(s.booking.code, style: AdminText.mono),
-          const Spacer(),
-          if (s.terbuka)
-            SlaPill(tenggat: s.dispute.adminDeadline)
-          else if (s.menungguVerifikasiGantiRugi)
-            const Pill(
-              'Bukti menunggu',
-              fg: AdminColors.warning,
-              bg: AdminColors.warningSoft,
-            )
-          else if (s.gantiRugiMenunggak)
-            const Pill(
-              'Menunggak',
-              fg: AdminColors.danger,
-              bg: AdminColors.dangerSoft,
-            )
-          else
-            Pill(
-              s.dispute.outcome?.label ?? 'Selesai',
-              fg: AdminColors.success,
-              bg: AdminColors.successSoft,
-            ),
+          const SizedBox(width: 8),
+          // Pil bisa panjang (mis. "Ganti rugi dibebankan"); biarkan memendek.
+          Expanded(
+            child: Align(alignment: Alignment.centerRight, child: _statusPil()),
+          ),
         ],
       ),
       const SizedBox(height: 6),
@@ -602,6 +611,41 @@ class _PanelGantiRugiState extends State<_PanelGantiRugi> {
     await jalankanAksi(context, () => aksi(store), sukses: ok);
   }
 
+  Future<void> _pindahQris() async {
+    final ctrl = TextEditingController();
+    final alasan = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Pindahkan ganti rugi ke QRIS aktif?'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Alasan'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () {
+              if (ctrl.text.trim().isEmpty) return;
+              Navigator.pop(ctx, ctrl.text.trim());
+            },
+            child: const Text('Pindahkan'),
+          ),
+        ],
+      ),
+    );
+    if (alasan == null || !mounted) return;
+    final st = context.read<AdminStore>();
+    await jalankanAksi(
+      context,
+      () => st.pindahkanQrisGanti(widget.s, alasan),
+      sukses: 'Ganti rugi dipindahkan ke QRIS aktif.',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = widget.s;
@@ -643,6 +687,18 @@ class _PanelGantiRugiState extends State<_PanelGantiRugi> {
             'tenggat ${tanggalJam(terkini.damagesDueAt!)}',
             style: AdminText.caption,
           ),
+          if (terkini.damagesRemaining > 0 &&
+              menunggu == null &&
+              store.qrisAktif != null &&
+              terkini.damagesQrisVersionId != null &&
+              terkini.damagesQrisVersionId != store.qrisAktif!.id) ...[
+            const SizedBox(height: 8),
+            GhostButton(
+              label: 'Pindahkan ke QRIS aktif',
+              icon: LucideIcons300.arrowRightLeft,
+              onPressed: () => _pindahQris(),
+            ),
+          ],
           if (menunggu != null) ...[
             const SizedBox(height: 12),
             Text(
@@ -714,6 +770,23 @@ class _PanelGantiRugiState extends State<_PanelGantiRugi> {
           if (terkini.damagesWaivedAt == null &&
               terkini.damagesRemaining <= 0 &&
               terkini.damagesForwardedAt == null) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Rekening mitra (terkunci saat keputusan)',
+              style: AdminText.label,
+            ),
+            Text(
+              terkini.damagesRecipient?.masked ?? '—',
+              style: AdminText.body,
+            ),
+            const SizedBox(height: 6),
+            KoreksiRekening(
+              kind: RecipientKind.damages,
+              itemId: terkini.id,
+              ownerId: s.booking.venue.partnerId,
+              sejak: terkini.resolvedAt ?? terkini.openedAt,
+              lama: terkini.damagesRecipient,
+            ),
             const SizedBox(height: 12),
             TextField(
               controller: _ref,

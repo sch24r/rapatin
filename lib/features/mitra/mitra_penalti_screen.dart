@@ -18,7 +18,7 @@ class MitraPenaltiScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Penalti akun')),
+    appBar: const TopBar(title: 'Penalti akun'),
     body: Live<List<PartnerPenalty>>(
       load: deps.bookings.myPenalties,
       changes: [deps.bookings.changes],

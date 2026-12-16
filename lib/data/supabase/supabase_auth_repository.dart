@@ -260,25 +260,29 @@ class SupabaseAuthRepository implements AuthRepository {
   });
 
   @override
-  Future<Profile> signIn({required String email, required String password}) =>
-      _manualAuth(() async {
-        await _c.auth.signInWithPassword(
-          email: email.trim(),
-          password: password,
-        );
-        final p = await _muatProfil();
-        if (p.isSuspended) {
-          await _c.auth.signOut();
-          throw RuleViolation.code('account_suspended');
-        }
-        if (p.isDeleted) {
-          await _c.auth.signOut();
-          throw RuleViolation.code('invalid_credentials');
-        }
-        _user = p;
-        _notify();
-        return p;
-      });
+  Future<Profile> signIn({
+    required String email,
+    required String password,
+    UserRole? role,
+  }) => _manualAuth(() async {
+    await _c.auth.signInWithPassword(email: email.trim(), password: password);
+    final p = await _muatProfil();
+    if (p.isSuspended) {
+      await _c.auth.signOut();
+      throw RuleViolation.code('account_suspended');
+    }
+    if (p.isDeleted) {
+      await _c.auth.signOut();
+      throw RuleViolation.code('invalid_credentials');
+    }
+    if (role != null && p.role != role) {
+      await _c.auth.signOut();
+      throw RuleViolation.code('wrong_role');
+    }
+    _user = p;
+    _notify();
+    return p;
+  });
 
   @override
   Future<Profile> signUp({

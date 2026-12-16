@@ -123,6 +123,7 @@ class InMemoryAuthRepository implements AuthRepository {
   Future<Profile> signIn({
     required String email,
     required String password,
+    UserRole? role,
   }) async {
     await _wait();
     final e = email.trim().toLowerCase();
@@ -138,6 +139,15 @@ class InMemoryAuthRepository implements AuthRepository {
     }
     if (p.isSuspended) {
       throw RuleViolation.code('account_suspended');
+    }
+    if (role != null && p.role != role) {
+      // Seperti Supabase: sesi lama ikut hilang, tapi akun yang salah tak
+      // pernah dipublikasikan.
+      if (_user != null) {
+        _user = null;
+        notifyListeners();
+      }
+      throw RuleViolation.code('wrong_role');
     }
     _user = p;
     notifyListeners();
@@ -278,7 +288,7 @@ class InMemoryAuthRepository implements AuthRepository {
     _db.profiles[u.id] = u;
     _user = u;
     notifyListeners();
-    _db.setPayoutRecipients(cur.id, account);
+    _db.payoutAccountChanged(cur.id, account);
     return u;
   }
 }
@@ -694,6 +704,16 @@ class InMemoryBookingRepository implements BookingRepository {
   @override
   Future<BookingView> byId(String id) async {
     _db.tick();
+    // Meniru RLS Supabase: penyewa/mitra hanya melihat booking miliknya.
+    final b = _db.bookings[id];
+    final u = _auth.currentUser;
+    if (b != null &&
+        u != null &&
+        u.role != UserRole.admin &&
+        b.renterId != u.id &&
+        _db.venues[b.venueId]?.partnerId != u.id) {
+      throw RuleViolation.code('booking_not_found');
+    }
     return _view(id);
   }
 
@@ -985,6 +1005,14 @@ class InMemorySettingsRepository implements SettingsRepository {
       updatedAt: s.updatedAt,
     );
   }
+
+  @override
+  Future<PaymentSettings> bookingQris(String bookingId) async =>
+      _db.qrisOf(_db.booking(bookingId).qrisVersionId);
+
+  @override
+  Future<PaymentSettings> damagesQris(String disputeId) async =>
+      _db.qrisOf(_db.disputes[disputeId]?.damagesQrisVersionId);
 }
 
 class InMemorySupportRepository implements SupportRepository {
@@ -1045,6 +1073,9 @@ class InMemoryAdminRepository implements AdminRepository {
       venues: _db.venues.values.toList(),
       payoutsList: _db.payouts.values.toList(),
       settings: _db.settings,
+      qrisVersions: _db.qrisVersions.values.toList()
+        ..sort((a, b) => a.createdAt.compareTo(b.createdAt)),
+      corrections: _db.recipientCorrections.values.toList(),
       logs: _db.adminLogs.values.toList()
         ..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
       penaltyCounts: counts,
@@ -1257,6 +1288,48 @@ class InMemoryAdminRepository implements AdminRepository {
   @override
   Future<void> cancelBooking(String bookingId, String reason) async {
     _db.cancelBooking(actorId: _admin, bookingId: bookingId, reason: reason);
+  }
+
+  @override
+  Future<void> moveBookingQris(String bookingId, String reason) async {
+    _db.moveBookingQris(adminId: _admin, bookingId: bookingId, reason: reason);
+  }
+
+  @override
+  Future<void> moveDamagesQris(String disputeId, String reason) async {
+    _db.moveDamagesQris(adminId: _admin, disputeId: disputeId, reason: reason);
+  }
+
+  @override
+  Future<int> moveQrisBulk(String versionId, String reason) async =>
+      _db.moveQrisBulk(adminId: _admin, versionId: versionId, reason: reason);
+
+  @override
+  Future<({int cancelled, int skipped})> cancelBookingsByQris(
+    String versionId,
+    String reason,
+  ) async => _db.cancelBookingsByQris(
+    adminId: _admin,
+    versionId: versionId,
+    reason: reason,
+  );
+
+  @override
+  Future<void> correctRecipient({
+    required RecipientKind kind,
+    required String itemId,
+    required String? threadId,
+    required BankAccount account,
+    required String reason,
+  }) async {
+    _db.correctRecipient(
+      adminId: _admin,
+      kind: kind,
+      itemId: itemId,
+      threadId: threadId,
+      account: account,
+      reason: reason,
+    );
   }
 
   @override

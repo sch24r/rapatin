@@ -22,6 +22,26 @@ abstract final class Validators {
     return null;
   }
 
+  /// Nama orang minimal 3 huruf (daftar & edit profil memakai aturan sama).
+  static const minName = 3;
+
+  /// Nomor HP Indonesia: 08…, 628…, atau +628… (spasi/strip diabaikan).
+  static final _hp = RegExp(r'^(\+62|62|0)8\d{7,11}$');
+
+  static String normalizePhone(String raw) =>
+      raw.replaceAll(RegExp(r'[\s-]'), '');
+
+  /// Pesan galat nama/HP pendaftaran, atau null bila valid.
+  static String? signUpProfile({required String name, required String phone}) {
+    if (name.trim().length < minName) {
+      return 'Nama minimal $minName huruf.';
+    }
+    if (!_hp.hasMatch(normalizePhone(phone))) {
+      return 'Isi nomor HP Indonesia yang aktif, mis. 0812xxxxxxx.';
+    }
+    return null;
+  }
+
   static String? accountName(String? raw) => accountNameOk(raw ?? '')
       ? null
       : 'Tulis nama pemilik rekening (minimal $minAccountName huruf).';

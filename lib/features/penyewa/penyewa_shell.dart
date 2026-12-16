@@ -34,6 +34,15 @@ class PenyewaShell extends StatefulWidget {
   const PenyewaShell({super.key, this.initialTab = 0});
   final int initialTab;
 
+  /// Jumlah tab di bilah navigasi (batas `?tab=` di URL).
+  static const tabCount = 4;
+
+  /// Indeks tab Booking.
+  static const tabBooking = 2;
+
+  /// Indeks tab Akun.
+  static const tabAkun = 3;
+
   @override
   State<PenyewaShell> createState() => _PenyewaShellState();
 }
@@ -85,7 +94,7 @@ class _PenyewaShellState extends State<PenyewaShell> {
                 _chip.value = 'Promo';
                 _go(1);
               },
-              onBooking: () => _go(2),
+              onBooking: () => _go(PenyewaShell.tabBooking),
             ),
             // Tab utama tidak memakai tombol back (sama dengan sisi mitra);
             // tombol back Android tetap kembali ke Beranda.
@@ -268,7 +277,8 @@ class BerandaTab extends StatelessWidget {
             ),
             const SizedBox(height: Gap.x8),
             SizedBox(
-              height: 272,
+              // Foto 150 tetap; bagian teks ikut ukuran huruf HP.
+              height: 150 + MediaQuery.textScalerOf(context).scale(122),
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.fromLTRB(Gap.x16, 0, Gap.x16, Gap.x8),
@@ -454,11 +464,16 @@ class _FieldTile extends StatelessWidget {
                         label!,
                         style: AppText.caption.copyWith(fontSize: 13),
                       ),
-                    Text(
-                      value,
-                      style: AppText.bodyMedium.semi.copyWith(fontSize: 15),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    // Nilai pendek (jam/tanggal) diperkecil sedikit di layar
+                    // sempit daripada terpotong "18.00–21…".
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        value,
+                        style: AppText.bodyMedium.semi.copyWith(fontSize: 15),
+                        maxLines: 1,
+                      ),
                     ),
                   ],
                 ),
@@ -1341,7 +1356,7 @@ class AkunPenyewaTab extends StatelessWidget {
             ),
             const SizedBox(height: Gap.x12),
             for (final t in [
-              'Pembayaran penuh lewat QRIS, lalu diverifikasi admin.',
+              'Bayar lewat QRIS sesuai tagihan, lalu diverifikasi admin. Bila nominal yang masuk kurang, admin menerbitkan QRIS untuk sisanya.',
               BookingPolicy.copy.cancelPolicy,
               BookingPolicy.copy.refundPolicy,
               BookingPolicy.copy.lateCancelPolicy,

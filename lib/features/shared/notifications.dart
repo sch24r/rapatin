@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import '../../app.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/errors.dart';
+import '../../core/format.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../domain/account.dart';
@@ -65,6 +66,10 @@ import '../../widgets/toast.dart';
         icon: LucideIcons300.undo2,
         tone: AppColors.warning,
       ),
+      NotificationType.recipientCorrected || NotificationType.qrisChanged => (
+        icon: LucideIcons300.wallet,
+        tone: AppColors.warning,
+      ),
       NotificationType.proofReceived => (
         icon: LucideIcons300.receiptText,
         tone: AppColors.primary,
@@ -112,7 +117,9 @@ String waktuRelatif(DateTime t, DateTime now) {
   if (d.inMinutes < 60) return '${d.inMinutes} mnt lalu';
   if (d.inHours < 24) return '${d.inHours} jam lalu';
   if (d.inDays < 2) return 'Kemarin';
-  return '${t.day}/${t.month}';
+  return t.year == now.year
+      ? tanggalSingkat(t)
+      : '${tanggalSingkat(t)} ${t.year}';
 }
 
 /// Rute tujuan saat notifikasi diketuk, atau null bila tidak ada.
@@ -153,6 +160,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   /// Id yang baru digeser hapus; disembunyikan dulu sebelum daftar dimuat ulang.
   final _hidden = <String>{};
+
+  /// Naik tiap kali hapus gagal, supaya kartu yang kembali memakai key baru
+  /// (Dismissible yang sudah tergeser tidak boleh dipasang ulang).
+  final _versi = <String, int>{};
 
   Future<void> _hapusSemua(BuildContext context) async {
     final ok = await confirmDialog(
@@ -221,7 +232,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     final n = items[i];
                     final style = notificationStyle(n.type);
                     return Dismissible(
-                      key: ValueKey(n.id),
+                      key: ValueKey('${n.id}#${_versi[n.id] ?? 0}'),
                       direction: DismissDirection.endToStart,
                       background: Container(
                         alignment: Alignment.centerRight,
@@ -241,7 +252,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           await deps.notifications.dismiss(n.id);
                         } catch (e) {
                           if (!context.mounted) return;
-                          setState(() => _hidden.remove(n.id));
+                          setState(() {
+                            _hidden.remove(n.id);
+                            _versi[n.id] = (_versi[n.id] ?? 0) + 1;
+                          });
                           showToast(context, errorMessage(e), error: true);
                         }
                       },

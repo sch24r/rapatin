@@ -10,6 +10,9 @@ import '../admin_data.dart';
 import '../admin_store.dart';
 import '../admin_theme.dart';
 import '../admin_widgets.dart';
+import '../koreksi_rekening.dart';
+import '../../domain/account.dart' show RecipientKind;
+import '../../domain/bank_account.dart';
 
 enum _Filter { menunggu, selesai }
 
@@ -315,6 +318,20 @@ class _Detail extends StatelessWidget {
                   'Diisi penyewa saat mengajukan pembatalan.',
                   style: AdminText.caption,
                 ),
+                if (menunggu) ...[
+                  const SizedBox(height: 8),
+                  KoreksiRekening(
+                    kind: RecipientKind.refund,
+                    itemId: r.cancellation.id,
+                    ownerId: b.booking.renterId,
+                    sejak: r.diajukan,
+                    lama: BankAccount(
+                      bank: r.rekening.bank,
+                      accountName: r.rekening.atasNama,
+                      accountNumber: r.rekening.nomor,
+                    ),
+                  ),
+                ],
               ],
             );
             if (c.maxWidth < 640) {

@@ -520,7 +520,7 @@ abstract final class SeedData {
       String? rejectReason,
       int? amount,
       String bank = 'BCA',
-      String name = 'Alden Pratama',
+      String? name,
     }) {
       final id = Ids.of('payment', b.payments.length + 1);
       final path = 'payment-proofs/${bk.renterId}/${bk.id}-$id.jpg';
@@ -539,7 +539,7 @@ abstract final class SeedData {
             ? (amount ?? bk.totalAmount)
             : null,
         senderBank: bank,
-        senderAccountName: name,
+        senderAccountName: name ?? b.profiles[bk.renterId]!.name,
         status: status,
         rejectReason: rejectReason,
         adminId: status == PaymentStatus.pending ? null : adminId,
@@ -557,6 +557,7 @@ abstract final class SeedData {
       PayoutStatus status, {
       bool disputeHold = false,
       DateTime? paidAt,
+      int? net,
     }) {
       final partner = b.profiles[b.venueOf(bk.venueId).partnerId]!;
       final acc = partner.payoutAccount!;
@@ -567,7 +568,7 @@ abstract final class SeedData {
         partnerId: partner.id,
         gross: bk.price.gross,
         partnerFee: bk.price.partnerFee,
-        net: bk.price.net,
+        net: net ?? bk.price.net,
         readyAt: BookingRules.payoutReadyAt(bk.endsAt),
         recipientBank: acc.bank,
         recipientAccountNumber: acc.accountNumber!,
@@ -667,7 +668,7 @@ abstract final class SeedData {
       unique: 611,
       event: 'Panitia Dies Natalis',
     );
-    payment(v2, uploaded: ago(h: 1, m: 5), bank: 'GoPay', name: 'Salsa A');
+    payment(v2, uploaded: ago(h: 1, m: 5), bank: 'GoPay');
 
     // 6. Selesai 3 hari lalu — payout siap dicairkan
     final done1 = booking(
@@ -1029,8 +1030,182 @@ abstract final class SeedData {
       uploaded: ago(h: 4),
       status: PaymentStatus.valid,
       amount: masuk,
-      name: 'Dewi Lestari',
       bank: 'BNI',
+    );
+
+    // ----- Sengketa yang sudah diputuskan: contoh tiap jalur keputusan -----
+    // Memakai booking selesai tersendiri supaya setiap baris punya induk: pelapor,
+    // terlapor, bukti, tanggapan, keputusan, lalu baris turunan (peringatan,
+    // penalti, refund) persis seperti yang dibuat RPC resolve_dispute.
+    String bukti(String owner, String did, int i) {
+      final path = 'dispute-evidence/$owner/$did-$i.jpg';
+      photoStore.putAt(
+        path,
+        Uint8List.fromList(List.generate(64, (k) => (k * 5 + i) & 0xff)),
+      );
+      return path;
+    }
+
+    // 18. Mitra melaporkan tamu (merokok di area dilarang); penyewa menanggapi;
+    //     admin memutuskan PERINGATAN tanpa ganti rugi.
+    final wr = booking(
+      rotan,
+      rotan.rooms[0],
+      1,
+      starts: at(-5, 10),
+      hours: 2,
+      guests: 14,
+      status: BookingStatus.completed,
+      created: ago(h: 24 * 11),
+      accepted: ago(h: 24 * 11 - 1),
+      paidAt: ago(h: 24 * 10),
+      checkedIn: at(-5, 10),
+      unique: 281,
+      event: 'Rapat pengurus',
+    );
+    payment(
+      wr,
+      uploaded: ago(h: 24 * 10 + 1),
+      status: PaymentStatus.valid,
+    );
+    payout(wr, PayoutStatus.ready);
+    final wid = Ids.of('dispute', 2);
+    b.disputes[wid] = Dispute(
+      id: wid,
+      bookingId: wr.id,
+      reporterId: partnerIds[1],
+      reporterRole: UserRole.partner,
+      description: 'Beberapa tamu merokok di dalam ruangan padahal area ini bebas rokok.',
+      evidencePaths: [bukti(partnerIds[1], wid, 1)],
+      status: DisputeStatus.resolved,
+      renterResponse:
+          'Sudah kami tegur saat itu dan rokoknya langsung dimatikan.',
+      renterEvidencePaths: [bukti(renterIds[1], wid, 2)],
+      renterRespondedAt: at(-5, 15),
+      outcome: DisputeOutcome.warning,
+      adminNote: 'Pelanggaran aturan tempat terbukti; peringatan pertama.',
+      adminId: adminId,
+      openedAt: at(-5, 13),
+      resolvedAt: at(-4, 9),
+    );
+    b.renterWarnings[Ids.of('warning', 1)] = RenterWarning(
+      id: Ids.of('warning', 1),
+      renterId: renterIds[1],
+      bookingId: wr.id,
+      disputeId: wid,
+      reason: RenterWarningReason.reportWarning,
+      createdAt: at(-4, 9),
+    );
+
+    // 19. Mitra melaporkan kerusakan; penyewa tidak menanggapi dalam 24 jam;
+    //     admin memutuskan GANTI RUGI yang masih menunggu dibayar penyewa.
+    final gr = booking(
+      kaca,
+      kaca.rooms[0],
+      2,
+      starts: at(-4, 13),
+      hours: 2,
+      guests: 12,
+      status: BookingStatus.completed,
+      created: ago(h: 24 * 9),
+      accepted: ago(h: 24 * 9 - 1),
+      paidAt: ago(h: 24 * 8),
+      checkedIn: at(-4, 13),
+      unique: 354,
+      event: 'Latihan teater',
+    );
+    payment(
+      gr,
+      uploaded: ago(h: 24 * 8 + 1),
+      status: PaymentStatus.valid,
+    );
+    payout(gr, PayoutStatus.ready);
+    final gid = Ids.of('dispute', 3);
+    b.disputes[gid] = Dispute(
+      id: gid,
+      bookingId: gr.id,
+      reporterId: partnerIds[2],
+      reporterRole: UserRole.partner,
+      description: 'Lima gelas dan dua piring pecah, satu kursi rotan patah.',
+      evidencePaths: [bukti(partnerIds[2], gid, 1)],
+      status: DisputeStatus.resolved,
+      damagesRequested: 250000,
+      damagesAmount: 150000,
+      damagesDueAt: ago(h: -40),
+      outcome: DisputeOutcome.damages,
+      adminNote:
+          'Kerusakan terbukti dari foto; nilai disesuaikan harga barang.',
+      adminId: adminId,
+      openedAt: at(-4, 16),
+      resolvedAt: ago(h: 8),
+    );
+    b.renterWarnings[Ids.of('warning', 2)] = RenterWarning(
+      id: Ids.of('warning', 2),
+      renterId: renterIds[2],
+      bookingId: gr.id,
+      disputeId: gid,
+      reason: RenterWarningReason.damagesOrdered,
+      createdAt: ago(h: 8),
+    );
+
+    // 20. Penyewa melaporkan ruangan tak sesuai; mitra menanggapi; laporan
+    //     dinyatakan BENAR sebagian: refund sebagian, penalti untuk mitra.
+    final up = booking(
+      sinar,
+      sinar.rooms[0],
+      0,
+      starts: at(-5, 15),
+      hours: 2,
+      guests: 20,
+      status: BookingStatus.completed,
+      created: ago(h: 24 * 12),
+      accepted: ago(h: 24 * 12 - 1),
+      paidAt: ago(h: 24 * 11),
+      checkedIn: at(-5, 15),
+      unique: 612,
+      event: 'Diskusi publik',
+    );
+    payment(
+      up,
+      uploaded: ago(h: 24 * 11 + 1),
+      status: PaymentStatus.valid,
+    );
+    const refundSebagian = 50000;
+    payout(up, PayoutStatus.ready, net: up.price.net - refundSebagian);
+    final uid = Ids.of('dispute', 4);
+    b.disputes[uid] = Dispute(
+      id: uid,
+      bookingId: up.id,
+      reporterId: renterIds[0],
+      reporterRole: UserRole.renter,
+      description: 'Ruangan yang dipakai lebih kecil dari yang ada di foto dan AC tidak dingin.',
+      evidencePaths: [bukti(renterIds[0], uid, 1)],
+      status: DisputeStatus.resolved,
+      partnerResponse: 'Ruangan sama, AC sedang dalam perbaikan saat itu.',
+      partnerEvidencePaths: [bukti(partnerIds[3], uid, 2)],
+      partnerRespondedAt: at(-4, 9),
+      outcome: DisputeOutcome.partialRefund,
+      partialRefundAmount: refundSebagian,
+      adminNote: 'AC rusak terbukti; refund sebagian dari bagian mitra.',
+      adminId: adminId,
+      openedAt: at(-5, 18),
+      resolvedAt: at(-4, 14),
+    );
+    final upc = Ids.of('cancellation', 4);
+    b.cancellations[upc] = Cancellation(
+      id: upc,
+      bookingId: up.id,
+      cancelledBy: CancelledBy.admin,
+      refundAmount: refundSebagian,
+      requestedAt: at(-4, 14),
+      reason: 'Keputusan sengketa',
+    );
+    b.penalties[Ids.of('penalty', 2)] = PartnerPenalty(
+      id: Ids.of('penalty', 2),
+      partnerId: partnerIds[3],
+      bookingId: up.id,
+      reason: PenaltyReason.disputeUpheld,
+      createdAt: at(-4, 14),
     );
 
     // Bantuan (tidak ada di seed.sql: chat bantuan menyusul di fase Supabase)
@@ -1066,7 +1241,7 @@ abstract final class SeedData {
     thread(
       1,
       UserRole.renter,
-      'Alden Pratama',
+      'Raka Mahendra',
       'Bukti bayar RPT-0431 belum diverifikasi',
       true,
       [
@@ -1081,10 +1256,10 @@ abstract final class SeedData {
       2,
       UserRole.partner,
       'Mamed Santoso',
-      'Dana RPT-0390 belum masuk',
+      'Dana RPT-0433 belum masuk',
       true,
       [
-        (false, 'Dana booking RPT-0390 belum masuk ke rekening saya.', 90),
+        (false, 'Dana booking RPT-0433 belum masuk ke rekening saya.', 90),
         (true, 'Baik, kami cek dulu ya. Mohon tunggu.', 80),
         (false, 'Terima kasih, saya tunggu kabarnya.', 70),
       ],
@@ -1175,7 +1350,40 @@ abstract final class SeedData {
       pc,
       const Duration(hours: 3),
     );
+    note(
+      renterIds[1],
+      NotificationType.renterWarning,
+      'Peringatan untuk akunmu',
+      'Laporan mitra untuk ${wr.code} dinyatakan benar oleh admin.',
+      wr,
+      const Duration(days: 4, hours: 1),
+    );
+    note(
+      renterIds[2],
+      NotificationType.damageClaim,
+      'Ganti rugi ${gr.code}',
+      'Bayar Rp150.000 lewat QRIS di detail booking dalam 3 hari.',
+      gr,
+      const Duration(hours: 8),
+    );
+    note(
+      partnerIds[3],
+      NotificationType.partnerPenalty,
+      'Penalti tercatat',
+      'Laporan penyewa dinyatakan benar oleh admin.',
+      up,
+      const Duration(days: 3, hours: 20),
+    );
+    note(
+      renterIds[0],
+      NotificationType.refundAccountNeeded,
+      'Isi rekening refund ${up.code}',
+      'Refund Rp50.000 disetujui. Isi rekening tujuan di detail booking agar admin bisa mentransfer.',
+      up,
+      const Duration(days: 3, hours: 20),
+    );
     // Rating tempat dihitung dari ulasan di atas, bukan angka bawaan.
     b.recomputeAllRatings();
+    b.backfillQrisVersions();
   }
 }

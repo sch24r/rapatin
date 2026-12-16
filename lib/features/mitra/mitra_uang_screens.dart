@@ -96,7 +96,7 @@ class PendapatanScreen extends StatelessWidget {
               tone: BannerTone.warning,
               message: 'Isi rekening pencairan (bank, nomor, nama pemilik) agar dana bisa ditransfer.',
               trailing: TextButton(
-                onPressed: () => navPush(context, Routes.mitraDataTempat),
+                onPressed: () => navPush(context, Routes.mitraRekening),
                 child: const Text('Isi'),
               ),
             ),
@@ -215,8 +215,16 @@ class PendapatanScreen extends StatelessWidget {
 }
 
 /// M15 · Laporan bulanan.
-class LaporanScreen extends StatelessWidget {
+class LaporanScreen extends StatefulWidget {
   const LaporanScreen({super.key});
+
+  @override
+  State<LaporanScreen> createState() => _LaporanScreenState();
+}
+
+class _LaporanScreenState extends State<LaporanScreen> {
+  /// 0 = bulan ini, -1 = bulan lalu, dst. (laporan lama tetap bisa diambil).
+  int _geser = 0;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -231,24 +239,36 @@ class LaporanScreen extends StatelessWidget {
   );
 
   Widget _content(BuildContext context) {
-    final now = appNow();
+    final kini = appNow();
+    final now = DateTime(kini.year, kini.month + _geser);
     final l = buildMonthlyReport(partnerData, now);
     final minggu = l.perMinggu;
     final maks = minggu.fold(0, (m, w) => w.$3 > m ? w.$3 : m);
     final rata = l.rombongan == 0 ? 0 : (l.orangDatang / l.rombongan).round();
     return Scaffold(
-      appBar: TopBar(title: 'Laporan ${namaBulanDari(now)}'),
+      appBar: TopBar(
+        title:
+            'Laporan ${namaBulanDari(now)}${now.year == kini.year ? '' : ' ${now.year}'}',
+        actions: [
+          IconButton(
+            tooltip: 'Bulan sebelumnya',
+            onPressed: _geser <= -24 ? null : () => setState(() => _geser--),
+            icon: const Icon(LucideIcons300.chevronLeft),
+          ),
+          IconButton(
+            tooltip: 'Bulan berikutnya',
+            onPressed: _geser >= 0 ? null : () => setState(() => _geser++),
+            icon: const Icon(LucideIcons300.chevronRight),
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(Gap.x16, 0, Gap.x16, Gap.x24),
         children: [
           Row(
             children: [
               Expanded(
-                child: _Stat(
-                  'Rombongan',
-                  '${l.rombongan}',
-                  'selesai bulan ini',
-                ),
+                child: _Stat('Rombongan', '${l.rombongan}', 'booking selesai'),
               ),
               const SizedBox(width: Gap.x12),
               Expanded(
@@ -342,7 +362,7 @@ class LaporanScreen extends StatelessWidget {
             child: l.organisasi.isEmpty
                 ? const Padding(
                     padding: EdgeInsets.all(Gap.x16),
-                    child: Text('Belum ada booking selesai bulan ini.'),
+                    child: Text('Belum ada booking selesai di bulan ini.'),
                   )
                 : Column(
                     children: [

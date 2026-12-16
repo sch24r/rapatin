@@ -8,6 +8,8 @@ import '../../core/theme/app_text.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/storage/file_storage.dart';
 import '../../domain/account.dart';
+import '../../app.dart';
+import 'mitra_shell.dart';
 import '../../widgets/common.dart';
 import '../../widgets/foto_profil.dart';
 import '../../widgets/live.dart';
@@ -155,7 +157,9 @@ class _MitraEditProfilScreenState extends State<MitraEditProfilScreen> {
         }
       }
     }, done: 'Profil disimpan');
-    if (ok && mounted) Navigator.pop(context);
+    if (ok && mounted) {
+      navBack(context, fallback: Routes.mitra, arguments: MitraShell.tabAkun);
+    }
   }
 
   Future<void> _gantiFoto() async {
@@ -176,8 +180,13 @@ class _MitraEditProfilScreenState extends State<MitraEditProfilScreen> {
       canPop: !_berubah,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
-        final nav = Navigator.of(context);
-        if (await konfirmasiBuangPerubahan(context) && mounted) nav.pop();
+        if (await konfirmasiBuangPerubahan(context) && context.mounted) {
+          navBack(
+            context,
+            fallback: Routes.mitra,
+            arguments: MitraShell.tabAkun,
+          );
+        }
       },
       child: Scaffold(
         appBar: const TopBar(title: 'Edit profil'),

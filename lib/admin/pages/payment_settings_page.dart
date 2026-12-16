@@ -168,6 +168,7 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
         else ...[
           _qrisPanel(s),
           const SizedBox(height: 16),
+          _qrisLamaPanel(store),
           _disbursementPanel(),
         ],
       ],
@@ -340,6 +341,8 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
                       onPressed: _busy
                           ? null
                           : () => _run(() async {
+                              if (has && !await _konfirmasiGanti()) return;
+                              if (!mounted) return;
                               await context.read<AdminStore>().setQris(
                                 pending.emv,
                               );
@@ -362,6 +365,156 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
           ),
         ],
       ],
+    );
+  }
+
+  /// Peringatan sebelum QRIS diganti bila masih ada transaksi di QRIS aktif.
+  Future<bool> _konfirmasiGanti() async {
+    final store = context.read<AdminStore>();
+    final aktif = store.qrisAktif;
+    final n = aktif == null ? 0 : store.transaksiDiQris(aktif.id).length;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        key: const Key('konfirmasi-ganti-qris'),
+        title: const Text('Ganti QRIS?'),
+        content: Text(
+          n == 0
+              ? 'QRIS baru berlaku untuk transaksi yang dibuat sesudah ini.'
+              : '$n transaksi masih memakai QRIS lama dan tetap membayar ke '
+                    'sana. Jangan tutup merchant lama sebelum transaksi itu '
+                    'selesai, atau pindahkan/batalkan dari panel di bawah.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Ganti'),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  Future<String?> _mintaAlasan(String judul, String isi) {
+    final ctrl = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(judul),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(isi),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Alasan'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () {
+              if (ctrl.text.trim().isEmpty) return;
+              Navigator.pop(c, ctrl.text.trim());
+            },
+            child: const Text('Lanjut'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Transaksi yang masih terkunci di QRIS lama: pindahkan atau batalkan
+  /// massal (mis. merchant lama sudah tutup).
+  Widget _qrisLamaPanel(AdminStore store) {
+    final aktif = store.qrisAktif;
+    final lama = [
+      for (final v in store.qrisVersions)
+        if (v.id != aktif?.id && store.transaksiDiQris(v.id).isNotEmpty) v,
+    ];
+    if (lama.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Panel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const PanelHeader(
+              title: 'Transaksi di QRIS lama',
+              subtitle: 'Transaksi tetap membayar ke QRIS saat dibuat. Pindahkan ke QRIS aktif atau batalkan yang belum dibayar.',
+            ),
+            for (final v in lama) _barisQrisLama(store, v, aktif != null),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _barisQrisLama(AdminStore store, QrisVersion v, bool adaAktif) {
+    final daftar = store.transaksiDiQris(v.id);
+    final belumBayar = daftar.where((b) => b.booking.paidAmount == 0).length;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            '${v.merchantName ?? 'QRIS lama'} · ${daftar.length} transaksi '
+            '($belumBayar belum dibayar)',
+            style: AdminText.body,
+          ),
+          GhostButton(
+            label: 'Pindahkan semua ke QRIS aktif',
+            onPressed: _busy || !adaAktif
+                ? null
+                : () async {
+                    final a = await _mintaAlasan(
+                      'Pindahkan ${daftar.length} transaksi?',
+                      'Booking yang sedang menunggu verifikasi bukti dilewati.',
+                    );
+                    if (a == null || !mounted) return;
+                    await _run(
+                      () => store.pindahkanQrisMassal(v.id, a),
+                      'Transaksi dipindahkan ke QRIS aktif',
+                    );
+                  },
+          ),
+          GhostButton(
+            label: 'Batalkan semua yang belum dibayar',
+            onPressed: _busy || belumBayar == 0
+                ? null
+                : () async {
+                    final a = await _mintaAlasan(
+                      'Batalkan $belumBayar booking?',
+                      'Booking yang sudah ada pembayaran atau bukti dilewati.',
+                    );
+                    if (a == null || !mounted) return;
+                    await _run(() async {
+                      final r = await store.batalkanBookingQris(v.id, a);
+                      if (mounted) {
+                        _toast(
+                          '${r.cancelled} dibatalkan, ${r.skipped} dilewati',
+                        );
+                      }
+                    }, 'Pembatalan diproses');
+                  },
+          ),
+        ],
+      ),
     );
   }
 

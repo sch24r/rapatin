@@ -25,7 +25,8 @@ for f in supabase/migrations/*.sql; do
 done
 if [ -f supabase/seed.sql ]; then
   echo "== seed.sql"
-  psql -f /supabase/seed.sql
+  # UUID tetap: tes pgTAP memakai tests.id(); produksi/lokal biasa memakai UUID acak.
+  docker exec -i -e PGOPTIONS='-c seed.random_ids=off' "$NAME" psql -U postgres -v ON_ERROR_STOP=1 -q -f /supabase/seed.sql
 fi
 echo "== pgTAP"
 psql -c "create extension if not exists pgtap;"

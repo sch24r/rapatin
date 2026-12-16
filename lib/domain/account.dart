@@ -79,6 +79,9 @@ abstract class PaymentSettings with _$PaymentSettings {
     String? qrisEmv,
     String? merchantName,
     String? nmid,
+
+    /// Versi QRIS aktif (transaksi baru mengunci versi ini).
+    String? qrisVersionId,
     String? updatedBy,
     DateTime? updatedAt,
 
@@ -140,4 +143,49 @@ abstract class AdminLog with _$AdminLog {
 
   factory AdminLog.fromJson(Map<String, dynamic> json) =>
       _$AdminLogFromJson(json);
+}
+
+/// Satu QRIS yang pernah/sedang dipakai. Tidak pernah diubah; transaksi mengunci
+/// versinya saat dibuat, jadi QRIS baru hanya berlaku untuk transaksi berikutnya.
+@freezed
+abstract class QrisVersion with _$QrisVersion {
+  const factory QrisVersion({
+    required String id,
+    required String qrisEmv,
+    String? merchantName,
+    String? nmid,
+    required DateTime createdAt,
+  }) = _QrisVersion;
+
+  factory QrisVersion.fromJson(Map<String, dynamic> json) =>
+      _$QrisVersionFromJson(json);
+}
+
+/// Jenis rekening tujuan yang bisa dikoreksi admin.
+enum RecipientKind { payout, refund, damages }
+
+/// Riwayat koreksi rekening tujuan oleh admin (bukti: thread Bantuan pemilik).
+@freezed
+abstract class RecipientCorrection with _$RecipientCorrection {
+  const factory RecipientCorrection({
+    required String id,
+    required RecipientKind kind,
+    required String itemId,
+    required String bookingId,
+    required String ownerId,
+    required String threadId,
+    required String lastMessageId,
+    String? oldBank,
+    String? oldAccountNumber,
+    String? oldAccountName,
+    required String newBank,
+    required String newAccountNumber,
+    required String newAccountName,
+    required String reason,
+    required String adminId,
+    required DateTime createdAt,
+  }) = _RecipientCorrection;
+
+  factory RecipientCorrection.fromJson(Map<String, dynamic> json) =>
+      _$RecipientCorrectionFromJson(json);
 }

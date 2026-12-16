@@ -65,7 +65,7 @@ Riwayat tidak pernah dihapus: booking, pembayaran, pembatalan, pencairan, sengke
 | Tempat | mitra `archive_venue`, admin `archive_venue(reason)`; `reopen_venue` | tolak `venue_in_use`; yang disuspend admin hanya bisa dibuka admin |
 | Pengguna | `delete_account` (sendiri), `set_user_suspended` (admin) | tolak `account_in_use` bila ada booking berjalan/dana belum cair; PII dianonimkan, `auth.users` dibanned |
 | Notifikasi | `dismiss_notification`, `dismiss_all_notifications` | milik sendiri |
-| Rekening pencairan | `set_payout_account` | ikut memperbarui payout `held`/`ready` |
+| Rekening pencairan | `set_payout_account` | berlaku untuk booking berikutnya; payout yang sudah ada tetap memakai rekening lama (terkunci). Rekening kosong ditolak (`partner_no_account`) saat booking dibuat, tempat disetujui, dan payout dibuat |
 
 Data tempat (nama, alamat, dst.) yang sudah terverifikasi boleh diubah mitra tanpa verifikasi ulang; hanya kolom verifikasi/rating yang dikunci.
 
@@ -73,6 +73,12 @@ Data tempat (nama, alamat, dst.) yang sudah terverifikasi boleh diubah mitra tan
 - Satu ulasan per booking `completed` (`rate_booking`). Penyewa memilih `anonymous`: nama tampil apa adanya atau disamarkan `B*** S***` (`mask_name`, juga `maskNama` di Dart).
 - Daftar publik hanya lewat RPC `venue_reviews(venue, limit, offset)`; penyamaran dilakukan di server sehingga nama asli ulasan anonim tak pernah sampai ke klien.
 - Mitra pemilik tempat membalas lewat `reply_rating` (maks. 500 karakter, boleh diubah atau dikosongkan). Penyewa tidak bisa membalas; tabel `ratings` tidak punya policy UPDATE.
+
+## Penguncian per transaksi
+- **QRIS**: tiap booking dan tiap keputusan ganti rugi mengunci versi QRIS (`qris_versions`) saat dibuat. QRIS baru hanya untuk transaksi sesudahnya. Admin: batalkan per transaksi (`cancel_booking`), pindahkan per transaksi (`move_booking_qris`, `move_damages_qris`), batalkan massal (`cancel_bookings_by_qris`, hanya yang belum bayar sama sekali), pindahkan massal (`move_qris_bulk`). `awaiting_verification` tidak bisa dipindah.
+- **Rekening mitra**: terkunci saat payout dibuat; ganti rugi memotret rekening mitra saat admin memutuskan `damages`.
+- **Rekening refund**: diisi penyewa sekali (dialog konfirmasi), lalu `refund_account_locked`.
+- **Koreksi admin** (`admin_correct_recipient`): tanpa batas jumlah, item belum final, wajib satu thread Bantuan milik pemilik yang memuat pesan pemilik sesudah item dibuat (`correction_evidence_required`). Dicatat di `recipient_corrections`, pemilik diberi notifikasi.
 
 ## Penerima pembayaran QRIS
 Nama merchant (tag 59) dan NMID diekstrak dari QRIS statis admin (`set_qris` / `QrisCodec.info`) dan disimpan di `payment_settings`. Layar penyewa menampilkannya (`PaymentSettings.payeeName`) menggantikan teks tetap "QRIS Rapatin"; teks itu hanya cadangan saat QRIS belum dipasang.

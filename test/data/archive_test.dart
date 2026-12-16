@@ -528,8 +528,20 @@ void main() {
   });
 
   test(
-    'ganti rekening pencairan memperbarui payout yang belum dibayar',
+    'ganti rekening pencairan tidak menimpa payout yang sudah ada (terkunci)',
     () async {
+      await masuk('admin@rapatin.id');
+      final mitraId = d.backend!.profiles.values
+          .firstWhere((p) => p.email == 'mitra1@rapatin.id')
+          .id;
+      final sebelum = {
+        for (final p in (await d.admin.load()).payoutsList)
+          if (p.partnerId == mitraId &&
+              (p.status == PayoutStatus.held || p.status == PayoutStatus.ready))
+            p.id: p.recipientAccountNumber,
+      };
+      expect(sebelum, isNotEmpty);
+      await d.auth.signOut();
       await masuk('mitra1@rapatin.id');
       await d.auth.updatePayoutAccount(
         const BankAccount(
@@ -538,19 +550,18 @@ void main() {
           accountName: 'Budi Santoso',
         ),
       );
-      final mitraId = d.auth.currentUser!.id;
       await d.auth.signOut();
       await masuk('admin@rapatin.id');
-      final belum = (await d.admin.load()).payoutsList.where(
-        (p) =>
-            p.partnerId == mitraId &&
-            (p.status == PayoutStatus.held || p.status == PayoutStatus.ready),
-      );
-      expect(belum, isNotEmpty);
+      final sesudah = {
+        for (final p in (await d.admin.load()).payoutsList)
+          if (sebelum.containsKey(p.id)) p.id: p.recipientAccountNumber,
+      };
       expect(
-        belum.every((p) => p.recipientAccountNumber == '1234567890'),
-        isTrue,
+        sesudah,
+        sebelum,
+        reason: 'rekening payout lama tidak ikut berubah',
       );
+      expect(sesudah.values, isNot(contains('1234567890')));
     },
   );
 

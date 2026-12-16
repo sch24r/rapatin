@@ -63,6 +63,8 @@ class AdminStore extends ChangeNotifier {
   List<RenterWarning> renterWarnings = const [];
   List<PartnerPenalty> partnerPenalties = const [];
   PaymentSettings settings = const PaymentSettings();
+  List<QrisVersion> qrisVersions = const [];
+  List<RecipientCorrection> koreksi = const [];
   List<Profile> pengguna = const [];
 
   /// Mulai memuat dan menyegarkan berkala. Dipanggil setelah admin masuk.
@@ -138,6 +140,8 @@ class AdminStore extends ChangeNotifier {
     partnerPenalties = s.partnerPenalties;
     chat = s.threads;
     pengguna = s.users;
+    qrisVersions = s.qrisVersions;
+    koreksi = s.corrections;
 
     verifikasi = [
       for (final b in s.bookings)
@@ -466,6 +470,86 @@ class AdminStore extends ChangeNotifier {
   Future<void> setQris(String emv) => _aksi(() => _repo.setQris(emv));
 
   Future<void> hapusQris() => _aksi(_repo.clearQris);
+
+  /// Versi QRIS yang sedang aktif (terbaru dengan EMV yang sama dengan setelan).
+  QrisVersion? get qrisAktif {
+    final id = settings.qrisVersionId;
+    for (final v in qrisVersions) {
+      if (v.id == id) return v;
+    }
+    return null;
+  }
+
+  static const _statusPindah = {
+    BookingStatus.pendingConfirmation,
+    BookingStatus.awaitingPayment,
+    BookingStatus.partiallyPaid,
+  };
+
+  /// Booking berjalan yang masih terkunci di QRIS [versionId].
+  List<BookingView> transaksiDiQris(String versionId) => [
+    for (final b in bookings)
+      if (b.booking.qrisVersionId == versionId &&
+          {
+            ..._statusPindah,
+            BookingStatus.awaitingVerification,
+          }.contains(b.booking.status))
+        b,
+  ];
+
+  /// Bisa dipindah satu per satu ke QRIS aktif.
+  bool bisaPindahQris(BookingView b) =>
+      qrisAktif != null &&
+      b.booking.qrisVersionId != null &&
+      b.booking.qrisVersionId != qrisAktif!.id &&
+      _statusPindah.contains(b.booking.status);
+
+  Future<void> pindahkanQris(BookingView b, String alasan) =>
+      _aksi(() => _repo.moveBookingQris(b.booking.id, alasan));
+
+  Future<void> pindahkanQrisGanti(Sengketa d, String alasan) =>
+      _aksi(() => _repo.moveDamagesQris(d.dispute.id, alasan));
+
+  Future<int> pindahkanQrisMassal(String versionId, String alasan) async {
+    var n = 0;
+    await _aksi(() async => n = await _repo.moveQrisBulk(versionId, alasan));
+    return n;
+  }
+
+  Future<({int cancelled, int skipped})> batalkanBookingQris(
+    String versionId,
+    String alasan,
+  ) async {
+    var r = (cancelled: 0, skipped: 0);
+    await _aksi(
+      () async => r = await _repo.cancelBookingsByQris(versionId, alasan),
+    );
+    return r;
+  }
+
+  /// Thread Bantuan milik [userId] yang memuat pesan pemilik sesudah [sejak].
+  List<SupportThread> threadBukti(String userId, DateTime sejak) => [
+    for (final t in chat)
+      if (t.userId == userId &&
+          t.messages.any((m) => !m.fromAdmin && m.createdAt.isAfter(sejak)))
+        t,
+  ];
+
+  Future<void> koreksiRekening({
+    required RecipientKind kind,
+    required String itemId,
+    required String threadId,
+    required BankAccount rekening,
+    required String alasan,
+  }) => _aksi(
+    () => _repo.correctRecipient(
+      kind: kind,
+      itemId: itemId,
+      threadId: threadId,
+      account: rekening,
+      reason: alasan,
+    ),
+  );
 
   Future<void> setRekeningKeluar(BankAccount akun) =>
       _aksi(() => _repo.setDisbursementAccount(akun));

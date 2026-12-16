@@ -406,6 +406,12 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Tanpa ganti rugi'));
       await t.pumpAndSettle();
+      expect(hasil, 0, reason: '0 = kirim laporan tanpa ganti rugi');
+      // Batal / ketuk di luar dialog = laporan tidak dikirim (null).
+      await t.tap(find.text('buka'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Batal'));
+      await t.pumpAndSettle();
       expect(hasil, isNull);
     });
   });

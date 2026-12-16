@@ -9,7 +9,6 @@ import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app.dart';
 import '../../widgets/bank_dropdown.dart';
-import '../../core/banks.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/photo_store.dart';
 import '../../core/storage/file_storage.dart';
@@ -51,11 +50,32 @@ class _MitraRegisterScreenState extends State<MitraRegisterScreen> {
     super.dispose();
   }
 
+  @override
+  void initState() {
+    super.initState();
+    keBerandaBilaSudahMasuk(context);
+  }
+
   Future<void> _daftar() async {
-    if ([_nama, _usaha, _email, _sandi].any((c) => c.text.trim().isEmpty)) {
+    final galatProfil = Validators.signUpProfile(
+      name: _nama.text,
+      phone: _hp.text,
+    );
+    if ([
+      _nama,
+      _usaha,
+      _email,
+      _hp,
+      _sandi,
+    ].any((c) => c.text.trim().isEmpty)) {
       setState(
-        () => _galat = 'Lengkapi nama, nama usaha, email, dan kata sandi.',
+        () => _galat =
+            'Lengkapi nama, nama usaha, email, nomor HP, dan kata sandi.',
       );
+      return;
+    }
+    if (galatProfil != null) {
+      setState(() => _galat = galatProfil);
       return;
     }
     setState(() {
@@ -68,7 +88,7 @@ class _MitraRegisterScreenState extends State<MitraRegisterScreen> {
         name: _nama.text,
         email: _email.text,
         password: _sandi.text,
-        phone: _hp.text.trim().isEmpty ? null : _hp.text.trim(),
+        phone: Validators.normalizePhone(_hp.text),
       );
       if (!mounted) return;
       navReplace(
@@ -100,6 +120,10 @@ class _MitraRegisterScreenState extends State<MitraRegisterScreen> {
       title: 'Daftar sebagai Mitra',
       subtitle: 'Untuk kafe dan resto yang punya ruang rombongan.',
       fields: [
+        if (_galat != null) ...[
+          InfoBanner(tone: BannerTone.danger, message: _galat!),
+          const SizedBox(height: Gap.x16),
+        ],
         LabeledField(
           label: 'Nama pemilik/pengelola',
           hint: 'Nama lengkap',
@@ -130,7 +154,7 @@ class _MitraRegisterScreenState extends State<MitraRegisterScreen> {
           controller: _hp,
         ),
         const SizedBox(height: Gap.x16),
-        PasswordField(controller: _sandi, errorText: _galat),
+        PasswordField(controller: _sandi),
       ],
       cta: FilledButton(
         onPressed: _kirim ? null : _daftar,
@@ -161,7 +185,7 @@ class _MitraDataTempatScreenState extends State<MitraDataTempatScreen> {
   late final TextEditingController _tutup;
   late final TextEditingController _noRek;
   late final TextEditingController _namaRek;
-  late String _bank;
+  String? _bank;
   late final List<String> _foto;
   bool _memilih = false;
   bool _simpanLagi = false;
@@ -180,7 +204,7 @@ class _MitraDataTempatScreenState extends State<MitraDataTempatScreen> {
     _namaRek = TextEditingController(
       text: rek?.accountName ?? deps.auth.currentUser?.name ?? '',
     );
-    _bank = rek?.bank ?? kBanks.first;
+    _bank = rek?.bank;
     _foto = [...?v?.photos];
   }
 
@@ -261,6 +285,8 @@ class _MitraDataTempatScreenState extends State<MitraDataTempatScreen> {
       galat = 'Jam buka/tutup tidak valid. Contoh: 10.00 dan 22.00.';
     } else if (_foto.isEmpty) {
       galat = 'Tambahkan minimal 1 foto tempat.';
+    } else if (_bank == null) {
+      galat = 'Pilih bank atau e-wallet untuk pencairan.';
     } else if (Validators.accountNumber(noRek) != null ||
         !Validators.accountNameOk(_namaRek.text)) {
       galat =
@@ -279,7 +305,7 @@ class _MitraDataTempatScreenState extends State<MitraDataTempatScreen> {
     final ok = await runAction(context, () async {
       await deps.auth.updatePayoutAccount(
         BankAccount(
-          bank: _bank,
+          bank: _bank!,
           accountNumber: noRek,
           accountName: _namaRek.text.trim(),
         ),
@@ -482,11 +508,13 @@ class _MitraDataTempatScreenState extends State<MitraDataTempatScreen> {
           BankDropdown(
             label: 'Bank',
             value: _bank,
-            onChanged: (b) => setState(() => _bank = b ?? _bank),
+            onChanged: (b) => setState(() => _bank = b),
           ),
           const SizedBox(height: Gap.x16),
           LabeledField(
-            label: 'Nomor rekening',
+            label: Validators.isEwallet(_bank)
+                ? 'Nomor HP e-wallet'
+                : 'Nomor rekening',
             controller: _noRek,
             icon: LucideIcons300.wallet,
             keyboardType: TextInputType.number,

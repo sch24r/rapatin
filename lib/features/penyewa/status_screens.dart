@@ -27,6 +27,7 @@ import '../../domain/venue.dart';
 import '../../widgets/cards.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dialogs.dart';
+import '../../widgets/kartu_laporan.dart';
 import '../../widgets/live.dart';
 import '../../widgets/slip.dart';
 import '../../widgets/status_style.dart';
@@ -97,8 +98,7 @@ class _DetailBody extends StatelessWidget {
           if (_paidAtSomePoint) ...[
             OutlinedButton.icon(
               onPressed: () =>
-                  Navigator.of(context)
-                      .pushNamed(Routes.kuitansi, arguments: view.booking.id),
+                  navPush(context, Routes.kuitansi, arguments: view.booking.id),
               icon: const Icon(LucideIcons300.receiptText, size: 18),
               label: const Text('Kuitansi'),
             ),
@@ -112,6 +112,8 @@ class _DetailBody extends StatelessWidget {
           if (_myDispute != null) ...[
             const SizedBox(height: Gap.x16),
             _DisputeCard(dispute: _myDispute!),
+            const SizedBox(height: Gap.x8),
+            KartuLaporan(dispute: _myDispute!, viewer: UserRole.renter),
           ],
           if (_partnerReport != null) ...[
             const SizedBox(height: Gap.x16),
@@ -557,16 +559,21 @@ class _DetailBody extends StatelessWidget {
   }
 
   Future<void> _reschedule(BuildContext context) async {
+    final venue = view.venue;
     final date = await pickDate(
       context,
       initial: b.startsAt.add(const Duration(days: 1)),
       help: 'Tanggal baru',
+      // Hari tutup tempat tidak bisa dipilih.
+      selectable: (d) => !venue.closedWeekdays.contains(d.weekday),
     );
     if (date == null || !context.mounted) return;
     final time = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(b.startsAt),
-      helpText: 'Jam mulai baru (kelipatan 30 menit)',
+      helpText: 'Jam mulai baru · ${venue.openLabel} · kelipatan 30 menit',
+      cancelText: 'Batal',
+      confirmText: 'Pilih',
     );
     if (time == null || !context.mounted) return;
     final start = DateTime(
@@ -576,6 +583,20 @@ class _DetailBody extends StatelessWidget {
       time.hour,
       time.minute,
     );
+    final mulai = time.hour * 60 + time.minute;
+    final durasi = b.endsAt.difference(b.startsAt).inMinutes;
+    final galat = time.minute % BookingPolicy.slotMinutes != 0
+        ? 'Pilih jam kelipatan 30 menit, mis. 14.00 atau 14.30.'
+        : !start.isAfter(appNow())
+        ? 'Jam itu sudah lewat. Pilih jadwal yang akan datang.'
+        : mulai < venue.openMinute || mulai + durasi > venue.closeMinute
+        ? 'Di luar jam buka (${venue.openLabel}). Acara ${durasi ~/ 60} jam'
+              '${durasi % 60 == 0 ? '' : ' ${durasi % 60} menit'} harus selesai sebelum tutup.'
+        : null;
+    if (galat != null) {
+      showToast(context, galat, error: true);
+      return;
+    }
     await runAction(
       context,
       () => deps.bookings.requestReschedule(b.id, start),
@@ -772,7 +793,7 @@ class _DisputeCard extends StatelessWidget {
           ? '${dispute.outcome?.label ?? '-'}'
                 '${dispute.partialRefundAmount != null ? ' · ${rupiah(dispute.partialRefundAmount!)}' : ''}'
                 '${dispute.adminNote != null ? '\n${dispute.adminNote}' : ''}'
-          : 'Mitra menanggapi sebelum ${tanggalJam(dispute.partnerDeadline)}; '
+          : '${dispute.partnerRespondedAt != null ? 'Mitra sudah menanggapi' : 'Mitra menanggapi sebelum ${tanggalJam(dispute.partnerDeadline)}'}; '
                 'admin memutuskan sebelum ${tanggalJam(dispute.adminDeadline)}.',
     );
   }
@@ -1008,120 +1029,175 @@ class _RatingScreenState extends State<RatingScreen> {
     );
     if (!mounted) return;
     setState(() => _kirim = false);
-    if (ok) Navigator.pop(context);
+    if (ok) {
+      navBack(
+        context,
+        fallback: Routes.detailBooking,
+        arguments: widget.bookingId,
+      );
+    }
   }
+
+  /// Booking ini sudah dinilai (mis. notifikasi "Beri rating" diketuk lagi).
+  Widget _sudahDinilai(BuildContext context, BookingView v) => Scaffold(
+    appBar: const TopBar(title: 'Beri rating'),
+    body: ListView(
+      padding: const EdgeInsets.all(Gap.x16),
+      children: [
+        InfoBanner(
+          tone: BannerTone.success,
+          title: 'Kamu sudah memberi rating',
+          message:
+              '${v.rating!.value}/5 bintang untuk ${v.venue.name}. Terima kasih!',
+        ),
+        const SizedBox(height: Gap.x12),
+        OutlinedButton(
+          onPressed: () => navReplace(
+            context,
+            Routes.detailBooking,
+            arguments: v.booking.id,
+          ),
+          child: const Text('Lihat detail booking'),
+        ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     return Live<BookingView>(
       load: () => deps.bookings.byId(widget.bookingId),
-      builder: (context, v, _) => Scaffold(
-        appBar: const TopBar(title: 'Beri rating'),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(Gap.x16, 0, Gap.x16, Gap.x24),
-          children: [
-            AppCard(
-              child: Row(
+      builder: (context, v, _) => v.rating != null
+          ? _sudahDinilai(context, v)
+          : v.status != BookingStatus.completed
+          ? Scaffold(
+              appBar: const TopBar(title: 'Beri rating'),
+              body: const Padding(
+                padding: EdgeInsets.all(Gap.x16),
+                child: InfoBanner(
+                  tone: BannerTone.warning,
+                  message: 'Rating bisa diberikan setelah acara selesai.',
+                ),
+              ),
+            )
+          : Scaffold(
+              appBar: const TopBar(title: 'Beri rating'),
+              body: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  Gap.x16,
+                  0,
+                  Gap.x16,
+                  Gap.x24,
+                ),
                 children: [
-                  Photo(v.venue.coverPhoto, width: 56, height: 56, radius: 12),
-                  const SizedBox(width: Gap.x12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  AppCard(
+                    child: Row(
                       children: [
-                        Text(v.venue.name, style: AppText.h3),
-                        Text(
-                          v.booking.eventName,
-                          style: AppText.caption.copyWith(fontSize: 13),
+                        Photo(
+                          v.venue.coverPhoto,
+                          width: 56,
+                          height: 56,
+                          radius: 12,
+                        ),
+                        const SizedBox(width: Gap.x12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(v.venue.name, style: AppText.h3),
+                              Text(
+                                v.booking.eventName,
+                                style: AppText.caption.copyWith(fontSize: 13),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
                   ),
+                  const SizedBox(height: Gap.x24),
+                  Text(
+                    'Bagaimana tempatnya untuk rapat?',
+                    style: AppText.h2,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: Gap.x12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 1; i <= 5; i++)
+                        IconButton(
+                          tooltip: '$i bintang',
+                          iconSize: 36,
+                          onPressed: () => setState(() => _bintang = i),
+                          icon: Icon(
+                            i <= _bintang
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
+                            color: i <= _bintang
+                                ? AppColors.accent
+                                : AppColors.neutral,
+                          ),
+                        ),
+                    ],
+                  ),
+                  Text(
+                    _label[_bintang],
+                    textAlign: TextAlign.center,
+                    style: AppText.bodyMedium.tint(AppColors.primary),
+                  ),
+                  const SizedBox(height: Gap.x20),
+                  Text('Yang paling terasa', style: AppText.h3),
+                  const SizedBox(height: Gap.x8),
+                  Wrap(
+                    spacing: Gap.x8,
+                    runSpacing: Gap.x8,
+                    children: [
+                      for (final t in const [
+                        'Ruang nyaman',
+                        'Proyektor siap',
+                        'Makanan enak',
+                        'Pelayanan ramah',
+                        'Tepat waktu',
+                        'Wi-Fi kencang',
+                      ])
+                        PillChip(
+                          label: t,
+                          selected: _tag.contains(t),
+                          onTap: () => setState(
+                            () =>
+                                _tag.contains(t) ? _tag.remove(t) : _tag.add(t),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: Gap.x20),
+                  LabeledField(
+                    label: 'Ulasan (opsional)',
+                    hint: 'Ceritakan pengalaman panitiamu',
+                    controller: _ulasan,
+                    maxLines: 4,
+                  ),
+                  const SizedBox(height: Gap.x12),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _anonim,
+                    onChanged: (x) => setState(() => _anonim = x),
+                    title: Text('Samarkan namaku', style: AppText.bodyMedium),
+                    subtitle: Text(
+                      'Ulasan tampil publik sebagai ${_anonim ? maskNama(deps.auth.currentUser?.name ?? '') : (deps.auth.currentUser?.name ?? 'namamu')}.',
+                      style: AppText.caption,
+                    ),
+                  ),
                 ],
               ),
-            ),
-            const SizedBox(height: Gap.x24),
-            Text(
-              'Bagaimana tempatnya untuk rapat?',
-              style: AppText.h2,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: Gap.x12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var i = 1; i <= 5; i++)
-                  IconButton(
-                    tooltip: '$i bintang',
-                    iconSize: 36,
-                    onPressed: () => setState(() => _bintang = i),
-                    icon: Icon(
-                      i <= _bintang
-                          ? Icons.star_rounded
-                          : Icons.star_outline_rounded,
-                      color: i <= _bintang
-                          ? AppColors.accent
-                          : AppColors.neutral,
-                    ),
-                  ),
-              ],
-            ),
-            Text(
-              _label[_bintang],
-              textAlign: TextAlign.center,
-              style: AppText.bodyMedium.tint(AppColors.primary),
-            ),
-            const SizedBox(height: Gap.x20),
-            Text('Yang paling terasa', style: AppText.h3),
-            const SizedBox(height: Gap.x8),
-            Wrap(
-              spacing: Gap.x8,
-              runSpacing: Gap.x8,
-              children: [
-                for (final t in const [
-                  'Ruang nyaman',
-                  'Proyektor siap',
-                  'Makanan enak',
-                  'Pelayanan ramah',
-                  'Tepat waktu',
-                  'Wi-Fi kencang',
-                ])
-                  PillChip(
-                    label: t,
-                    selected: _tag.contains(t),
-                    onTap: () => setState(
-                      () => _tag.contains(t) ? _tag.remove(t) : _tag.add(t),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: Gap.x20),
-            LabeledField(
-              label: 'Ulasan (opsional)',
-              hint: 'Ceritakan pengalaman panitiamu',
-              controller: _ulasan,
-              maxLines: 4,
-            ),
-            const SizedBox(height: Gap.x12),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: _anonim,
-              onChanged: (x) => setState(() => _anonim = x),
-              title: Text('Samarkan namaku', style: AppText.bodyMedium),
-              subtitle: Text(
-                'Ulasan tampil publik sebagai ${_anonim ? maskNama(deps.auth.currentUser?.name ?? '') : (deps.auth.currentUser?.name ?? 'namamu')}.',
-                style: AppText.caption,
+              bottomNavigationBar: BottomActionBar(
+                child: FilledButton(
+                  onPressed: _bintang == 0 || _kirim ? null : _submit,
+                  child: const Text('Kirim rating'),
+                ),
               ),
             ),
-          ],
-        ),
-        bottomNavigationBar: BottomActionBar(
-          child: FilledButton(
-            onPressed: _bintang == 0 || _kirim ? null : _submit,
-            child: const Text('Kirim rating'),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -1167,23 +1243,59 @@ class _FormPembatalanState extends State<FormPembatalan> {
 
   bool get _ewallet => Validators.isEwallet(_bank);
 
-  void _kirim() {
+  Future<void> _kirim() async {
     setState(() => _cobaKirim = true);
     final valid = _form.currentState!.validate();
     if (!valid || _bank == null) return;
-    Navigator.pop(context, (
-      account: BankAccount(
-        bank: _bank!,
-        accountName: _nama.text.trim(),
-        accountNumber: _nomor.text.trim(),
+    final account = BankAccount(
+      bank: _bank!,
+      accountName: _nama.text.trim(),
+      accountNumber: _nomor.text.trim(),
+    );
+    // Rekening refund hanya bisa diisi sekali: minta konfirmasi sebelum tersimpan.
+    final yakin = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const ValueKey('konfirmasi-rekening-refund'),
+        title: const Text('Simpan rekening refund?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${account.bank}\n${account.accountNumber}\na.n. ${account.accountName}',
+              style: AppText.bodyMedium,
+            ),
+            const SizedBox(height: Gap.x12),
+            Text(
+              'Rekening ini tidak bisa diubah setelah disimpan. Periksa lagi '
+              'nomor dan namanya. Bila ternyata salah, hubungi Bantuan; admin '
+              'akan memeriksa dan mengoreksinya.',
+              style: AppText.body.muted,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Periksa lagi'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Ya, simpan'),
+          ),
+        ],
       ),
-      reason: _alasan,
-    ));
+    );
+    if (yakin != true || !mounted) return;
+    Navigator.pop(context, (account: account, reason: _alasan));
   }
 
   @override
   Widget build(BuildContext context) {
     final b = widget.view.booking;
+    // Yang benar-benar masuk (bisa sebagian), bukan total tagihan.
+    final dibayar = b.paidAmount > 0 ? b.paidAmount : b.totalAmount;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
@@ -1216,11 +1328,11 @@ class _FormPembatalanState extends State<FormPembatalan> {
                 ),
                 child: Column(
                   children: [
-                    PriceRow('Dibayar', rupiah(b.totalAmount)),
-                    if (widget.refundAmount < b.totalAmount)
+                    PriceRow('Dibayar', rupiah(dibayar)),
+                    if (widget.refundAmount < dibayar)
                       PriceRow(
                         'Biaya layanan (tidak kembali)',
-                        '−${rupiah(b.totalAmount - widget.refundAmount)}',
+                        '−${rupiah(dibayar - widget.refundAmount)}',
                       ),
                     PriceRow(
                       'Dana kembali',

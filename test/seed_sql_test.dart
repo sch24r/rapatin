@@ -22,4 +22,12 @@ void main() {
       reason: 'Jalankan `flutter test tool/gen_seed.dart` lalu commit.',
     );
   });
+
+  test('supabase/seed_minimal.sql sama dengan hasil tool/gen_seed.dart', () {
+    expect(
+      File('supabase/seed_minimal.sql').readAsStringSync(),
+      buildMinimalSeedSql(),
+      reason: 'Jalankan `flutter test tool/gen_seed.dart` lalu commit.',
+    );
+  });
 }

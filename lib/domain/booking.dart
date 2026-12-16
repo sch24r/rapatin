@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../core/policy/booking_rules.dart';
+import 'bank_account.dart';
 import 'enums.dart';
 import 'venue.dart';
 
@@ -54,6 +55,9 @@ abstract class Booking with _$Booking {
     CancelledBy? cancelledBy,
     String? cancelReason,
     DateTime? cancelledAt,
+
+    /// Versi QRIS yang dikunci saat booking dibuat. `null` = data lama (QRIS aktif).
+    String? qrisVersionId,
   }) = _Booking;
 
   factory Booking.fromJson(Map<String, dynamic> json) =>
@@ -93,6 +97,9 @@ abstract class Payment with _$Payment {
 
     /// Terisi bila pembayaran ini untuk ganti rugi sengketa (bukan booking).
     String? disputeId,
+
+    /// Versi QRIS yang dipakai transaksi ini saat bukti diunggah.
+    String? qrisVersionId,
   }) = _Payment;
 
   factory Payment.fromJson(Map<String, dynamic> json) =>
@@ -211,6 +218,14 @@ abstract class Dispute with _$Dispute {
     String? damagesWaiveReason,
     DateTime? damagesForwardedAt,
     String? damagesForwardReference,
+
+    /// Rekening mitra penerima ganti rugi, dikunci saat keputusan `damages`.
+    String? damagesRecipientBank,
+    String? damagesRecipientAccountNumber,
+    String? damagesRecipientAccountName,
+
+    /// Versi QRIS yang dikunci saat keputusan `damages`.
+    String? damagesQrisVersionId,
     DisputeOutcome? outcome,
     int? partialRefundAmount,
     String? adminNote,
@@ -233,6 +248,15 @@ abstract class Dispute with _$Dispute {
   /// Penyewa diblokir booking baru: tenggakan lewat tenggat dan belum lunas/dibebaskan.
   bool get blocksRenter =>
       hasDamages && damagesOverdueAt != null && !damagesSettled;
+
+  /// Rekening mitra untuk meneruskan ganti rugi (snapshot saat keputusan).
+  BankAccount? get damagesRecipient => damagesRecipientAccountNumber == null
+      ? null
+      : BankAccount(
+          bank: damagesRecipientBank ?? '',
+          accountNumber: damagesRecipientAccountNumber,
+          accountName: damagesRecipientAccountName ?? '',
+        );
 
   DateTime get partnerDeadline => BookingRules.disputePartnerDeadline(openedAt);
   DateTime get adminDeadline => BookingRules.disputeAdminDeadline(openedAt);

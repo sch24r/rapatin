@@ -116,7 +116,10 @@ void main() {
 
     test('refund selesai menyimpan rekening pengirim Rapatin', () async {
       final s = await _store();
-      final r = s.refundMenunggu.firstOrNull;
+      // Hanya refund yang rekening penyewanya sudah terisi yang bisa diselesaikan.
+      final r = s.refundMenunggu
+          .where((x) => x.cancellation.refundAccountNumber != null)
+          .firstOrNull;
       if (r == null) return; // seed tanpa refund tertunda
       await s.selesaikanRefund(r, 'TRF-0001', _sumber);
       final baru = s.refund.firstWhere(

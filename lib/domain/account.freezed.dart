@@ -649,7 +649,8 @@ as DateTime?,
 mixin _$PaymentSettings {
 
 /// Teks EMV QRIS statis. `null` = belum ada → penyewa tidak bisa bertransaksi.
- String? get qrisEmv; String? get merchantName; String? get nmid; String? get updatedBy; DateTime? get updatedAt;/// Rekening Rapatin untuk transfer keluar (refund & pencairan).
+ String? get qrisEmv; String? get merchantName; String? get nmid;/// Versi QRIS aktif (transaksi baru mengunci versi ini).
+ String? get qrisVersionId; String? get updatedBy; DateTime? get updatedAt;/// Rekening Rapatin untuk transfer keluar (refund & pencairan).
  BankAccount? get disbursementAccount;
 /// Create a copy of PaymentSettings
 /// with the given fields replaced by the non-null parameter values.
@@ -664,20 +665,20 @@ $PaymentSettingsCopyWith<PaymentSettings> get copyWith => _$PaymentSettingsCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as PaymentSettings;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PaymentSettings&&(identical(other.qrisEmv, _this.qrisEmv) || other.qrisEmv == _this.qrisEmv)&&(identical(other.merchantName, _this.merchantName) || other.merchantName == _this.merchantName)&&(identical(other.nmid, _this.nmid) || other.nmid == _this.nmid)&&(identical(other.updatedBy, _this.updatedBy) || other.updatedBy == _this.updatedBy)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.disbursementAccount, _this.disbursementAccount) || other.disbursementAccount == _this.disbursementAccount));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PaymentSettings&&(identical(other.qrisEmv, _this.qrisEmv) || other.qrisEmv == _this.qrisEmv)&&(identical(other.merchantName, _this.merchantName) || other.merchantName == _this.merchantName)&&(identical(other.nmid, _this.nmid) || other.nmid == _this.nmid)&&(identical(other.qrisVersionId, _this.qrisVersionId) || other.qrisVersionId == _this.qrisVersionId)&&(identical(other.updatedBy, _this.updatedBy) || other.updatedBy == _this.updatedBy)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.disbursementAccount, _this.disbursementAccount) || other.disbursementAccount == _this.disbursementAccount));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as PaymentSettings;
-  return Object.hash(runtimeType,_this.qrisEmv,_this.merchantName,_this.nmid,_this.updatedBy,_this.updatedAt,_this.disbursementAccount);
+  return Object.hash(runtimeType,_this.qrisEmv,_this.merchantName,_this.nmid,_this.qrisVersionId,_this.updatedBy,_this.updatedAt,_this.disbursementAccount);
 }
 
 @override
 String toString() {
   final _this = this as PaymentSettings;
-  return 'PaymentSettings(qrisEmv: ${_this.qrisEmv}, merchantName: ${_this.merchantName}, nmid: ${_this.nmid}, updatedBy: ${_this.updatedBy}, updatedAt: ${_this.updatedAt}, disbursementAccount: ${_this.disbursementAccount})';
+  return 'PaymentSettings(qrisEmv: ${_this.qrisEmv}, merchantName: ${_this.merchantName}, nmid: ${_this.nmid}, qrisVersionId: ${_this.qrisVersionId}, updatedBy: ${_this.updatedBy}, updatedAt: ${_this.updatedAt}, disbursementAccount: ${_this.disbursementAccount})';
 }
 
 
@@ -688,7 +689,7 @@ abstract mixin class $PaymentSettingsCopyWith<$Res>  {
   factory $PaymentSettingsCopyWith(PaymentSettings value, $Res Function(PaymentSettings) _then) = _$PaymentSettingsCopyWithImpl;
 @useResult
 $Res call({
- String? qrisEmv, String? merchantName, String? nmid, String? updatedBy, DateTime? updatedAt, BankAccount? disbursementAccount
+ String? qrisEmv, String? merchantName, String? nmid, String? qrisVersionId, String? updatedBy, DateTime? updatedAt, BankAccount? disbursementAccount
 });
 
 
@@ -705,11 +706,12 @@ class _$PaymentSettingsCopyWithImpl<$Res>
 
 /// Create a copy of PaymentSettings
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? qrisEmv = freezed,Object? merchantName = freezed,Object? nmid = freezed,Object? updatedBy = freezed,Object? updatedAt = freezed,Object? disbursementAccount = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? qrisEmv = freezed,Object? merchantName = freezed,Object? nmid = freezed,Object? qrisVersionId = freezed,Object? updatedBy = freezed,Object? updatedAt = freezed,Object? disbursementAccount = freezed,}) {
   return _then(PaymentSettings(
 qrisEmv: freezed == qrisEmv ? _self.qrisEmv : qrisEmv // ignore: cast_nullable_to_non_nullable
 as String?,merchantName: freezed == merchantName ? _self.merchantName : merchantName // ignore: cast_nullable_to_non_nullable
 as String?,nmid: freezed == nmid ? _self.nmid : nmid // ignore: cast_nullable_to_non_nullable
+as String?,qrisVersionId: freezed == qrisVersionId ? _self.qrisVersionId : qrisVersionId // ignore: cast_nullable_to_non_nullable
 as String?,updatedBy: freezed == updatedBy ? _self.updatedBy : updatedBy // ignore: cast_nullable_to_non_nullable
 as String?,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,disbursementAccount: freezed == disbursementAccount ? _self.disbursementAccount : disbursementAccount // ignore: cast_nullable_to_non_nullable
@@ -810,10 +812,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? qrisEmv,  String? merchantName,  String? nmid,  String? updatedBy,  DateTime? updatedAt,  BankAccount? disbursementAccount)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? qrisEmv,  String? merchantName,  String? nmid,  String? qrisVersionId,  String? updatedBy,  DateTime? updatedAt,  BankAccount? disbursementAccount)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PaymentSettings() when $default != null:
-return $default(_that.qrisEmv,_that.merchantName,_that.nmid,_that.updatedBy,_that.updatedAt,_that.disbursementAccount);case _:
+return $default(_that.qrisEmv,_that.merchantName,_that.nmid,_that.qrisVersionId,_that.updatedBy,_that.updatedAt,_that.disbursementAccount);case _:
   return orElse();
 
 }
@@ -831,10 +833,10 @@ return $default(_that.qrisEmv,_that.merchantName,_that.nmid,_that.updatedBy,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? qrisEmv,  String? merchantName,  String? nmid,  String? updatedBy,  DateTime? updatedAt,  BankAccount? disbursementAccount)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? qrisEmv,  String? merchantName,  String? nmid,  String? qrisVersionId,  String? updatedBy,  DateTime? updatedAt,  BankAccount? disbursementAccount)  $default,) {final _that = this;
 switch (_that) {
 case _PaymentSettings():
-return $default(_that.qrisEmv,_that.merchantName,_that.nmid,_that.updatedBy,_that.updatedAt,_that.disbursementAccount);case _:
+return $default(_that.qrisEmv,_that.merchantName,_that.nmid,_that.qrisVersionId,_that.updatedBy,_that.updatedAt,_that.disbursementAccount);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -851,10 +853,10 @@ return $default(_that.qrisEmv,_that.merchantName,_that.nmid,_that.updatedBy,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? qrisEmv,  String? merchantName,  String? nmid,  String? updatedBy,  DateTime? updatedAt,  BankAccount? disbursementAccount)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? qrisEmv,  String? merchantName,  String? nmid,  String? qrisVersionId,  String? updatedBy,  DateTime? updatedAt,  BankAccount? disbursementAccount)?  $default,) {final _that = this;
 switch (_that) {
 case _PaymentSettings() when $default != null:
-return $default(_that.qrisEmv,_that.merchantName,_that.nmid,_that.updatedBy,_that.updatedAt,_that.disbursementAccount);case _:
+return $default(_that.qrisEmv,_that.merchantName,_that.nmid,_that.qrisVersionId,_that.updatedBy,_that.updatedAt,_that.disbursementAccount);case _:
   return null;
 
 }
@@ -866,13 +868,15 @@ return $default(_that.qrisEmv,_that.merchantName,_that.nmid,_that.updatedBy,_tha
 @JsonSerializable()
 
 class _PaymentSettings extends PaymentSettings {
-  const _PaymentSettings({this.qrisEmv, this.merchantName, this.nmid, this.updatedBy, this.updatedAt, this.disbursementAccount}): super._();
+  const _PaymentSettings({this.qrisEmv, this.merchantName, this.nmid, this.qrisVersionId, this.updatedBy, this.updatedAt, this.disbursementAccount}): super._();
   factory _PaymentSettings.fromJson(Map<String, dynamic> json) => _$PaymentSettingsFromJson(json);
 
 /// Teks EMV QRIS statis. `null` = belum ada → penyewa tidak bisa bertransaksi.
 @override final  String? qrisEmv;
 @override final  String? merchantName;
 @override final  String? nmid;
+/// Versi QRIS aktif (transaksi baru mengunci versi ini).
+@override final  String? qrisVersionId;
 @override final  String? updatedBy;
 @override final  DateTime? updatedAt;
 /// Rekening Rapatin untuk transfer keluar (refund & pencairan).
@@ -891,18 +895,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PaymentSettings&&(identical(other.qrisEmv, qrisEmv) || other.qrisEmv == qrisEmv)&&(identical(other.merchantName, merchantName) || other.merchantName == merchantName)&&(identical(other.nmid, nmid) || other.nmid == nmid)&&(identical(other.updatedBy, updatedBy) || other.updatedBy == updatedBy)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.disbursementAccount, disbursementAccount) || other.disbursementAccount == disbursementAccount));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PaymentSettings&&(identical(other.qrisEmv, qrisEmv) || other.qrisEmv == qrisEmv)&&(identical(other.merchantName, merchantName) || other.merchantName == merchantName)&&(identical(other.nmid, nmid) || other.nmid == nmid)&&(identical(other.qrisVersionId, qrisVersionId) || other.qrisVersionId == qrisVersionId)&&(identical(other.updatedBy, updatedBy) || other.updatedBy == updatedBy)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.disbursementAccount, disbursementAccount) || other.disbursementAccount == disbursementAccount));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,qrisEmv,merchantName,nmid,updatedBy,updatedAt,disbursementAccount);
+    return Object.hash(runtimeType,qrisEmv,merchantName,nmid,qrisVersionId,updatedBy,updatedAt,disbursementAccount);
 }
 
 @override
 String toString() {
-    return 'PaymentSettings(qrisEmv: $qrisEmv, merchantName: $merchantName, nmid: $nmid, updatedBy: $updatedBy, updatedAt: $updatedAt, disbursementAccount: $disbursementAccount)';
+    return 'PaymentSettings(qrisEmv: $qrisEmv, merchantName: $merchantName, nmid: $nmid, qrisVersionId: $qrisVersionId, updatedBy: $updatedBy, updatedAt: $updatedAt, disbursementAccount: $disbursementAccount)';
 }
 
 
@@ -913,7 +917,7 @@ abstract mixin class _$PaymentSettingsCopyWith<$Res> implements $PaymentSettings
   factory _$PaymentSettingsCopyWith(_PaymentSettings value, $Res Function(_PaymentSettings) _then) = __$PaymentSettingsCopyWithImpl;
 @override @useResult
 $Res call({
- String? qrisEmv, String? merchantName, String? nmid, String? updatedBy, DateTime? updatedAt, BankAccount? disbursementAccount
+ String? qrisEmv, String? merchantName, String? nmid, String? qrisVersionId, String? updatedBy, DateTime? updatedAt, BankAccount? disbursementAccount
 });
 
 
@@ -930,11 +934,12 @@ class __$PaymentSettingsCopyWithImpl<$Res>
 
 /// Create a copy of PaymentSettings
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? qrisEmv = freezed,Object? merchantName = freezed,Object? nmid = freezed,Object? updatedBy = freezed,Object? updatedAt = freezed,Object? disbursementAccount = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? qrisEmv = freezed,Object? merchantName = freezed,Object? nmid = freezed,Object? qrisVersionId = freezed,Object? updatedBy = freezed,Object? updatedAt = freezed,Object? disbursementAccount = freezed,}) {
   return _then(_PaymentSettings(
 qrisEmv: freezed == qrisEmv ? _self.qrisEmv : qrisEmv // ignore: cast_nullable_to_non_nullable
 as String?,merchantName: freezed == merchantName ? _self.merchantName : merchantName // ignore: cast_nullable_to_non_nullable
 as String?,nmid: freezed == nmid ? _self.nmid : nmid // ignore: cast_nullable_to_non_nullable
+as String?,qrisVersionId: freezed == qrisVersionId ? _self.qrisVersionId : qrisVersionId // ignore: cast_nullable_to_non_nullable
 as String?,updatedBy: freezed == updatedBy ? _self.updatedBy : updatedBy // ignore: cast_nullable_to_non_nullable
 as String?,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,disbursementAccount: freezed == disbursementAccount ? _self.disbursementAccount : disbursementAccount // ignore: cast_nullable_to_non_nullable
@@ -1544,6 +1549,603 @@ as String,rowId: null == rowId ? _self.rowId : rowId // ignore: cast_nullable_to
 as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
 as String?,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$QrisVersion {
+
+ String get id; String get qrisEmv; String? get merchantName; String? get nmid; DateTime get createdAt;
+/// Create a copy of QrisVersion
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$QrisVersionCopyWith<QrisVersion> get copyWith => _$QrisVersionCopyWithImpl<QrisVersion>(this as QrisVersion, _$identity);
+
+  /// Serializes this QrisVersion to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as QrisVersion;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is QrisVersion&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.qrisEmv, _this.qrisEmv) || other.qrisEmv == _this.qrisEmv)&&(identical(other.merchantName, _this.merchantName) || other.merchantName == _this.merchantName)&&(identical(other.nmid, _this.nmid) || other.nmid == _this.nmid)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as QrisVersion;
+  return Object.hash(runtimeType,_this.id,_this.qrisEmv,_this.merchantName,_this.nmid,_this.createdAt);
+}
+
+@override
+String toString() {
+  final _this = this as QrisVersion;
+  return 'QrisVersion(id: ${_this.id}, qrisEmv: ${_this.qrisEmv}, merchantName: ${_this.merchantName}, nmid: ${_this.nmid}, createdAt: ${_this.createdAt})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $QrisVersionCopyWith<$Res>  {
+  factory $QrisVersionCopyWith(QrisVersion value, $Res Function(QrisVersion) _then) = _$QrisVersionCopyWithImpl;
+@useResult
+$Res call({
+ String id, String qrisEmv, String? merchantName, String? nmid, DateTime createdAt
+});
+
+
+
+
+}
+/// @nodoc
+class _$QrisVersionCopyWithImpl<$Res>
+    implements $QrisVersionCopyWith<$Res> {
+  _$QrisVersionCopyWithImpl(this._self, this._then);
+
+  final QrisVersion _self;
+  final $Res Function(QrisVersion) _then;
+
+/// Create a copy of QrisVersion
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? qrisEmv = null,Object? merchantName = freezed,Object? nmid = freezed,Object? createdAt = null,}) {
+  return _then(QrisVersion(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,qrisEmv: null == qrisEmv ? _self.qrisEmv : qrisEmv // ignore: cast_nullable_to_non_nullable
+as String,merchantName: freezed == merchantName ? _self.merchantName : merchantName // ignore: cast_nullable_to_non_nullable
+as String?,nmid: freezed == nmid ? _self.nmid : nmid // ignore: cast_nullable_to_non_nullable
+as String?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as DateTime,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [QrisVersion].
+extension QrisVersionPatterns on QrisVersion {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _QrisVersion value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _QrisVersion() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _QrisVersion value)  $default,){
+final _that = this;
+switch (_that) {
+case _QrisVersion():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _QrisVersion value)?  $default,){
+final _that = this;
+switch (_that) {
+case _QrisVersion() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String qrisEmv,  String? merchantName,  String? nmid,  DateTime createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _QrisVersion() when $default != null:
+return $default(_that.id,_that.qrisEmv,_that.merchantName,_that.nmid,_that.createdAt);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String qrisEmv,  String? merchantName,  String? nmid,  DateTime createdAt)  $default,) {final _that = this;
+switch (_that) {
+case _QrisVersion():
+return $default(_that.id,_that.qrisEmv,_that.merchantName,_that.nmid,_that.createdAt);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String qrisEmv,  String? merchantName,  String? nmid,  DateTime createdAt)?  $default,) {final _that = this;
+switch (_that) {
+case _QrisVersion() when $default != null:
+return $default(_that.id,_that.qrisEmv,_that.merchantName,_that.nmid,_that.createdAt);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _QrisVersion implements QrisVersion {
+  const _QrisVersion({required this.id, required this.qrisEmv, this.merchantName, this.nmid, required this.createdAt});
+  factory _QrisVersion.fromJson(Map<String, dynamic> json) => _$QrisVersionFromJson(json);
+
+@override final  String id;
+@override final  String qrisEmv;
+@override final  String? merchantName;
+@override final  String? nmid;
+@override final  DateTime createdAt;
+
+/// Create a copy of QrisVersion
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$QrisVersionCopyWith<_QrisVersion> get copyWith => __$QrisVersionCopyWithImpl<_QrisVersion>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$QrisVersionToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _QrisVersion&&(identical(other.id, id) || other.id == id)&&(identical(other.qrisEmv, qrisEmv) || other.qrisEmv == qrisEmv)&&(identical(other.merchantName, merchantName) || other.merchantName == merchantName)&&(identical(other.nmid, nmid) || other.nmid == nmid)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id,qrisEmv,merchantName,nmid,createdAt);
+}
+
+@override
+String toString() {
+    return 'QrisVersion(id: $id, qrisEmv: $qrisEmv, merchantName: $merchantName, nmid: $nmid, createdAt: $createdAt)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$QrisVersionCopyWith<$Res> implements $QrisVersionCopyWith<$Res> {
+  factory _$QrisVersionCopyWith(_QrisVersion value, $Res Function(_QrisVersion) _then) = __$QrisVersionCopyWithImpl;
+@override @useResult
+$Res call({
+ String id, String qrisEmv, String? merchantName, String? nmid, DateTime createdAt
+});
+
+
+
+
+}
+/// @nodoc
+class __$QrisVersionCopyWithImpl<$Res>
+    implements _$QrisVersionCopyWith<$Res> {
+  __$QrisVersionCopyWithImpl(this._self, this._then);
+
+  final _QrisVersion _self;
+  final $Res Function(_QrisVersion) _then;
+
+/// Create a copy of QrisVersion
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? qrisEmv = null,Object? merchantName = freezed,Object? nmid = freezed,Object? createdAt = null,}) {
+  return _then(_QrisVersion(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,qrisEmv: null == qrisEmv ? _self.qrisEmv : qrisEmv // ignore: cast_nullable_to_non_nullable
+as String,merchantName: freezed == merchantName ? _self.merchantName : merchantName // ignore: cast_nullable_to_non_nullable
+as String?,nmid: freezed == nmid ? _self.nmid : nmid // ignore: cast_nullable_to_non_nullable
+as String?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as DateTime,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$RecipientCorrection {
+
+ String get id; RecipientKind get kind; String get itemId; String get bookingId; String get ownerId; String get threadId; String get lastMessageId; String? get oldBank; String? get oldAccountNumber; String? get oldAccountName; String get newBank; String get newAccountNumber; String get newAccountName; String get reason; String get adminId; DateTime get createdAt;
+/// Create a copy of RecipientCorrection
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$RecipientCorrectionCopyWith<RecipientCorrection> get copyWith => _$RecipientCorrectionCopyWithImpl<RecipientCorrection>(this as RecipientCorrection, _$identity);
+
+  /// Serializes this RecipientCorrection to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as RecipientCorrection;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is RecipientCorrection&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&(identical(other.itemId, _this.itemId) || other.itemId == _this.itemId)&&(identical(other.bookingId, _this.bookingId) || other.bookingId == _this.bookingId)&&(identical(other.ownerId, _this.ownerId) || other.ownerId == _this.ownerId)&&(identical(other.threadId, _this.threadId) || other.threadId == _this.threadId)&&(identical(other.lastMessageId, _this.lastMessageId) || other.lastMessageId == _this.lastMessageId)&&(identical(other.oldBank, _this.oldBank) || other.oldBank == _this.oldBank)&&(identical(other.oldAccountNumber, _this.oldAccountNumber) || other.oldAccountNumber == _this.oldAccountNumber)&&(identical(other.oldAccountName, _this.oldAccountName) || other.oldAccountName == _this.oldAccountName)&&(identical(other.newBank, _this.newBank) || other.newBank == _this.newBank)&&(identical(other.newAccountNumber, _this.newAccountNumber) || other.newAccountNumber == _this.newAccountNumber)&&(identical(other.newAccountName, _this.newAccountName) || other.newAccountName == _this.newAccountName)&&(identical(other.reason, _this.reason) || other.reason == _this.reason)&&(identical(other.adminId, _this.adminId) || other.adminId == _this.adminId)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as RecipientCorrection;
+  return Object.hash(runtimeType,_this.id,_this.kind,_this.itemId,_this.bookingId,_this.ownerId,_this.threadId,_this.lastMessageId,_this.oldBank,_this.oldAccountNumber,_this.oldAccountName,_this.newBank,_this.newAccountNumber,_this.newAccountName,_this.reason,_this.adminId,_this.createdAt);
+}
+
+@override
+String toString() {
+  final _this = this as RecipientCorrection;
+  return 'RecipientCorrection(id: ${_this.id}, kind: ${_this.kind}, itemId: ${_this.itemId}, bookingId: ${_this.bookingId}, ownerId: ${_this.ownerId}, threadId: ${_this.threadId}, lastMessageId: ${_this.lastMessageId}, oldBank: ${_this.oldBank}, oldAccountNumber: ${_this.oldAccountNumber}, oldAccountName: ${_this.oldAccountName}, newBank: ${_this.newBank}, newAccountNumber: ${_this.newAccountNumber}, newAccountName: ${_this.newAccountName}, reason: ${_this.reason}, adminId: ${_this.adminId}, createdAt: ${_this.createdAt})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $RecipientCorrectionCopyWith<$Res>  {
+  factory $RecipientCorrectionCopyWith(RecipientCorrection value, $Res Function(RecipientCorrection) _then) = _$RecipientCorrectionCopyWithImpl;
+@useResult
+$Res call({
+ String id, RecipientKind kind, String itemId, String bookingId, String ownerId, String threadId, String lastMessageId, String? oldBank, String? oldAccountNumber, String? oldAccountName, String newBank, String newAccountNumber, String newAccountName, String reason, String adminId, DateTime createdAt
+});
+
+
+
+
+}
+/// @nodoc
+class _$RecipientCorrectionCopyWithImpl<$Res>
+    implements $RecipientCorrectionCopyWith<$Res> {
+  _$RecipientCorrectionCopyWithImpl(this._self, this._then);
+
+  final RecipientCorrection _self;
+  final $Res Function(RecipientCorrection) _then;
+
+/// Create a copy of RecipientCorrection
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? kind = null,Object? itemId = null,Object? bookingId = null,Object? ownerId = null,Object? threadId = null,Object? lastMessageId = null,Object? oldBank = freezed,Object? oldAccountNumber = freezed,Object? oldAccountName = freezed,Object? newBank = null,Object? newAccountNumber = null,Object? newAccountName = null,Object? reason = null,Object? adminId = null,Object? createdAt = null,}) {
+  return _then(RecipientCorrection(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as RecipientKind,itemId: null == itemId ? _self.itemId : itemId // ignore: cast_nullable_to_non_nullable
+as String,bookingId: null == bookingId ? _self.bookingId : bookingId // ignore: cast_nullable_to_non_nullable
+as String,ownerId: null == ownerId ? _self.ownerId : ownerId // ignore: cast_nullable_to_non_nullable
+as String,threadId: null == threadId ? _self.threadId : threadId // ignore: cast_nullable_to_non_nullable
+as String,lastMessageId: null == lastMessageId ? _self.lastMessageId : lastMessageId // ignore: cast_nullable_to_non_nullable
+as String,oldBank: freezed == oldBank ? _self.oldBank : oldBank // ignore: cast_nullable_to_non_nullable
+as String?,oldAccountNumber: freezed == oldAccountNumber ? _self.oldAccountNumber : oldAccountNumber // ignore: cast_nullable_to_non_nullable
+as String?,oldAccountName: freezed == oldAccountName ? _self.oldAccountName : oldAccountName // ignore: cast_nullable_to_non_nullable
+as String?,newBank: null == newBank ? _self.newBank : newBank // ignore: cast_nullable_to_non_nullable
+as String,newAccountNumber: null == newAccountNumber ? _self.newAccountNumber : newAccountNumber // ignore: cast_nullable_to_non_nullable
+as String,newAccountName: null == newAccountName ? _self.newAccountName : newAccountName // ignore: cast_nullable_to_non_nullable
+as String,reason: null == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
+as String,adminId: null == adminId ? _self.adminId : adminId // ignore: cast_nullable_to_non_nullable
+as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as DateTime,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [RecipientCorrection].
+extension RecipientCorrectionPatterns on RecipientCorrection {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _RecipientCorrection value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _RecipientCorrection() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _RecipientCorrection value)  $default,){
+final _that = this;
+switch (_that) {
+case _RecipientCorrection():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _RecipientCorrection value)?  $default,){
+final _that = this;
+switch (_that) {
+case _RecipientCorrection() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  RecipientKind kind,  String itemId,  String bookingId,  String ownerId,  String threadId,  String lastMessageId,  String? oldBank,  String? oldAccountNumber,  String? oldAccountName,  String newBank,  String newAccountNumber,  String newAccountName,  String reason,  String adminId,  DateTime createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _RecipientCorrection() when $default != null:
+return $default(_that.id,_that.kind,_that.itemId,_that.bookingId,_that.ownerId,_that.threadId,_that.lastMessageId,_that.oldBank,_that.oldAccountNumber,_that.oldAccountName,_that.newBank,_that.newAccountNumber,_that.newAccountName,_that.reason,_that.adminId,_that.createdAt);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  RecipientKind kind,  String itemId,  String bookingId,  String ownerId,  String threadId,  String lastMessageId,  String? oldBank,  String? oldAccountNumber,  String? oldAccountName,  String newBank,  String newAccountNumber,  String newAccountName,  String reason,  String adminId,  DateTime createdAt)  $default,) {final _that = this;
+switch (_that) {
+case _RecipientCorrection():
+return $default(_that.id,_that.kind,_that.itemId,_that.bookingId,_that.ownerId,_that.threadId,_that.lastMessageId,_that.oldBank,_that.oldAccountNumber,_that.oldAccountName,_that.newBank,_that.newAccountNumber,_that.newAccountName,_that.reason,_that.adminId,_that.createdAt);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  RecipientKind kind,  String itemId,  String bookingId,  String ownerId,  String threadId,  String lastMessageId,  String? oldBank,  String? oldAccountNumber,  String? oldAccountName,  String newBank,  String newAccountNumber,  String newAccountName,  String reason,  String adminId,  DateTime createdAt)?  $default,) {final _that = this;
+switch (_that) {
+case _RecipientCorrection() when $default != null:
+return $default(_that.id,_that.kind,_that.itemId,_that.bookingId,_that.ownerId,_that.threadId,_that.lastMessageId,_that.oldBank,_that.oldAccountNumber,_that.oldAccountName,_that.newBank,_that.newAccountNumber,_that.newAccountName,_that.reason,_that.adminId,_that.createdAt);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _RecipientCorrection implements RecipientCorrection {
+  const _RecipientCorrection({required this.id, required this.kind, required this.itemId, required this.bookingId, required this.ownerId, required this.threadId, required this.lastMessageId, this.oldBank, this.oldAccountNumber, this.oldAccountName, required this.newBank, required this.newAccountNumber, required this.newAccountName, required this.reason, required this.adminId, required this.createdAt});
+  factory _RecipientCorrection.fromJson(Map<String, dynamic> json) => _$RecipientCorrectionFromJson(json);
+
+@override final  String id;
+@override final  RecipientKind kind;
+@override final  String itemId;
+@override final  String bookingId;
+@override final  String ownerId;
+@override final  String threadId;
+@override final  String lastMessageId;
+@override final  String? oldBank;
+@override final  String? oldAccountNumber;
+@override final  String? oldAccountName;
+@override final  String newBank;
+@override final  String newAccountNumber;
+@override final  String newAccountName;
+@override final  String reason;
+@override final  String adminId;
+@override final  DateTime createdAt;
+
+/// Create a copy of RecipientCorrection
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$RecipientCorrectionCopyWith<_RecipientCorrection> get copyWith => __$RecipientCorrectionCopyWithImpl<_RecipientCorrection>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$RecipientCorrectionToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _RecipientCorrection&&(identical(other.id, id) || other.id == id)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.itemId, itemId) || other.itemId == itemId)&&(identical(other.bookingId, bookingId) || other.bookingId == bookingId)&&(identical(other.ownerId, ownerId) || other.ownerId == ownerId)&&(identical(other.threadId, threadId) || other.threadId == threadId)&&(identical(other.lastMessageId, lastMessageId) || other.lastMessageId == lastMessageId)&&(identical(other.oldBank, oldBank) || other.oldBank == oldBank)&&(identical(other.oldAccountNumber, oldAccountNumber) || other.oldAccountNumber == oldAccountNumber)&&(identical(other.oldAccountName, oldAccountName) || other.oldAccountName == oldAccountName)&&(identical(other.newBank, newBank) || other.newBank == newBank)&&(identical(other.newAccountNumber, newAccountNumber) || other.newAccountNumber == newAccountNumber)&&(identical(other.newAccountName, newAccountName) || other.newAccountName == newAccountName)&&(identical(other.reason, reason) || other.reason == reason)&&(identical(other.adminId, adminId) || other.adminId == adminId)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id,kind,itemId,bookingId,ownerId,threadId,lastMessageId,oldBank,oldAccountNumber,oldAccountName,newBank,newAccountNumber,newAccountName,reason,adminId,createdAt);
+}
+
+@override
+String toString() {
+    return 'RecipientCorrection(id: $id, kind: $kind, itemId: $itemId, bookingId: $bookingId, ownerId: $ownerId, threadId: $threadId, lastMessageId: $lastMessageId, oldBank: $oldBank, oldAccountNumber: $oldAccountNumber, oldAccountName: $oldAccountName, newBank: $newBank, newAccountNumber: $newAccountNumber, newAccountName: $newAccountName, reason: $reason, adminId: $adminId, createdAt: $createdAt)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$RecipientCorrectionCopyWith<$Res> implements $RecipientCorrectionCopyWith<$Res> {
+  factory _$RecipientCorrectionCopyWith(_RecipientCorrection value, $Res Function(_RecipientCorrection) _then) = __$RecipientCorrectionCopyWithImpl;
+@override @useResult
+$Res call({
+ String id, RecipientKind kind, String itemId, String bookingId, String ownerId, String threadId, String lastMessageId, String? oldBank, String? oldAccountNumber, String? oldAccountName, String newBank, String newAccountNumber, String newAccountName, String reason, String adminId, DateTime createdAt
+});
+
+
+
+
+}
+/// @nodoc
+class __$RecipientCorrectionCopyWithImpl<$Res>
+    implements _$RecipientCorrectionCopyWith<$Res> {
+  __$RecipientCorrectionCopyWithImpl(this._self, this._then);
+
+  final _RecipientCorrection _self;
+  final $Res Function(_RecipientCorrection) _then;
+
+/// Create a copy of RecipientCorrection
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? kind = null,Object? itemId = null,Object? bookingId = null,Object? ownerId = null,Object? threadId = null,Object? lastMessageId = null,Object? oldBank = freezed,Object? oldAccountNumber = freezed,Object? oldAccountName = freezed,Object? newBank = null,Object? newAccountNumber = null,Object? newAccountName = null,Object? reason = null,Object? adminId = null,Object? createdAt = null,}) {
+  return _then(_RecipientCorrection(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as RecipientKind,itemId: null == itemId ? _self.itemId : itemId // ignore: cast_nullable_to_non_nullable
+as String,bookingId: null == bookingId ? _self.bookingId : bookingId // ignore: cast_nullable_to_non_nullable
+as String,ownerId: null == ownerId ? _self.ownerId : ownerId // ignore: cast_nullable_to_non_nullable
+as String,threadId: null == threadId ? _self.threadId : threadId // ignore: cast_nullable_to_non_nullable
+as String,lastMessageId: null == lastMessageId ? _self.lastMessageId : lastMessageId // ignore: cast_nullable_to_non_nullable
+as String,oldBank: freezed == oldBank ? _self.oldBank : oldBank // ignore: cast_nullable_to_non_nullable
+as String?,oldAccountNumber: freezed == oldAccountNumber ? _self.oldAccountNumber : oldAccountNumber // ignore: cast_nullable_to_non_nullable
+as String?,oldAccountName: freezed == oldAccountName ? _self.oldAccountName : oldAccountName // ignore: cast_nullable_to_non_nullable
+as String?,newBank: null == newBank ? _self.newBank : newBank // ignore: cast_nullable_to_non_nullable
+as String,newAccountNumber: null == newAccountNumber ? _self.newAccountNumber : newAccountNumber // ignore: cast_nullable_to_non_nullable
+as String,newAccountName: null == newAccountName ? _self.newAccountName : newAccountName // ignore: cast_nullable_to_non_nullable
+as String,reason: null == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
+as String,adminId: null == adminId ? _self.adminId : adminId // ignore: cast_nullable_to_non_nullable
+as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as DateTime,
   ));
 }
 

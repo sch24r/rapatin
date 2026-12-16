@@ -7,6 +7,8 @@ import '../../core/theme/app_colors.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/storage/file_storage.dart';
 import '../../domain/account.dart';
+import '../../app.dart';
+import 'penyewa_shell.dart';
 import '../../widgets/common.dart';
 import '../../widgets/foto_profil.dart';
 import '../../widgets/live.dart';
@@ -162,7 +164,13 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
         }
       }
     }, done: 'Profil disimpan');
-    if (ok && mounted) Navigator.pop(context);
+    if (ok && mounted) {
+      navBack(
+        context,
+        fallback: Routes.penyewa,
+        arguments: PenyewaShell.tabAkun,
+      );
+    }
   }
 
   Future<bool> _bolehKeluar() async =>
@@ -175,8 +183,13 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
       canPop: !_berubah,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
-        final nav = Navigator.of(context);
-        if (await _bolehKeluar() && mounted) nav.pop();
+        if (await _bolehKeluar() && context.mounted) {
+          navBack(
+            context,
+            fallback: Routes.penyewa,
+            arguments: PenyewaShell.tabAkun,
+          );
+        }
       },
       child: Scaffold(
         appBar: const TopBar(title: 'Edit profil'),

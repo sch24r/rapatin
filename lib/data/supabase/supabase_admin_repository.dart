@@ -114,6 +114,22 @@ class SupabaseAdminRepository implements AdminRepository {
             .order('id')
             .range(a, b),
       ),
+      semua(
+        (a, b) => _c
+            .from('qris_versions')
+            .select()
+            .order('created_at')
+            .order('id')
+            .range(a, b),
+      ),
+      semua(
+        (a, b) => _c
+            .from('recipient_corrections')
+            .select()
+            .order('created_at')
+            .order('id')
+            .range(a, b),
+      ),
     ]);
     final now = wibDariIsoServer(r[0] as String);
     final users = [for (final p in daftarBaris(r[9])) profileDariBaris(p)];
@@ -145,6 +161,12 @@ class SupabaseAdminRepository implements AdminRepository {
           if (u.role == UserRole.partner) u.id: u,
       },
       users: users,
+      qrisVersions: [
+        for (final q in daftarBaris(r[10])) QrisVersion.fromJson(q),
+      ],
+      corrections: [
+        for (final c in daftarBaris(r[11])) RecipientCorrection.fromJson(c),
+      ],
     );
   });
 
@@ -180,6 +202,69 @@ class SupabaseAdminRepository implements AdminRepository {
     () => _c.rpc(
       'correct_payment_amount',
       params: {'p_payment_id': paymentId, 'p_amount': amount, 'p_note': note},
+    ),
+  );
+
+  @override
+  Future<void> moveBookingQris(String bookingId, String reason) => guard(
+    () => _c.rpc(
+      'move_booking_qris',
+      params: {'p_booking_id': bookingId, 'p_reason': reason},
+    ),
+  );
+
+  @override
+  Future<void> moveDamagesQris(String disputeId, String reason) => guard(
+    () => _c.rpc(
+      'move_damages_qris',
+      params: {'p_dispute_id': disputeId, 'p_reason': reason},
+    ),
+  );
+
+  @override
+  Future<int> moveQrisBulk(String versionId, String reason) => guard(() async {
+    final n = await _c.rpc(
+      'move_qris_bulk',
+      params: {'p_version_id': versionId, 'p_reason': reason},
+    );
+    return (n as num).toInt();
+  });
+
+  @override
+  Future<({int cancelled, int skipped})> cancelBookingsByQris(
+    String versionId,
+    String reason,
+  ) => guard(() async {
+    final r = await _c.rpc(
+      'cancel_bookings_by_qris',
+      params: {'p_version_id': versionId, 'p_reason': reason},
+    );
+    final m = r as Map<String, dynamic>;
+    return (
+      cancelled: (m['cancelled'] as num).toInt(),
+      skipped: (m['skipped'] as num).toInt(),
+    );
+  });
+
+  @override
+  Future<void> correctRecipient({
+    required RecipientKind kind,
+    required String itemId,
+    required String? threadId,
+    required BankAccount account,
+    required String reason,
+  }) => guard(
+    () => _c.rpc(
+      'admin_correct_recipient',
+      params: {
+        'p_kind': kind.name,
+        'p_item_id': itemId,
+        'p_thread_id': threadId,
+        'p_bank': account.bank,
+        'p_account_number': account.accountNumber,
+        'p_account_name': account.accountName,
+        'p_reason': reason,
+      },
     ),
   );
 

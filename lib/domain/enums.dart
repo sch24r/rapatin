@@ -160,6 +160,8 @@ enum NotificationType {
   renterWarning,
   damageClaim,
   refundAccountNeeded,
+  recipientCorrected,
+  qrisChanged,
 }
 
 @JsonEnum(fieldRename: FieldRename.snake)

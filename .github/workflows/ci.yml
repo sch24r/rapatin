@@ -4,9 +4,18 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+# Batalkan run lama pada ref yang sama bila ada push baru.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   flutter:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -17,20 +26,54 @@ jobs:
       - name: Kode generate harus mutakhir
         run: |
           dart run build_runner build --delete-conflicting-outputs
-          git diff --exit-code -- 'lib/**/*.g.dart' 'lib/**/*.freezed.dart' || (echo "Jalankan build_runner dan commit hasilnya" && exit 1)
-      - name: seed.sql harus mutakhir
+          if [ -n "$(git status --porcelain -- 'lib/**/*.g.dart' 'lib/**/*.freezed.dart')" ]; then
+            git status --short -- 'lib/**/*.g.dart' 'lib/**/*.freezed.dart'
+            echo "Jalankan build_runner dan commit hasilnya"
+            exit 1
+          fi
+      - name: seed SQL harus mutakhir
         run: |
           flutter test tool/gen_seed.dart
-          git diff --exit-code -- supabase/seed.sql supabase/seed_no_qris.sql
+          # status --porcelain juga menangkap berkas baru yang belum di-track.
+          if [ -n "$(git status --porcelain -- supabase/seed.sql supabase/seed_no_qris.sql supabase/seed_minimal.sql)" ]; then
+            git status --short -- supabase/seed.sql supabase/seed_no_qris.sql supabase/seed_minimal.sql
+            echo "Jalankan: flutter test tool/gen_seed.dart lalu commit hasilnya"
+            exit 1
+          fi
       - run: flutter analyze
       - run: flutter test
       - run: ./scripts/build_web.sh demo
 
   sql:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Bangun image Postgres + pgTAP
-        run: |
-          docker build -t rapatin-pg17-pgtap:latest supabase/local
-      - run: ./scripts/test_sql.sh
+      - uses: docker/setup-buildx-action@v3
+      - name: Bangun image Postgres + pgTAP (dengan cache)
+        uses: docker/build-push-action@v6
+        with:
+          context: supabase/local
+          load: true
+          tags: rapatin-pg17-pgtap:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Migrasi + seed + pgTAP
+        run: ./scripts/test_sql.sh
+
+  reseed:
+    # Alur reseed (wipe, seed UUID acak, seed minimal, livetest, verifikasi) di Postgres sekali pakai.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Bangun image Postgres + pgTAP (dengan cache)
+        uses: docker/build-push-action@v6
+        with:
+          context: supabase/local
+          load: true
+          tags: rapatin-pg17-pgtap:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - run: ./scripts/test_reseed.sh

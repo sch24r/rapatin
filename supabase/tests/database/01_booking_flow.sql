@@ -3,7 +3,7 @@ select * from no_plan();
 create temp table ctx (k text primary key, v text);
 grant all on ctx to public;
 
-select is((select count(*)::int from public.bookings), 17, 'seed: 17 booking');
+select is((select count(*)::int from public.bookings), 20, 'seed: 20 booking');
 select is((select count(distinct status)::int from public.bookings), 10, 'seed: 10 status terwakili');
 
 -- QRIS kosong memblokir booking

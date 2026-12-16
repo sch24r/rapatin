@@ -239,7 +239,8 @@ class _ChatAdminScreenState extends State<ChatAdminScreen> {
       } else {
         await deps.support.send(thread.id, t);
       }
-      _input.clear();
+      // Chip saran tidak menghapus draf yang sedang diketik.
+      if (teks == null) _input.clear();
       _gulirKeBawah();
     } catch (e) {
       if (mounted) showToast(context, errorMessage(e));

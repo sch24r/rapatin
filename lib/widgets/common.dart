@@ -332,9 +332,14 @@ class PromoBadge extends StatelessWidget {
               color: AppColors.text,
             ),
             const SizedBox(width: 6),
-            Text(
-              text,
-              style: AppText.label.copyWith(fontSize: compact ? 11 : 12),
+            // Layar sempit: dipotong "…", tidak meluap.
+            Flexible(
+              child: Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.label.copyWith(fontSize: compact ? 11 : 12),
+              ),
             ),
           ],
         ),

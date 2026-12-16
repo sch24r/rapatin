@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/errors.dart';
 import '../core/theme/app_text.dart';
+import 'common.dart';
 
 /// Memuat data dari repository dan memuat ulang otomatis saat salah satu
 /// stream [changes] berbunyi. Menampilkan indikator memuat dan galat + coba lagi.
@@ -73,28 +74,9 @@ class _LiveState<T> extends State<Live<T>> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_loaded) return const Center(child: CircularProgressIndicator());
+    if (!_loaded) return const _Keadaan();
     if (_data == null && _error != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                errorMessage(_error!),
-                style: AppText.body,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: _reload,
-                child: const Text('Coba lagi'),
-              ),
-            ],
-          ),
-        ),
-      );
+      return _Keadaan(error: _error, onRetry: _reload);
     }
     return widget.builder(context, _data as T, _reload);
   }
@@ -122,32 +104,55 @@ class DataGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!hasData && loading) {
-      return const Center(child: CircularProgressIndicator());
-    }
+    if (!hasData && loading) return const _Keadaan();
     if (!hasData && error != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                errorMessage(error!),
-                style: AppText.body,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: onRetry,
-                child: const Text('Coba lagi'),
-              ),
-            ],
-          ),
-        ),
-      );
+      return _Keadaan(error: error, onRetry: onRetry);
     }
     return builder(context);
+  }
+}
+
+/// Spinner muat atau galat + "Coba lagi". Bila dipakai sebagai halaman penuh
+/// (tak ada Scaffold di atasnya), dibungkus Scaffold bertombol kembali supaya
+/// pengguna tidak terjebak. Galat "tidak ditemukan" tidak diberi "Coba lagi".
+class _Keadaan extends StatelessWidget {
+  const _Keadaan({this.error, this.onRetry});
+  final Object? error;
+  final Future<void> Function()? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final e = error;
+    final tidakAda = e is RuleViolation && e.code.endsWith('not_found');
+    final isi = e == null
+        ? const Center(child: CircularProgressIndicator())
+        : Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    errorMessage(e),
+                    style: AppText.body,
+                    textAlign: TextAlign.center,
+                  ),
+                  if (!tidakAda && onRetry != null) ...[
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      onPressed: onRetry,
+                      child: const Text('Coba lagi'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+    if (Scaffold.maybeOf(context) != null) return isi;
+    return Scaffold(
+      appBar: const TopBar(title: ''),
+      body: isi,
+    );
   }
 }
 

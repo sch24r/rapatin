@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
-import '../../core/banks.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
@@ -10,6 +9,8 @@ import '../../domain/bank_account.dart';
 import '../../widgets/bank_dropdown.dart';
 import '../../widgets/common.dart';
 import '../../widgets/live.dart';
+import '../../app.dart';
+import 'mitra_shell.dart';
 import 'partner_data.dart';
 
 /// Ubah rekening pencairan tanpa melewati form tempat. Pencairan yang masih
@@ -24,7 +25,7 @@ class MitraRekeningScreen extends StatefulWidget {
 class _MitraRekeningScreenState extends State<MitraRekeningScreen> {
   late final TextEditingController _noRek;
   late final TextEditingController _nama;
-  late String _bank;
+  String? _bank;
   String? _galat;
 
   @override
@@ -34,7 +35,7 @@ class _MitraRekeningScreenState extends State<MitraRekeningScreen> {
     final rek = u?.payoutAccount;
     _noRek = TextEditingController(text: rek?.accountNumber ?? '');
     _nama = TextEditingController(text: rek?.accountName ?? u?.name ?? '');
-    _bank = rek?.bank ?? kBanks.first;
+    _bank = rek?.bank;
   }
 
   @override
@@ -46,6 +47,10 @@ class _MitraRekeningScreenState extends State<MitraRekeningScreen> {
 
   Future<void> _simpan() async {
     final noRek = _noRek.text.replaceAll(RegExp(r'\D'), '');
+    if (_bank == null) {
+      setState(() => _galat = 'Pilih bank atau e-wallet untuk pencairan.');
+      return;
+    }
     if (Validators.accountNumber(noRek) != null ||
         !Validators.accountNameOk(_nama.text)) {
       setState(
@@ -55,21 +60,22 @@ class _MitraRekeningScreenState extends State<MitraRekeningScreen> {
       return;
     }
     setState(() => _galat = null);
-    final nav = Navigator.of(context);
     final ok = await runAction(
       context,
       () => deps.auth.updatePayoutAccount(
         BankAccount(
-          bank: _bank,
+          bank: _bank!,
           accountNumber: noRek,
           accountName: _nama.text.trim(),
         ),
       ),
-      done: 'Rekening pencairan diperbarui.',
+      done: 'Rekening pencairan diperbarui (berlaku untuk booking berikutnya).',
     );
     if (ok) {
       await partnerData.refresh();
-      nav.pop();
+      if (mounted) {
+        navBack(context, fallback: Routes.mitra, arguments: MitraShell.tabAkun);
+      }
     }
   }
 
@@ -81,17 +87,19 @@ class _MitraRekeningScreenState extends State<MitraRekeningScreen> {
         padding: const EdgeInsets.fromLTRB(Gap.x16, 0, Gap.x16, Gap.x24),
         children: [
           Text(
-            'Pendapatan bersih ditransfer ke sini. Pencairan yang belum dibayar ikut memakai rekening baru.',
+            'Pendapatan bersih ditransfer ke sini. Rekening baru berlaku untuk booking berikutnya; pencairan yang sudah berjalan tetap ke rekening lama. Salah isi? Hubungi Bantuan, admin bisa mengoreksinya.',
             style: AppText.caption.copyWith(fontSize: 13),
           ),
           const SizedBox(height: Gap.x16),
           BankDropdown(
             value: _bank,
-            onChanged: (b) => setState(() => _bank = b ?? _bank),
+            onChanged: (b) => setState(() => _bank = b),
           ),
           const SizedBox(height: Gap.x16),
           LabeledField(
-            label: 'Nomor rekening',
+            label: Validators.isEwallet(_bank)
+                ? 'Nomor HP e-wallet'
+                : 'Nomor rekening',
             controller: _noRek,
             icon: LucideIcons300.wallet,
             keyboardType: TextInputType.number,

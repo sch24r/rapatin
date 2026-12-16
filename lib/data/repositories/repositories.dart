@@ -65,7 +65,14 @@ abstract interface class AuthRepository {
   /// Teks bantuan di halaman masuk (akun demo). Null di produksi.
   String? get demoHint;
 
-  Future<Profile> signIn({required String email, required String password});
+  /// [role] (opsional): peran yang diharapkan layar masuk. Bila profil
+  /// berperan lain, sesi dibuang tanpa pernah dipublikasikan ke pendengar dan
+  /// dilempar `wrong_role`, jadi router tak sempat melihat akun yang salah.
+  Future<Profile> signIn({
+    required String email,
+    required String password,
+    UserRole? role,
+  });
 
   Future<Profile> signUp({
     required UserRole role,
@@ -316,6 +323,12 @@ abstract interface class SettingsRepository {
 
   /// Untuk penyewa: hanya QRIS (tanpa rekening transfer keluar).
   Future<PaymentSettings> paymentSettings();
+
+  /// QRIS milik booking (dikunci saat booking dibuat), bukan QRIS aktif.
+  Future<PaymentSettings> bookingQris(String bookingId);
+
+  /// QRIS milik ganti rugi sengketa (dikunci saat keputusan `damages`).
+  Future<PaymentSettings> damagesQris(String disputeId);
 }
 
 /// Chat bantuan sisi pengguna (penyewa & mitra). Admin memakai
@@ -413,6 +426,33 @@ abstract interface class AdminRepository {
   });
   Future<void> cancelBooking(String bookingId, String reason);
 
+  /// Pindahkan satu booking ke QRIS aktif (QRIS lamanya tak bisa dipakai lagi).
+  Future<void> moveBookingQris(String bookingId, String reason);
+
+  /// Sama, untuk ganti rugi sengketa.
+  Future<void> moveDamagesQris(String disputeId, String reason);
+
+  /// Pindahkan semua transaksi berjalan di [versionId] ke QRIS aktif.
+  /// Mengembalikan jumlah yang dipindah.
+  Future<int> moveQrisBulk(String versionId, String reason);
+
+  /// Batalkan booking belum bayar di [versionId]. Yang sudah ada uang/bukti
+  /// dilewati (hitung di `skipped`).
+  Future<({int cancelled, int skipped})> cancelBookingsByQris(
+    String versionId,
+    String reason,
+  );
+
+  /// Koreksi rekening tujuan yang belum final. Wajib [threadId]: thread Bantuan
+  /// milik pemilik yang berisi pesannya sesudah transaksi dibuat.
+  Future<void> correctRecipient({
+    required RecipientKind kind,
+    required String itemId,
+    required String? threadId,
+    required BankAccount account,
+    required String reason,
+  });
+
   /// Sembunyikan / tampilkan kembali ulasan di daftar publik. [reason] wajib
   /// saat menyembunyikan; dicatat di log. Data ulasan tidak dihapus.
   Future<void> hideReview(
@@ -446,6 +486,8 @@ class AdminSnapshot {
     this.partnerPenalties = const [],
     this.partners = const {},
     this.users = const [],
+    this.qrisVersions = const [],
+    this.corrections = const [],
   });
 
   final DateTime now;
@@ -468,6 +510,12 @@ class AdminSnapshot {
 
   /// Semua penyewa dan mitra (manajemen pengguna). Admin tidak termasuk.
   final List<Profile> users;
+
+  /// Semua versi QRIS yang pernah dipasang (terlama dulu).
+  final List<QrisVersion> qrisVersions;
+
+  /// Riwayat koreksi rekening tujuan oleh admin.
+  final List<RecipientCorrection> corrections;
 }
 
 /// Satu pesan bantuan. [read] = sudah dibaca penerimanya: admin untuk pesan

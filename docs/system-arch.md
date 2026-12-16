@@ -44,6 +44,8 @@ flowchart TB
     APP -. "bayar" .-> EXT
 ```
 
+QRIS dan rekening tujuan **dikunci per transaksi**: versi QRIS (`qris_versions`) dicatat di booking/ganti rugi, rekening mitra di payout/ganti rugi, rekening refund diisi sekali. Penggantian hanya berlaku untuk transaksi berikutnya; koreksi hanya lewat admin dengan bukti thread Bantuan. Rinci: `docs/booking-rules.md` bagian "Penguncian per transaksi".
+
 Prinsip:
 
 - Semua perubahan uang dan status lewat RPC (`supabase/migrations/…03_rpc_booking.sql`, `…04_rpc_admin.sql`); tabel tidak bisa ditulis langsung oleh klien.
@@ -57,6 +59,7 @@ Prinsip:
 |---|---|---|
 | Penyewa | Profil → "Peringatan akun" (daftar + detail yang bisa diketuk: alasan, booking, laporan mitra, ganti rugi) | `renter_warnings` (RLS: milik sendiri), `Live` memuat ulang lewat sinyal booking |
 | Mitra | Profil → "Laporan & sengketa" (laporan milik mitra + sengketa penyewa, status dan detail) | `disputes` via `bookings.disputes`; status dihitung `statusLaporanMitra` dari `partnerDeadline` |
+| Penyewa & mitra | Semua layar laporan (detail booking, detail peringatan, detail laporan mitra) memakai `KartuLaporan` + `GaleriBukti` (`lib/widgets/`): isi laporan dan foto pelapor, lalu tanggapan lawan dan fotonya. Foto privat diunduh dengan sesi pengguna; RLS Storage mengizinkan pihak lawan di booking yang sama membaca bukti (`dispute_evidence_read`). Tombol "Tanggapi" hanya tampil sebelum tenggat 24 jam, di kedua peran | `disputes.evidence_paths` / `partner_evidence_paths` / `renter_evidence_paths` |
 | Mitra | Beranda: kartu "Laporan & sengketa" (perlu ditanggapi / menunggu hasil / ganti rugi belum lunas), menu profil menampilkan jumlah yang perlu ditanggapi | `RingkasanLaporanMitra` (`mitra_laporan_saya_screen.dart`) |
 | Mitra | Profil → "Penalti akun" (daftar + detail yang bisa diketuk, sisa sebelum ditandai) | `partner_penalties` (RLS: milik sendiri) lewat `myPenalties()`; rincian dari `rincianPenalti` (`lib/core/rincian_penalti.dart`) |
 | Admin | Beranda: tile "Sengketa terbuka", "Bukti ganti rugi menunggu", "Ganti rugi menunggak" (ikut hitungan tugas); Sengketa → tab "Perlu tindakan" = terbuka + bukti ganti rugi menunggu + menunggak (badge sidebar sama) | `AdminStore.sengketaPerluTindakan` |

@@ -195,7 +195,8 @@ class _DetailTempatScreenState extends State<DetailTempatScreen> {
                     Text('Menu & paket', style: AppText.h2),
                     const SizedBox(height: Gap.x12),
                     SizedBox(
-                      height: 224,
+                      // Foto 100 tetap; bagian teks ikut ukuran huruf HP.
+                      height: 100 + MediaQuery.textScalerOf(context).scale(124),
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         padding: const EdgeInsets.fromLTRB(0, 0, 0, Gap.x8),

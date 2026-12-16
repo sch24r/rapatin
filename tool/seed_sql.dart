@@ -9,6 +9,7 @@ import 'dart:convert';
 
 import 'package:rapatin/data/dummy/in_memory_backend.dart';
 import 'package:rapatin/data/dummy/seed_data.dart';
+import 'package:rapatin/domain/account.dart';
 
 final _genNowA = DateTime(2026, 12, 7, 10);
 final _genNowB = _genNowA.add(const Duration(minutes: 67));
@@ -92,6 +93,90 @@ List<Map<String, dynamic>> _json<T>(
   Map<String, dynamic> Function(T) f,
 ) => items.map(f).toList();
 
+/// Satu akun: auth.users (memicu profiles), identitas, lalu lengkapi profil.
+void _writeAccount(StringBuffer o, Profile p, Profile pb, {bool baru = false}) {
+  final id = p.id;
+  // `baru`: akun dibuat saat seed jalan (produksi), bukan dijadwal mundur.
+  final created = baru
+      ? 'now()'
+      : _ts(p.createdAt!.toIso8601String(), pb.createdAt!.toIso8601String());
+  final meta = jsonEncode({
+    'name': p.name,
+    'role': p.role.name == 'partner' ? 'partner' : 'renter',
+    'phone': p.phone,
+    'campus': p.campus,
+  });
+  final isAdmin = p.role.name == 'admin';
+  final app = isAdmin
+      ? '{"provider":"email","providers":["email"],"role":"admin"}'
+      : '{"provider":"email","providers":["email"]}';
+  final pw = isAdmin ? 'admin_pw' : 'demo_pw';
+  o.writeln(
+    // GoTrue mencari user dengan instance_id nol dan membaca kolom token
+    // sebagai string non-null; tanpa ini login gagal (invalid_credentials /
+    // "Database error querying schema").
+    'insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, '
+    'confirmation_token, recovery_token, email_change, email_change_token_new, '
+    'raw_app_meta_data, raw_user_meta_data, created_at, updated_at) values '
+    "('00000000-0000-0000-0000-000000000000', ${_q(id)}, 'authenticated', 'authenticated', ${_q(p.email)}, "
+    "extensions.crypt((select $pw from seed_cfg), extensions.gen_salt('bf')), now(), "
+    "'', '', '', '', "
+    "${_q(app)}::jsonb, ${_q(meta)}::jsonb, $created, $created);",
+  );
+  o.writeln(
+    'insert into auth.identities (user_id, provider_id, identity_data, provider, created_at, updated_at, last_sign_in_at) values '
+    "(${_q(id)}, ${_q(id)}, ${_q(jsonEncode({'sub': id, 'email': p.email, 'email_verified': true}))}::jsonb, "
+    "'email', now(), now(), now());",
+  );
+  final acc = p.payoutAccount;
+  o.writeln(
+    'update public.profiles set created_at = $created'
+    '${p.partnerPosition != null ? ', partner_position = ${_q(p.partnerPosition!)}' : ''}'
+    '${acc != null ? ', bank_name = ${_q(acc.bank)}, bank_account_number = ${_q(acc.accountNumber ?? '')}, bank_account_name = ${_q(acc.accountName)}' : ''}'
+    ' where id = ${_q(id)};',
+  );
+}
+
+/// Prelude + badan seed. UUID deterministik di `SeedData` (untuk tes) diganti
+/// UUID acak saat seed dijalankan, termasuk yang tertanam di path dan JSON.
+String _wrap(String body) =>
+    """
+$_prelude
+do \$seedrun\$
+declare
+  body text := \$seed\$
+$body\$seed\$;
+  r record;
+begin
+  -- `seed.random_ids=off` hanya untuk pgTAP (scripts/test_sql.sh), yang
+  -- memakai UUID tetap lewat tests.id(); lainnya selalu acak.
+  if coalesce(current_setting('seed.random_ids', true), 'on') <> 'off' then
+    insert into seed_ids (old, new)
+      select u, gen_random_uuid()::text from (
+        select distinct m[1] as u
+        from regexp_matches(body, '([0-9a-f]{8}-0000-4000-8000-[0-9a-f]{12})', 'g') as m
+      ) d;
+    for r in select old, new from seed_ids loop
+      body := replace(body, r.old, r.new);
+    end loop;
+  end if;
+  execute body;
+end \$seedrun\$;
+""";
+
+const _prelude =
+    """
+-- Konfigurasi: kata sandi dari `select set_config('seed.admin_pw', ..., false)`
+-- yang dijalankan sebelum berkas ini (scripts/reseed_remote.sh). Tanpa itu,
+-- dipakai '${SeedData.demoPassword}' (hanya untuk lokal/CI).
+create temp table seed_cfg as select
+  coalesce(nullif(current_setting('seed.admin_pw', true), ''), '${SeedData.demoPassword}') as admin_pw,
+  coalesce(nullif(current_setting('seed.demo_pw', true), ''), '${SeedData.demoPassword}') as demo_pw;
+create temp table seed_ids (old text primary key, new text not null);
+create temp table seed_anchor as select
+  now() as n, (date_trunc('day', now() at time zone 'Asia/Jakarta') at time zone 'Asia/Jakarta') as d;
+""";
+
 String buildSeedSql() {
   final a = _load(_genNowA);
   final b = _load(_genNowB);
@@ -112,66 +197,32 @@ String buildSeedSql() {
       '-- =====================================================================',
     )
     ..writeln()
-    ..writeln('create temp table seed_anchor as select')
-    ..writeln(
-      "  now() as n, (date_trunc('day', now() at time zone 'Asia/Jakarta') at time zone 'Asia/Jakarta') as d;",
-    )
     ..writeln();
 
   // Akun: auth.users memicu trigger handle_new_user → profiles.
-  o.writeln('-- Akun (kata sandi demo: ${SeedData.demoPassword})');
+  o.writeln('-- Akun (kata sandi dari seed_cfg; lihat prelude)');
   for (final id in a.profiles.keys) {
-    final p = a.profiles[id]!;
-    final pb = b.profiles[id]!;
-    final created = _ts(
-      p.createdAt!.toIso8601String(),
-      pb.createdAt!.toIso8601String(),
-    );
-    final meta = jsonEncode({
-      'name': p.name,
-      'role': p.role.name == 'partner' ? 'partner' : 'renter',
-      'phone': p.phone,
-      'campus': p.campus,
-    });
-    final app = p.role.name == 'admin'
-        ? '{"provider":"email","providers":["email"],"role":"admin"}'
-        : '{"provider":"email","providers":["email"]}';
-    o.writeln(
-      // GoTrue mencari user dengan instance_id nol dan membaca kolom token
-      // sebagai string non-null; tanpa ini login gagal (invalid_credentials /
-      // "Database error querying schema").
-      'insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, '
-      'confirmation_token, recovery_token, email_change, email_change_token_new, '
-      'raw_app_meta_data, raw_user_meta_data, created_at, updated_at) values '
-      "('00000000-0000-0000-0000-000000000000', ${_q(id)}, 'authenticated', 'authenticated', ${_q(p.email)}, "
-      "extensions.crypt(${_q(SeedData.demoPassword)}, extensions.gen_salt('bf')), now(), "
-      "'', '', '', '', "
-      "${_q(app)}::jsonb, ${_q(meta)}::jsonb, $created, $created);",
-    );
-    o.writeln(
-      'insert into auth.identities (user_id, provider_id, identity_data, provider, created_at, updated_at, last_sign_in_at) values '
-      "(${_q(id)}, ${_q(id)}, ${_q(jsonEncode({'sub': id, 'email': p.email, 'email_verified': true}))}::jsonb, "
-      "'email', now(), now(), now());",
-    );
-    final acc = p.payoutAccount;
-    o.writeln(
-      'update public.profiles set created_at = $created'
-      '${p.partnerPosition != null ? ', partner_position = ${_q(p.partnerPosition!)}' : ''}'
-      '${acc != null ? ', bank_name = ${_q(acc.bank)}, bank_account_number = ${_q(acc.accountNumber ?? '')}, bank_account_name = ${_q(acc.accountName)}' : ''}'
-      ' where id = ${_q(id)};',
-    );
+    _writeAccount(o, a.profiles[id]!, b.profiles[id]!);
   }
   o.writeln();
 
   o.writeln('-- Pengaturan pembayaran');
   final s = a.settings;
+  // QRIS aktif = versi pertama; booking yang dibuat sesudahnya mengunci versi ini.
+  final qrisVersi = s.qrisEmv == null
+      ? ''
+      : 'insert into public.qris_versions (qris_emv, merchant_name, nmid) values '
+            '(${_q(s.qrisEmv!)}, ${s.merchantName == null ? 'null' : _q(s.merchantName!)}, '
+            '${s.nmid == null ? 'null' : _q(s.nmid!)});\n';
+  o.write(qrisVersi);
   o.writeln(
     'update public.payment_settings set '
     'qris_emv = ${s.qrisEmv == null ? 'null' : _q(s.qrisEmv!)}, '
     'merchant_name = ${s.merchantName == null ? 'null' : _q(s.merchantName!)}, '
     'nmid = ${s.nmid == null ? 'null' : _q(s.nmid!)}, '
+    '${s.qrisEmv == null ? '' : 'qris_version_id = (select id from public.qris_versions order by created_at desc limit 1), '}'
     "disbursement_bank = ${_q(s.disbursementAccount!.bank)}, "
-    "disbursement_account_name = ${_q(s.disbursementAccount!.accountName)};",
+    "disbursement_account_name = ${_q(s.disbursementAccount!.accountName)} where id;",
   );
   o.writeln();
 
@@ -231,6 +282,7 @@ String buildSeedSql() {
       'bookings',
       _json(a.bookings.values, j),
       _json(b.bookings.values, j),
+      drop: {'qris_version_id'},
     ),
   );
   o.write(
@@ -238,6 +290,7 @@ String buildSeedSql() {
       'payments',
       _json(a.payments.values, j),
       _json(b.payments.values, j),
+      drop: {'qris_version_id'},
     ),
   );
   o.write(
@@ -262,14 +315,18 @@ String buildSeedSql() {
       'disputes',
       _json(a.disputes.values, j),
       _json(b.disputes.values, j),
+      drop: {'damages_qris_version_id'},
     ),
   );
   o.write(
     _insert(
-      'ratings',
-      _json(a.ratings.values, j),
-      _json(b.ratings.values, j),
+      'renter_warnings',
+      _json(a.renterWarnings.values, j),
+      _json(b.renterWarnings.values, j),
     ),
+  );
+  o.write(
+    _insert('ratings', _json(a.ratings.values, j), _json(b.ratings.values, j)),
   );
   o.write(
     _insert(
@@ -289,7 +346,7 @@ String buildSeedSql() {
   o.writeln();
   o.writeln('-- Kode booking berikutnya tidak bentrok dengan seed.');
   o.writeln("select setval('public.booking_code_seq', 600);");
-  return o.toString();
+  return _wrap(o.toString());
 }
 
 /// Varian demo "QRIS belum tersedia": jalankan setelah `seed.sql`. Setara
@@ -300,5 +357,25 @@ String buildNoQrisSeedSql() => '''
 -- DIBANGKITKAN oleh `flutter test tool/gen_seed.dart`. Jangan diedit manual.
 -- Jalankan SETELAH seed.sql untuk mendemokan skenario "QRIS belum tersedia".
 -- =====================================================================
-update public.payment_settings set qris_emv = null, merchant_name = null, nmid = null;
+update public.payment_settings set qris_emv = null, merchant_name = null, nmid = null, qris_version_id = null where id;
 ''';
+
+/// Seed minimal untuk produksi: hanya akun admin. Tidak ada tempat, booking,
+/// QRIS, atau akun demo; semuanya dibuat lewat aplikasi oleh pengguna asli.
+String buildMinimalSeedSql() {
+  final a = _load(_genNowA);
+  final b = _load(_genNowB);
+  final admin = a.profiles.values.singleWhere((p) => p.role.name == 'admin');
+  final o = StringBuffer()
+    ..writeln('-- =====================================================')
+    ..writeln(
+      '-- DIBANGKITKAN oleh `flutter test tool/gen_seed.dart`. Jangan diedit.',
+    )
+    ..writeln('-- Seed minimal (produksi): hanya akun admin.')
+    ..writeln(
+      '-- Kata sandi: seed.admin_pw (wajib diisi oleh scripts/reseed_remote.sh).',
+    )
+    ..writeln('-- =====================================================');
+  _writeAccount(o, admin, b.profiles[admin.id]!, baru: true);
+  return _wrap(o.toString());
+}

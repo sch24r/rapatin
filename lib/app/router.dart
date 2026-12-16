@@ -33,6 +33,7 @@ import '../features/penyewa/status_screens.dart';
 import '../features/penyewa/venue_screens.dart';
 import '../features/shared/notifications.dart';
 import '../features/shared/ulasan.dart';
+import '../widgets/common.dart';
 
 enum Peran { penyewa, mitra }
 
@@ -205,11 +206,37 @@ void navGoThen(
   String base,
   String route, {
   Object? arguments,
+  Object? baseArguments,
 }) {
   final router = GoRouter.of(context);
   final target = routeLocation(route, arguments);
-  router.go(routeLocation(base));
+  router.go(routeLocation(base, baseArguments));
   WidgetsBinding.instance.addPostFrameCallback((_) => router.push(target));
+}
+
+/// Kembali ke layar sebelumnya. Bila layar dibuka langsung (tautan, refresh
+/// web) dan tak ada layar di bawahnya, buka [fallback] atau beranda peran,
+/// bukan menyisakan layar kosong.
+void navBack(BuildContext context, {String? fallback, Object? arguments}) {
+  final router = GoRouter.of(context);
+  if (router.canPop()) {
+    router.pop();
+    return;
+  }
+  final tujuan =
+      fallback ?? homeFor(deps.auth.currentUser?.role) ?? Routes.peran;
+  router.go(routeLocation(tujuan, arguments));
+}
+
+/// Layar khusus tamu (daftar, lupa sandi) dibuka saat sudah masuk: arahkan
+/// ke beranda. Dicek sekali saat layar dibuka, jadi alur daftar → profil
+/// organisasi (yang masuk di tengah jalan) tidak terganggu.
+void keBerandaBilaSudahMasuk(BuildContext context) {
+  final home = homeFor(deps.auth.currentUser?.role);
+  if (home == null) return;
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (context.mounted) context.go(home);
+  });
 }
 
 /// Beranda sesuai peran akun; null bila tak punya beranda (belum masuk/admin).
@@ -290,7 +317,8 @@ String? appRedirect(UserRole? role, Uri uri, {AuthLink? link}) {
   if (loc == Routes.login) {
     final want = uri.queryParameters['peran'];
     final cocok = (role == UserRole.renter) == (want != 'mitra');
-    if (!cocok) return null;
+    // Sudah masuk sebagai peran lain: jangan biarkan masuk lagi di sini.
+    if (!cocok) return home;
     final dari = safeDari(uri.queryParameters['dari']);
     if (dari != null) {
       final dariMitra = dari == Routes.mitra || dari.startsWith('/mitra/');
@@ -320,8 +348,18 @@ class _AuthRefresh extends ChangeNotifier {
 Peran _peranDari(GoRouterState s) =>
     s.uri.queryParameters['peran'] == 'mitra' ? Peran.mitra : Peran.penyewa;
 
-int _tab(GoRouterState s) =>
-    int.tryParse(s.uri.queryParameters['tab'] ?? '') ?? 0;
+/// Indeks tab dari query, dibatasi ke 0..[jumlah]-1 (URL rusak → tab pertama).
+int _tab(GoRouterState s, int jumlah) {
+  final t = int.tryParse(s.uri.queryParameters['tab'] ?? '') ?? 0;
+  return t < 0 || t >= jumlah ? 0 : t;
+}
+
+/// Peran untuk Bantuan: akun yang masuk menentukan, query hanya untuk tamu.
+Peran _peranBantuan(GoRouterState s) => switch (deps.auth.currentUser?.role) {
+  UserRole.renter => Peran.penyewa,
+  UserRole.partner => Peran.mitra,
+  _ => _peranDari(s),
+};
 
 GoRouter buildAppRouter({Listenable? refresh}) => GoRouter(
   initialLocation: Routes.splash,
@@ -331,7 +369,7 @@ GoRouter buildAppRouter({Listenable? refresh}) => GoRouter(
     state.uri,
     link: deps.auth.pendingLink,
   ),
-  errorBuilder: (context, state) => const PilihPeranScreen(),
+  errorBuilder: (context, state) => const _NotFound(),
   routes: [
     GoRoute(path: Routes.splash, builder: (_, _) => const SplashScreen()),
     GoRoute(path: Routes.peran, builder: (_, _) => const PilihPeranScreen()),
@@ -382,6 +420,7 @@ GoRouter buildAppRouter({Listenable? refresh}) => GoRouter(
             final org = renterData.organizations
                 .where((o) => o.id == id)
                 .firstOrNull;
+            if (org == null) return const _NotFound();
             return ProfilOrganisasiScreen(edit: org);
           },
         );
@@ -389,7 +428,8 @@ GoRouter buildAppRouter({Listenable? refresh}) => GoRouter(
     ),
     GoRoute(
       path: Routes.penyewa,
-      builder: (_, s) => PenyewaShell(initialTab: _tab(s)),
+      builder: (_, s) =>
+          PenyewaShell(initialTab: _tab(s, PenyewaShell.tabCount)),
     ),
     GoRoute(
       path: '${Routes.detailTempat}/:id',
@@ -416,7 +456,11 @@ GoRouter buildAppRouter({Listenable? refresh}) => GoRouter(
           final room = v.rooms.where((r) => r.id == q['ruang']).firstOrNull;
           final mulai = DateTime.tryParse(q['mulai'] ?? '');
           final selesai = DateTime.tryParse(q['selesai'] ?? '');
-          if (room == null || mulai == null || selesai == null) {
+          if (room == null ||
+              mulai == null ||
+              selesai == null ||
+              !selesai.isAfter(mulai) ||
+              mulai.isBefore(appNow())) {
             return const _NotFound();
           }
           return CheckoutScreen(
@@ -457,8 +501,17 @@ GoRouter buildAppRouter({Listenable? refresh}) => GoRouter(
     ),
     GoRoute(
       path: '${Routes.mitraUlasan}/:id',
-      builder: (_, s) =>
-          UlasanTempatScreen(venueId: s.pathParameters['id']!, bisaBalas: true),
+      builder: (_, s) => _WaitFor(
+        listenable: partnerData,
+        ready: () => !partnerData.loading || partnerData.venue != null,
+        builder: (_) => partnerData.venue?.id == s.pathParameters['id']
+            // Mitra hanya membalas/melaporkan ulasan tempatnya sendiri.
+            ? UlasanTempatScreen(
+                venueId: s.pathParameters['id']!,
+                bisaBalas: true,
+              )
+            : const _NotFound(),
+      ),
     ),
     GoRoute(
       path: Routes.editProfil,
@@ -470,11 +523,11 @@ GoRouter buildAppRouter({Listenable? refresh}) => GoRouter(
     ),
     GoRoute(
       path: Routes.bantuan,
-      builder: (_, s) => BantuanScreen(peran: _peranDari(s)),
+      builder: (_, s) => BantuanScreen(peran: _peranBantuan(s)),
     ),
     GoRoute(
       path: Routes.chatAdmin,
-      builder: (_, s) => ChatAdminScreen(peran: _peranDari(s)),
+      builder: (_, s) => ChatAdminScreen(peran: _peranBantuan(s)),
     ),
     GoRoute(
       path: Routes.mitraRegister,
@@ -495,7 +548,7 @@ GoRouter buildAppRouter({Listenable? refresh}) => GoRouter(
     ),
     GoRoute(
       path: Routes.mitra,
-      builder: (_, s) => MitraShell(initialTab: _tab(s)),
+      builder: (_, s) => MitraShell(initialTab: _tab(s, MitraShell.tabCount)),
     ),
     GoRoute(
       path: '${Routes.mitraDetailBooking}/:id',
@@ -513,9 +566,13 @@ GoRouter buildAppRouter({Listenable? refresh}) => GoRouter(
         return _WaitFor(
           listenable: partnerData,
           ready: () => !partnerData.loading || partnerData.venue != null,
-          builder: (_) => EditRuangScreen(
-            room: partnerData.venue?.rooms.where((r) => r.id == id).firstOrNull,
-          ),
+          builder: (_) {
+            final room = partnerData.venue?.rooms
+                .where((r) => r.id == id)
+                .firstOrNull;
+            if (id != null && room == null) return const _NotFound();
+            return EditRuangScreen(room: room);
+          },
         );
       },
     ),
@@ -535,11 +592,13 @@ GoRouter buildAppRouter({Listenable? refresh}) => GoRouter(
         return _WaitFor(
           listenable: partnerData,
           ready: () => !partnerData.loading || partnerData.venue != null,
-          builder: (_) => BuatPromoScreen(
-            promo: partnerData.venue?.promos
+          builder: (_) {
+            final promo = partnerData.venue?.promos
                 .where((p) => p.id == id)
-                .firstOrNull,
-          ),
+                .firstOrNull;
+            if (id != null && promo == null) return const _NotFound();
+            return BuatPromoScreen(promo: promo);
+          },
         );
       },
     ),
@@ -622,12 +681,15 @@ class _LoadingPage extends StatelessWidget {
 }
 
 class _ErrorPage extends StatelessWidget {
-  const _ErrorPage({required this.message, required this.onRetry});
+  const _ErrorPage({required this.message, this.onRetry});
   final String message;
-  final VoidCallback onRetry;
+
+  /// Null bila mencoba lagi tidak berguna (mis. halaman memang tidak ada).
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    appBar: const TopBar(title: ''),
     body: Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -636,7 +698,8 @@ class _ErrorPage extends StatelessWidget {
           children: [
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 16),
-            FilledButton(onPressed: onRetry, child: const Text('Coba lagi')),
+            if (onRetry != null)
+              FilledButton(onPressed: onRetry, child: const Text('Coba lagi')),
             TextButton(
               onPressed: () => context.go(
                 homeFor(deps.auth.currentUser?.role) ?? Routes.peran,
@@ -654,9 +717,6 @@ class _NotFound extends StatelessWidget {
   const _NotFound();
 
   @override
-  Widget build(BuildContext context) => _ErrorPage(
-    message: 'Halaman tidak ditemukan.',
-    onRetry: () =>
-        context.go(homeFor(deps.auth.currentUser?.role) ?? Routes.peran),
-  );
+  Widget build(BuildContext context) =>
+      const _ErrorPage(message: 'Halaman tidak ditemukan.');
 }

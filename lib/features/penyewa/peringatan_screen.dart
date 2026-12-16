@@ -7,7 +7,9 @@ import '../../core/policy/booking_policy.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../domain/booking.dart';
+import '../../domain/enums.dart';
 import '../../widgets/common.dart';
+import '../../widgets/kartu_laporan.dart';
 import '../../widgets/live.dart';
 
 /// Riwayat peringatan akun penyewa (dari laporan mitra yang terbukti atau ganti
@@ -17,7 +19,7 @@ class PeringatanScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Peringatan akun')),
+    appBar: const TopBar(title: 'Peringatan akun'),
     body: Live<List<RenterWarning>>(
       load: deps.bookings.myWarnings,
       changes: [deps.bookings.changes],
@@ -125,9 +127,8 @@ class _DetailPeringatan extends StatelessWidget {
                 baris('Jadwal', tanggalJam(b.booking.startsAt)),
               ],
               if (d != null) ...[
-                baris('Laporan mitra', d.description),
-                if (d.renterResponse != null)
-                  baris('Tanggapanmu', d.renterResponse!),
+                KartuLaporan(dispute: d, viewer: UserRole.renter),
+                const SizedBox(height: Gap.x12),
                 if (d.adminNote != null) baris('Catatan admin', d.adminNote!),
                 if (d.hasDamages) ...[
                   baris('Ganti rugi', rupiah(d.damagesAmount!)),

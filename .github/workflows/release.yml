@@ -1,0 +1,101 @@
+name: Release APK
+
+# Push tag `v*` (contoh: v1.0.0) → bangun APK rilis bertanda tangan → GitHub Release.
+# Jalankan manual (workflow_dispatch) hanya mengunggah APK sebagai artifact run, tanpa Release.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write # membuat GitHub Release
+    env:
+      KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Periksa secret
+        run: |
+          for v in KEYSTORE_B64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD SUPABASE_URL SUPABASE_PUBLISHABLE_KEY; do
+            [ -n "${!v}" ] || { echo "::error::Secret untuk $v belum diisi (Settings → Secrets and variables → Actions)."; exit 1; }
+          done
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+
+      - name: Tanda tangan rilis (key.properties dari secret)
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > android/app/release.jks
+          {
+            echo "storeFile=app/release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > android/key.properties
+
+      - name: Konfigurasi build (Supabase)
+        run: |
+          jq -n --arg u "$SUPABASE_URL" --arg k "$SUPABASE_PUBLISHABLE_KEY" \
+            '{USE_DUMMY:"false", DEMO_MODE:"false", SUPABASE_URL:$u, SUPABASE_PUBLISHABLE_KEY:$k}' > "$RUNNER_TEMP/env.json"
+
+      - name: Versi dari tag
+        id: ver
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then
+            echo "name=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=0.0.0-dev" >> "$GITHUB_OUTPUT"
+          fi
+
+      - run: flutter analyze
+      - run: flutter test
+
+      - name: Build APK
+        run: |
+          flutter build apk --release -t lib/main.dart \
+            --dart-define-from-file="$RUNNER_TEMP/env.json" \
+            --build-name="${{ steps.ver.outputs.name }}" \
+            --build-number="${{ github.run_number }}"
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/rapatin-${{ steps.ver.outputs.name }}.apk"
+          (cd dist && sha256sum rapatin-*.apk > SHA256SUMS.txt)
+
+      - name: Bersihkan kunci
+        if: always()
+        run: rm -f android/app/release.jks android/key.properties "$RUNNER_TEMP/env.json"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rapatin-apk
+          path: dist/
+          if-no-files-found: error
+
+      - name: GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true

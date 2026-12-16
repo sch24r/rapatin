@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../core/di/service_locator.dart';
 import '../domain/account.dart';
+import 'payment_qr.dart';
 
 /// Nama merchant (dan NMID) dari QRIS admin, menggantikan nama tetap
 /// "QRIS Rapatin". Cadangannya tetap "QRIS Rapatin" selagi memuat/belum ada QRIS.
@@ -12,7 +12,13 @@ class MerchantText extends StatelessWidget {
     this.withNmid = false,
     this.prefix = '',
     this.nmidOnly = false,
+    this.bookingId,
+    this.disputeId,
   });
+
+  /// QRIS milik transaksi ini (lihat [loadQris]); kosong = QRIS aktif.
+  final String? bookingId;
+  final String? disputeId;
 
   final TextStyle? style;
   final bool withNmid;
@@ -24,7 +30,7 @@ class MerchantText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<PaymentSettings>(
-      future: deps.settings.paymentSettings(),
+      future: loadQris(bookingId: bookingId, disputeId: disputeId),
       builder: (context, snap) {
         final s = snap.data;
         if (nmidOnly) {

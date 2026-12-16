@@ -85,6 +85,7 @@ _PaymentSettings _$PaymentSettingsFromJson(Map<String, dynamic> json) =>
       qrisEmv: json['qris_emv'] as String?,
       merchantName: json['merchant_name'] as String?,
       nmid: json['nmid'] as String?,
+      qrisVersionId: json['qris_version_id'] as String?,
       updatedBy: json['updated_by'] as String?,
       updatedAt: json['updated_at'] == null
           ? null
@@ -101,6 +102,7 @@ Map<String, dynamic> _$PaymentSettingsToJson(_PaymentSettings instance) =>
       'qris_emv': ?instance.qrisEmv,
       'merchant_name': ?instance.merchantName,
       'nmid': ?instance.nmid,
+      'qris_version_id': ?instance.qrisVersionId,
       'updated_by': ?instance.updatedBy,
       'updated_at': ?instance.updatedAt?.toIso8601String(),
       'disbursement_account': ?instance.disbursementAccount?.toJson(),
@@ -179,6 +181,8 @@ const _$NotificationTypeEnumMap = {
   NotificationType.renterWarning: 'renter_warning',
   NotificationType.damageClaim: 'damage_claim',
   NotificationType.refundAccountNeeded: 'refund_account_needed',
+  NotificationType.recipientCorrected: 'recipient_corrected',
+  NotificationType.qrisChanged: 'qris_changed',
 };
 
 _AdminLog _$AdminLogFromJson(Map<String, dynamic> json) => _AdminLog(
@@ -199,4 +203,68 @@ Map<String, dynamic> _$AdminLogToJson(_AdminLog instance) => <String, dynamic>{
   'row_id': instance.rowId,
   'created_at': instance.createdAt.toIso8601String(),
   'note': ?instance.note,
+};
+
+_QrisVersion _$QrisVersionFromJson(Map<String, dynamic> json) => _QrisVersion(
+  id: json['id'] as String,
+  qrisEmv: json['qris_emv'] as String,
+  merchantName: json['merchant_name'] as String?,
+  nmid: json['nmid'] as String?,
+  createdAt: DateTime.parse(json['created_at'] as String),
+);
+
+Map<String, dynamic> _$QrisVersionToJson(_QrisVersion instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'qris_emv': instance.qrisEmv,
+      'merchant_name': ?instance.merchantName,
+      'nmid': ?instance.nmid,
+      'created_at': instance.createdAt.toIso8601String(),
+    };
+
+_RecipientCorrection _$RecipientCorrectionFromJson(Map<String, dynamic> json) =>
+    _RecipientCorrection(
+      id: json['id'] as String,
+      kind: $enumDecode(_$RecipientKindEnumMap, json['kind']),
+      itemId: json['item_id'] as String,
+      bookingId: json['booking_id'] as String,
+      ownerId: json['owner_id'] as String,
+      threadId: json['thread_id'] as String,
+      lastMessageId: json['last_message_id'] as String,
+      oldBank: json['old_bank'] as String?,
+      oldAccountNumber: json['old_account_number'] as String?,
+      oldAccountName: json['old_account_name'] as String?,
+      newBank: json['new_bank'] as String,
+      newAccountNumber: json['new_account_number'] as String,
+      newAccountName: json['new_account_name'] as String,
+      reason: json['reason'] as String,
+      adminId: json['admin_id'] as String,
+      createdAt: DateTime.parse(json['created_at'] as String),
+    );
+
+Map<String, dynamic> _$RecipientCorrectionToJson(
+  _RecipientCorrection instance,
+) => <String, dynamic>{
+  'id': instance.id,
+  'kind': _$RecipientKindEnumMap[instance.kind]!,
+  'item_id': instance.itemId,
+  'booking_id': instance.bookingId,
+  'owner_id': instance.ownerId,
+  'thread_id': instance.threadId,
+  'last_message_id': instance.lastMessageId,
+  'old_bank': ?instance.oldBank,
+  'old_account_number': ?instance.oldAccountNumber,
+  'old_account_name': ?instance.oldAccountName,
+  'new_bank': instance.newBank,
+  'new_account_number': instance.newAccountNumber,
+  'new_account_name': instance.newAccountName,
+  'reason': instance.reason,
+  'admin_id': instance.adminId,
+  'created_at': instance.createdAt.toIso8601String(),
+};
+
+const _$RecipientKindEnumMap = {
+  RecipientKind.payout: 'payout',
+  RecipientKind.refund: 'refund',
+  RecipientKind.damages: 'damages',
 };

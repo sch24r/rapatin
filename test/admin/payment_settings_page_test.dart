@@ -140,6 +140,10 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Ganti QRIS').last);
     await t.pumpAndSettle();
+    // Peringatan ganti QRIS: konfirmasi dulu.
+    expect(find.byKey(const Key('konfirmasi-ganti-qris')), findsOneWidget);
+    await t.tap(find.text('Ganti').last);
+    await t.pumpAndSettle();
     expect((await deps.settings.paymentSettings()).qrisEmv, baru);
     expect(find.text('QRIS aktif'), findsOneWidget);
     expect(find.text('WARUNG BARU'), findsOneWidget);
@@ -167,4 +171,31 @@ void main() {
       expect(a?.bank, 'BCA');
     },
   );
+
+  testWidgets('transaksi di QRIS lama: muncul panel dan batal massal jalan', (
+    t,
+  ) async {
+    await boot(withQris: true);
+    final lama = (await deps.admin.load()).settings.qrisVersionId!;
+    final sebelum = (await deps.admin.load()).bookings
+        .where((b) => b.booking.qrisVersionId == lama)
+        .length;
+    expect(sebelum, greaterThan(0));
+    await deps.admin.setQris(qrisLain());
+    await pump(t);
+    expect(find.text('Transaksi di QRIS lama'), findsOneWidget);
+    await t.tap(find.text('Batalkan semua yang belum dibayar'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).last, 'merchant tutup');
+    await t.tap(find.text('Lanjut'));
+    await t.pumpAndSettle();
+    final sesudah = (await deps.admin.load()).bookings.where(
+      (b) =>
+          b.booking.qrisVersionId == lama &&
+          b.booking.paidAmount == 0 &&
+          (b.booking.status.name == 'awaitingPayment' ||
+              b.booking.status.name == 'pendingConfirmation'),
+    );
+    expect(sesudah, isEmpty);
+  });
 }

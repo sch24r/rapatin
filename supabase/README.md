@@ -12,6 +12,7 @@ Paket ini teruji di Postgres sekali pakai (pgTAP). Aplikasi penyewa dan mitra se
 | `…06_rls.sql` | RLS lengkap + pendaftaran akun + izin fungsi |
 | `…07_storage.sql` | bucket `venue-assets`, `payment-proofs`, `dispute-evidence`, `payout-proofs` |
 | `…08_realtime.sql` | publikasi Realtime |
+| `20261216100000_recipient_qris_enums.sql`, `20261216100100_recipient_lock_qris_versions.sql` | `qris_versions` + kunci versi QRIS per booking/ganti rugi, rekening terkunci per payout/ganti rugi, `partner_no_account`, `refund_account_locked`, `admin_correct_recipient` (+ `recipient_corrections`), `move_*_qris`, `cancel_bookings_by_qris` |
 | `…09_archive.sql` | "hapus" = arsip: kolom `archived_at`/`dismissed_at`/`deleted_at`, RPC `archive_*`, `dismiss_*`, `delete_account`, guard booking berjalan, RLS riwayat; plus `rate_booking`, `send_support_message`/`mark_support_read`, `set_payout_account`, `force_majeure_bulk`, `venue_favorites`, bucket `avatars`, Realtime tambahan |
 | `seed.sql` | **dibangkitkan** (`flutter test tool/gen_seed.dart`); jangan diedit manual |
 | `tests/database/*.sql` | pgTAP: alur RPC, matriks RLS, job & sengketa, QRIS & jam operasional, arsip & hapus akun |
@@ -27,6 +28,19 @@ supabase db push --remote            # terapkan migrasi ke Supabase Cloud
 ```
 
 `pg_cron` harus aktif (Dashboard → Database → Extensions) agar job terjadwal berjalan. Akun admin dibuat lewat seed atau dashboard dengan `app_metadata.role = 'admin'`.
+
+### Reseed penuh proyek cloud
+
+`ADMIN_PW=... scripts/reseed_remote.sh [--mode minimal|demo] [--backup] [--with-livetest]` mengosongkan SEMUA data (pengguna, tabel, berkas Storage, riwayat migrasi) lalu menerapkan ulang migrasi + seed, dan berhenti bila pemeriksaan akhir gagal. Yang perlu diketahui:
+
+- `--mode minimal` (bawaan; produksi): hanya akun admin (`seed_minimal.sql`). Tidak ada tempat, booking, QRIS, atau akun demo.
+- `--mode demo`: data demo lengkap (`seed.sql`), wajib `DEMO_PW`; berkas bukti contoh diunggah ke Storage untuk setiap path yang dirujuk baris seed.
+- Semua UUID diacak saat seed berjalan; sandi (`ADMIN_PW`, `DEMO_PW`) hanya dari env dan masuk lewat konfigurasi sesi, tidak ada di repo. Tanpa konfigurasi (lokal/CI) sandi bawaan `rapatin-demo`. `scripts/test_sql.sh` memakai UUID tetap (`seed.random_ids=off`) karena pgTAP memakai `tests.id()`.
+
+- Policy `storage.objects` hidup di skema `storage`, jadi tidak ikut `drop schema public`; `supabase/local/support/reseed_wipe.sql` membuangnya (tanpa itu migrasi 07 gagal "already exists" setelah data sudah hilang).
+- Berkas Storage dibersihkan lewat Storage API (`supabase --experimental storage rm -r`), karena tabel storage dilindungi trigger. Bila Storage tidak kosong, skrip berhenti sebelum menyentuh database.
+- `--with-livetest` menambah akun/venue uji (`supabase/livetest_seed.sql`); sandi lewat env `LIVETEST_PW`, tidak pernah di repo.
+- `supabase/local/support/reseed_verify.sql`: anon tak bisa menjalankan fungsi SECURITY DEFINER, Realtime memuat `renter_warnings` dan `partner_penalties`, 5 bucket, 16 policy storage, RLS aktif di semua tabel.
 
 Aturan bisnis: `docs/booking-rules.md`. Angka yang sama ada di `platform_settings` dan `lib/core/policy/booking_policy.dart`.
 

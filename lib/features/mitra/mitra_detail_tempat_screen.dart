@@ -9,6 +9,8 @@ import '../../domain/enums.dart';
 import '../../domain/venue.dart';
 import '../../widgets/common.dart';
 import '../../widgets/live.dart';
+import '../../app.dart';
+import 'mitra_shell.dart';
 import 'partner_data.dart';
 
 /// Detail yang dilihat penyewa di halaman tempat: deskripsi, fasilitas, aturan,
@@ -95,7 +97,6 @@ class _FormState extends State<_Form> {
       return;
     }
     setState(() => _galat = null);
-    final nav = Navigator.of(context);
     final ok = await runAction(context, () async {
       await deps.venues.saveVenue(
         widget.venue.copyWith(
@@ -119,7 +120,13 @@ class _FormState extends State<_Form> {
     }, done: 'Detail tempat disimpan.');
     if (ok) {
       await partnerData.refresh();
-      nav.pop();
+      if (mounted) {
+        navBack(
+          context,
+          fallback: Routes.mitra,
+          arguments: MitraShell.tabTempat,
+        );
+      }
     }
   }
 

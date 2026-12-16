@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:provider/provider.dart';
 
+import '../../domain/enums.dart';
 import '../../core/format.dart';
 import '../admin_data.dart';
 import '../admin_store.dart';
@@ -42,7 +43,7 @@ class _VerifikasiPageState extends State<VerifikasiPage> {
       () => store.terimaPembayaran(v, nominal),
       sukses: lunas
           ? '${v.booking.code} lunas. Penyewa dan mitra diberi tahu.'
-          : '${v.booking.code}: ${rupiah(nominal)} tercatat, sisa ${rupiah(v.sisaTagihan - nominal)}. Terbitkan QRIS sisa di halaman Booking.',
+          : '${v.booking.code}: ${rupiah(nominal)} tercatat, sisa ${rupiah(v.sisaTagihan - nominal)}. Terbitkan QRIS sisa dari panel ini.',
     );
     if (ok && mounted) setState(() => _pilih = null);
   }
@@ -316,6 +317,26 @@ class _DetailState extends State<_Detail> {
               judul: 'Pembayaran diterima',
               pesan:
                   'Diverifikasi ${tanggalJam(v.diproses!)}. Nominal masuk ${rupiah(v.nominalMasuk ?? 0)}.',
+            ),
+          ),
+        if (v.status == StatusAntrian.selesai &&
+            b.status == BookingStatus.partiallyPaid)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: InkButton(
+                label: b.booking.topupAmount == null
+                    ? 'Terbitkan QRIS sisa'
+                    : 'Terbitkan ulang QRIS sisa',
+                icon: LucideIcons300.qrCode,
+                onPressed: () => jalankanAksi(
+                  context,
+                  () => store.terbitkanQrisSisa(b.booking.id),
+                  sukses:
+                      'QRIS sisa ${rupiah(b.booking.remainingAmount)} diterbitkan. Penyewa diberi tahu.',
+                ),
+              ),
             ),
           ),
         if (v.status == StatusAntrian.ditolak)

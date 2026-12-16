@@ -163,7 +163,9 @@ select throws_ok(format($q$select tests.call(%L, $x$select public.set_payout_acc
 select throws_ok(format($q$select tests.call(%L, $x$select public.set_payout_account('BCA', '1234567890', 'Budi')$x$)$q$, tests.renter(1)), 'forbidden', 'hanya mitra');
 select lives_ok(format($q$select tests.call(%L, $x$select public.set_payout_account('BNI', '1234567890', 'Budi Santoso')$x$)$q$, tests.partner(1)), 'mitra mengganti rekening');
 select is((select bank_account_number from public.profiles where id = tests.partner(1)), '1234567890', 'rekening profil berubah');
-select is((select count(*)::int from public.payouts where partner_id = tests.partner(1) and status in ('held','ready') and recipient_account_number <> '1234567890'), 0, 'pencairan belum dibayar ikut rekening baru');
+select is((select count(*)::int from public.payouts where partner_id = tests.partner(1) and status in ('held','ready') and recipient_account_number = '1234567890'), 0, 'pencairan yang sudah ada tetap memakai rekening lama (terkunci)');
+insert into ctx select 'lock', tests.paid_booking(90, 10, 'lock-1')::text;
+select is((select recipient_account_number from public.payouts where booking_id = (select v::uuid from ctx where k='lock')), '1234567890', 'booking lunas sesudah ganti rekening memakai rekening baru');
 
 -- Force majeure massal
 insert into ctx select 'fm', tests.paid_booking(52, 10, 'fm-1')::text;

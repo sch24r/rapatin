@@ -66,6 +66,10 @@ class _RapatinAppState extends State<RapatinApp> {
       title: 'Rapatin',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
+      // Picker tanggal/jam dan label bawaan berbahasa Indonesia.
+      locale: const Locale('id'),
+      supportedLocales: const [Locale('id')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       scrollBehavior: const AppScrollBehavior(),
       routerConfig: _router,
       // Default ikon status bar gelap (latar app terang). Layar berlatar

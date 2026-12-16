@@ -15,7 +15,9 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/di/service_locator.dart';
 import '../../domain/booking.dart';
+import '../../domain/enums.dart';
 import '../../widgets/live.dart';
+import '../../widgets/status_style.dart';
 import '../../widgets/common.dart';
 
 /// 15b · Kuitansi pembayaran booking yang sudah lunas. Bisa dibagikan
@@ -70,6 +72,22 @@ class _KuitansiScreenState extends State<KuitansiScreen> {
     return Live<BookingView>(
       load: () => deps.bookings.byId(widget.bookingId),
       builder: (context, v, _) {
+        // Sama dengan syarat tombol Kuitansi di detail booking: hanya booking
+        // yang pernah lunas (bukan menunggu bayar/dibayar sebagian/batal).
+        if (v.booking.paidAt == null || v.status == BookingStatus.cancelled) {
+          return Scaffold(
+            appBar: const TopBar(title: 'Kuitansi'),
+            body: Padding(
+              padding: const EdgeInsets.all(Gap.x16),
+              child: InfoBanner(
+                tone: BannerTone.warning,
+                title: 'Kuitansi belum tersedia',
+                message:
+                    'Kuitansi terbit setelah pembayaran ${v.code} lunas. Status sekarang: ${StatusStyle.ofView(v).label}.',
+              ),
+            ),
+          );
+        }
         _view = v;
         return _scaffold(context, v);
       },
@@ -222,7 +240,10 @@ class _Kertas extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(rupiah(b.booking.totalAmount), style: AppText.h1),
                     const SizedBox(height: 2),
-                    MerchantText(style: AppText.caption.muted),
+                    MerchantText(
+                      style: AppText.caption.muted,
+                      bookingId: b.booking.id,
+                    ),
                   ],
                 ),
               ),

@@ -32,6 +32,7 @@ import '../../widgets/status_style.dart';
 import '../../widgets/common.dart';
 import '../../widgets/payment_qr.dart';
 import 'booking_flow_screens.dart';
+import 'penyewa_shell.dart';
 
 /// Hitung mundur sederhana (format 23:41:08).
 class Countdown extends StatefulWidget {
@@ -348,7 +349,13 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
     if (!mounted) return;
     setState(() => _kirim = false);
     if (ok) {
-      navGoThen(context, Routes.penyewa, Routes.detailBooking, arguments: b.id);
+      navGoThen(
+        context,
+        Routes.penyewa,
+        Routes.detailBooking,
+        arguments: b.id,
+        baseArguments: PenyewaShell.tabBooking,
+      );
     }
   }
 
@@ -372,14 +379,25 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
     if (!bisaBayar) {
       return Scaffold(
         appBar: const TopBar(title: 'Pembayaran'),
-        body: Padding(
+        body: ListView(
           padding: const EdgeInsets.all(Gap.x16),
-          child: InfoBanner(
-            tone: BannerTone.warning,
-            title: 'Pembayaran tidak tersedia',
-            message:
-                'Booking ${v.code} sekarang berstatus ${StatusStyle.ofView(v).label}. Lihat detail booking.',
-          ),
+          children: [
+            InfoBanner(
+              tone: BannerTone.warning,
+              title: 'Pembayaran tidak tersedia',
+              message:
+                  'Booking ${v.code} sekarang berstatus ${StatusStyle.ofView(v).label}.',
+            ),
+            const SizedBox(height: Gap.x12),
+            FilledButton(
+              onPressed: () => navReplace(
+                context,
+                Routes.detailBooking,
+                arguments: v.booking.id,
+              ),
+              child: const Text('Lihat detail booking'),
+            ),
+          ],
         ),
       );
     }
@@ -514,8 +532,12 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          MerchantText(style: AppText.h2),
                           MerchantText(
+                            style: AppText.h2,
+                            bookingId: widget.bookingId,
+                          ),
+                          MerchantText(
+                            bookingId: widget.bookingId,
                             nmidOnly: true,
                             style: AppText.caption.muted,
                           ),
@@ -555,7 +577,10 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                         borderRadius: Radii.mdAll,
                         border: Border.all(color: AppColors.border),
                       ),
-                      child: PaymentQr(amount: tagihan),
+                      child: PaymentQr(
+                        amount: tagihan,
+                        bookingId: widget.bookingId,
+                      ),
                     ),
                   ),
                 ),

@@ -72,6 +72,13 @@ final Map<String, String> ruleMessages = {
   'reference_required': 'Isi nomor referensi transfer.',
   'refund_account_required':
       'Lengkapi bank, nomor, dan nama pemilik rekening refund.',
+  'refund_account_locked': 'Rekening refund sudah diisi dan tidak bisa diubah. Hubungi Bantuan bila salah.',
+  'partner_no_account':
+      'Mitra belum mengisi rekening pencairan, jadi belum bisa dipakai.',
+  'recipient_account_invalid':
+      'Isi bank, nomor rekening (min. 8 angka), dan nama pemilik rekening.',
+  'invalid_kind': 'Jenis rekening tidak dikenal.',
+  'correction_evidence_required': 'Pilih chat Bantuan milik pemilik yang berisi pesannya sesudah transaksi ini.',
   'reschedule_closed': 'Batas ubah jadwal sudah lewat.',
   'reschedule_limit': 'Jadwal ulang hanya boleh 1 kali.',
   'reschedule_pending': 'Masih ada permintaan yang menunggu.',
@@ -101,6 +108,7 @@ final Map<String, String> ruleMessages = {
   'not_completed': 'Rating hanya untuk booking yang sudah selesai.',
   'venue_suspended': 'Tempat ini disuspend admin. Hubungi admin Rapatin untuk membukanya kembali.',
   'venue_not_archived': 'Tempat ini sedang tidak ditutup.',
+  'wrong_role': 'Peran akun tidak cocok dengan layar masuk ini.',
   'account_suspended': 'Akunmu disuspend. Hubungi admin Rapatin.',
   'cannot_suspend_admin': 'Akun admin tidak bisa disuspend.',
   'org_in_use': 'Organisasi ini masih punya booking berjalan.',

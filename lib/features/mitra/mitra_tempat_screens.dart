@@ -23,6 +23,7 @@ import '../../widgets/cards.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/live.dart';
+import 'mitra_shell.dart';
 import 'partner_data.dart';
 
 /// Simpan perubahan tempat lewat repository (lalu data dimuat ulang).
@@ -794,13 +795,14 @@ class _TambahMenuScreenState extends State<_TambahMenuScreen> {
                   onPressed: _memilihFoto
                       ? null
                       : () async {
-                          final nav = Navigator.of(context);
                           final hapus = await hapusMenuDenganKonfirmasi(
                             context,
                             partnerData.venue!,
                             m,
                           );
-                          if (hapus) nav.pop();
+                          if (hapus && context.mounted) {
+                            navBack(context, fallback: Routes.mitraMenuPaket);
+                          }
                         },
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.danger,
@@ -924,7 +926,9 @@ class _EditRuangScreenState extends State<EditRuangScreen> {
     }, done: 'Ruang disimpan');
     if (!mounted) return;
     setState(() => _simpan_ = false);
-    if (ok) Navigator.pop(context);
+    if (ok) {
+      navBack(context, fallback: Routes.mitra, arguments: MitraShell.tabTempat);
+    }
   }
 
   Future<void> _hapusRuang(BuildContext context, Room r) async {
@@ -938,13 +942,14 @@ class _EditRuangScreenState extends State<EditRuangScreen> {
       destructive: true,
     );
     if (!ok || !context.mounted) return;
-    final nav = Navigator.of(context);
     final berhasil = await runAction(
       context,
       () => deps.venues.archiveRoom(r.id),
       done: 'Ruang dihapus.',
     );
-    if (berhasil) nav.pop();
+    if (berhasil && context.mounted) {
+      navBack(context, fallback: Routes.mitra, arguments: MitraShell.tabTempat);
+    }
   }
 
   @override
@@ -1356,6 +1361,20 @@ class _BuatPromoScreenState extends State<BuatPromoScreen> {
   Future<void> _aktifkan(String label) async {
     final v = partnerData.venue;
     if (v == null) return;
+    final minTeks = _minTamu.text.trim();
+    final minTamu = minTeks.isEmpty ? null : int.tryParse(minTeks);
+    if (minTeks.isNotEmpty && (minTamu == null || minTamu < 1)) {
+      showToast(
+        context,
+        'Minimal tamu diisi angka (mis. 10) atau dikosongkan.',
+      );
+      return;
+    }
+    // Jam promo selalu di dalam jam buka tempat.
+    final minJam = (v.openMinute / 60).ceil();
+    final maxJam = (v.closeMinute / 60).floor();
+    final mulai = _jam.start.round().clamp(minJam, maxJam - 1);
+    final selesai = _jam.end.round().clamp(mulai + 1, maxJam);
     setState(() => _simpan = true);
     final semua = _ruang.length == v.liveRooms.length;
     final ok = await runAction(
@@ -1365,10 +1384,10 @@ class _BuatPromoScreenState extends State<BuatPromoScreen> {
           id: widget.promo?.id ?? '',
           venueId: v.id,
           isActive: widget.promo?.isActive ?? true,
-          minGuests: int.tryParse(_minTamu.text.trim()),
+          minGuests: minTamu,
           name: _nama.text.trim().isEmpty ? 'jam sepi' : _nama.text.trim(),
-          startMinute: _jam.start.round() * 60,
-          endMinute: _jam.end.round() * 60,
+          startMinute: mulai * 60,
+          endMinute: selesai * 60,
           weekdays: _hari.toList()..sort(),
           percent: _diskon.round(),
           roomIds: semua ? const [] : _ruang.toList(),
@@ -1378,7 +1397,7 @@ class _BuatPromoScreenState extends State<BuatPromoScreen> {
     );
     if (!mounted) return;
     setState(() => _simpan = false);
-    if (ok) Navigator.pop(context);
+    if (ok) navBack(context, fallback: Routes.mitraPromo);
   }
 
   @override
@@ -1403,6 +1422,7 @@ class _BuatPromoScreenState extends State<BuatPromoScreen> {
             label: 'Minimal tamu (opsional)',
             controller: _minTamu,
             keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           ),
           const SizedBox(height: Gap.x16),
           Text('Jam promo', style: AppText.h3),
@@ -1417,10 +1437,13 @@ class _BuatPromoScreenState extends State<BuatPromoScreen> {
             labels: RangeLabels(jam(_jam.start.round()), jam(_jam.end.round())),
             activeColor: AppColors.primary,
             inactiveColor: AppColors.primarySoft,
+            // Minimal 1 jam, tanpa melewati jam tutup.
             onChanged: (x) => setState(
-              () => _jam = x.end - x.start < 1
+              () => _jam = x.end - x.start >= 1
+                  ? x
+                  : x.start + 1 <= maxJam
                   ? RangeValues(x.start, x.start + 1)
-                  : x,
+                  : RangeValues(x.end - 1, x.end),
             ),
           ),
           const SizedBox(height: Gap.x12),

@@ -21,6 +21,8 @@ abstract final class Ids {
     'message': 18,
     'rating': 19,
     'warning': 20,
+    'qris': 21,
+    'correction': 22,
   };
 
   static String of(String kind, int n) {

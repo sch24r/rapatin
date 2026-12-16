@@ -58,6 +58,8 @@ class InMemoryBackend {
   final ratings = <String, Rating>{}; // bookingId -> ulasan
   final supportThreads = <String, SupportThread>{};
   PaymentSettings settings = const PaymentSettings();
+  final qrisVersions = <String, QrisVersion>{};
+  final recipientCorrections = <String, RecipientCorrection>{};
 
   final _sent = <String>{};
   int _seq = 1000;
@@ -199,6 +201,78 @@ class InMemoryBackend {
   Never _fail(String code, String message) =>
       throw RuleViolation(code, message);
 
+  // ----- QRIS per transaksi -----
+
+  /// Versi QRIS aktif. Dibuat saat pertama dibutuhkan bila QRIS sudah terpasang
+  /// tanpa versi (data seed), sama seperti versi pertama di migrasi.
+  String? activeQrisVersion() {
+    if (!settings.hasQris) return null;
+    final cur = settings.qrisVersionId;
+    if (cur != null && qrisVersions.containsKey(cur)) return cur;
+    return _installQris(
+      settings.qrisEmv!,
+      settings.merchantName,
+      settings.nmid,
+    );
+  }
+
+  /// Paritas backfill migrasi: QRIS terpasang jadi versi 1 dan dikunci ke
+  /// booking yang masih menunggu pembayaran.
+  void backfillQrisVersions() {
+    final v = activeQrisVersion();
+    if (v == null) return;
+    for (final b in bookings.values.toList()) {
+      if (b.qrisVersionId == null && _dipindah.contains(b.status)) {
+        bookings[b.id] = b.copyWith(qrisVersionId: v);
+      }
+    }
+    for (final d in disputes.values.toList()) {
+      if (d.damagesAmount != null &&
+          d.damagesQrisVersionId == null &&
+          !d.damagesSettled) {
+        disputes[d.id] = d.copyWith(damagesQrisVersionId: v);
+      }
+    }
+  }
+
+  /// QRIS yang sama memakai ulang versinya (paritas `set_qris`).
+  String _installQris(String emv, String? merchant, String? nmid) {
+    final sama = qrisVersions.values.where((v) => v.qrisEmv == emv).toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final String id;
+    if (sama.isNotEmpty) {
+      id = sama.last.id;
+    } else {
+      id = _id('qris');
+      qrisVersions[id] = QrisVersion(
+        id: id,
+        qrisEmv: emv,
+        merchantName: merchant,
+        nmid: nmid,
+        createdAt: clockNow,
+      );
+    }
+    settings = settings.copyWith(qrisVersionId: id);
+    return id;
+  }
+
+  /// QRIS milik transaksi. `null` = data lama → QRIS aktif.
+  PaymentSettings qrisOf(String? versionId) {
+    final v = versionId == null ? null : qrisVersions[versionId];
+    return PaymentSettings(
+      qrisEmv: v?.qrisEmv ?? settings.qrisEmv,
+      merchantName: v?.merchantName ?? settings.merchantName,
+      nmid: v?.nmid ?? settings.nmid,
+      qrisVersionId: v?.id ?? settings.qrisVersionId,
+    );
+  }
+
+  bool _hasAccount(BankAccount? a) =>
+      a != null &&
+      a.bank.trim().isNotEmpty &&
+      (a.accountNumber ?? '').length >= 8 &&
+      a.accountName.trim().isNotEmpty;
+
   void _requireRole(String userId, UserRole role) {
     if (profiles[userId]?.role != role) {
       _fail('forbidden', 'Aksi ini tidak diizinkan untuk akunmu.');
@@ -272,6 +346,7 @@ class InMemoryBackend {
     if (!settings.hasQris) {
       _fail('qris_unavailable', 'QRIS belum tersedia. Coba lagi nanti.');
     }
+    final qrisVersion = activeQrisVersion();
     if (!acceptedVenueRules) {
       _fail('rules_not_accepted', 'Setujui aturan kafe terlebih dahulu.');
     }
@@ -279,6 +354,12 @@ class InMemoryBackend {
     final venue = venueOf(room.venueId);
     if (!room.isActive || venue.verification != VerificationStatus.verified) {
       _fail('room_unavailable', 'Ruang ini sedang tidak tersedia.');
+    }
+    if (!_hasAccount(profiles[venue.partnerId]?.payoutAccount)) {
+      _fail(
+        'partner_no_account',
+        'Tempat ini belum bisa dipesan: mitra belum mengisi rekening pencairan.',
+      );
     }
     final now = clockNow;
     final err = BookingRules.validateRange(
@@ -345,6 +426,7 @@ class InMemoryBackend {
       totalAmount: price.total,
       createdAt: now,
       responseDeadline: BookingRules.responseDeadline(now, venue.hours),
+      qrisVersionId: qrisVersion,
     );
     bookings[id] = b;
     _notify(
@@ -497,6 +579,7 @@ class InMemoryBackend {
       senderBank: senderBank,
       senderAccountName: senderAccountName.trim(),
       uploadedAt: now,
+      qrisVersionId: b.qrisVersionId,
     );
     payments[id] = p;
     final remaining = deadline?.difference(now).inSeconds;
@@ -763,6 +846,9 @@ class InMemoryBackend {
   void _createPayout(Booking b) {
     final partner = profiles[_partnerOf(b)];
     final acc = partner?.payoutAccount;
+    if (!_hasAccount(acc)) {
+      _fail('partner_no_account', 'Mitra belum mengisi rekening pencairan.');
+    }
     final id = _id('payout');
     payouts[id] = Payout(
       id: id,
@@ -778,18 +864,16 @@ class InMemoryBackend {
     );
   }
 
-  /// Pencairan yang belum dibayar memakai rekening terbaru mitra.
-  void setPayoutRecipients(String partnerId, BankAccount a) {
-    for (final p in payouts.values.toList()) {
-      if (p.partnerId == partnerId &&
-          (p.status == PayoutStatus.held || p.status == PayoutStatus.ready)) {
-        payouts[p.id] = p.copyWith(
-          recipientBank: a.bank,
-          recipientAccountNumber: a.accountNumber ?? '',
-          recipientAccountName: a.accountName,
-        );
-      }
-    }
+  /// Rekening pencairan diganti: payout yang sudah ada tetap ke rekening lama
+  /// (terkunci saat lunas); hanya booking berikutnya yang memakai rekening baru.
+  void payoutAccountChanged(String partnerId, BankAccount a) {
+    _notify(
+      NotificationType.recipientCorrected,
+      partnerId,
+      'Rekening pencairan diganti',
+      'Rekening baru ${a.masked} berlaku untuk booking berikutnya. '
+          'Pencairan yang sudah berjalan tetap ke rekening lama.',
+    );
     notify();
   }
 
@@ -962,6 +1046,12 @@ class InMemoryBackend {
     );
     if (c.status == RefundStatus.done) {
       _fail('invalid_status', 'Refund sudah selesai.');
+    }
+    if ((c.refundAccountNumber ?? '').isNotEmpty) {
+      _fail(
+        'refund_account_locked',
+        'Rekening refund sudah diisi dan tidak bisa diubah. Hubungi Bantuan bila salah.',
+      );
     }
     final u = c.copyWith(
       refundBank: account.bank,
@@ -1457,7 +1547,20 @@ class InMemoryBackend {
         bookingId: b.id,
       );
     }
+    BankAccount? penerima;
+    if (outcome == DisputeOutcome.damages) {
+      penerima = profiles[_partnerOf(b)]?.payoutAccount;
+      if (!_hasAccount(penerima)) {
+        _fail('partner_no_account', 'Mitra belum mengisi rekening pencairan.');
+      }
+    }
     final u = d.copyWith(
+      damagesRecipientBank: penerima?.bank,
+      damagesRecipientAccountNumber: penerima?.accountNumber,
+      damagesRecipientAccountName: penerima?.accountName,
+      damagesQrisVersionId: outcome == DisputeOutcome.damages
+          ? activeQrisVersion()
+          : null,
       damagesAmount: outcome == DisputeOutcome.damages ? damages : null,
       damagesDueAt: outcome == DisputeOutcome.damages
           ? now.add(const Duration(days: BookingPolicy.damagesPayDays))
@@ -1561,6 +1664,7 @@ class InMemoryBackend {
       senderBank: senderBank,
       senderAccountName: senderAccountName.trim(),
       uploadedAt: clockNow,
+      qrisVersionId: d.damagesQrisVersionId,
     );
     payments[id] = p;
     _notifyAdmins(
@@ -1786,6 +1890,7 @@ class InMemoryBackend {
       updatedBy: adminId,
       updatedAt: clockNow,
     );
+    _installQris(emv, merchantName, nmid);
     _log(adminId, 'set_qris', 'payment_settings', 'singleton');
     notify();
     return settings;
@@ -1813,6 +1918,301 @@ class InMemoryBackend {
     return settings;
   }
 
+  // ===== Aksi admin QRIS: pindahkan / batalkan =====
+
+  static const _dipindah = {
+    BookingStatus.pendingConfirmation,
+    BookingStatus.awaitingPayment,
+    BookingStatus.partiallyPaid,
+  };
+
+  String _qrisAktifAtauGagal() =>
+      activeQrisVersion() ??
+      _fail('qris_unavailable', 'QRIS belum tersedia. Pasang QRIS dulu.');
+
+  Booking moveBookingQris({
+    required String adminId,
+    required String bookingId,
+    required String reason,
+  }) {
+    _requireRole(adminId, UserRole.admin);
+    if (reason.trim().isEmpty) _fail('reason_required', 'Isi alasan.');
+    final cur = _qrisAktifAtauGagal();
+    final b = booking(bookingId);
+    if (!_dipindah.contains(b.status)) {
+      _fail('invalid_status', 'Booking ini tidak bisa dipindah ke QRIS baru.');
+    }
+    if ((b.qrisVersionId ?? cur) == cur) {
+      _fail('already_processed', 'Booking sudah memakai QRIS aktif.');
+    }
+    final u = b.copyWith(qrisVersionId: cur);
+    bookings[b.id] = u;
+    _log(adminId, 'move_booking_qris', 'bookings', b.id, reason.trim());
+    _notify(
+      NotificationType.qrisChanged,
+      b.renterId,
+      'QRIS pembayaran ${b.code} berubah',
+      'Pindai ulang kode QRIS terbaru di detail booking sebelum membayar. ${reason.trim()}',
+      bookingId: b.id,
+    );
+    notify();
+    return u;
+  }
+
+  Dispute moveDamagesQris({
+    required String adminId,
+    required String disputeId,
+    required String reason,
+  }) {
+    _requireRole(adminId, UserRole.admin);
+    if (reason.trim().isEmpty) _fail('reason_required', 'Isi alasan.');
+    final cur = _qrisAktifAtauGagal();
+    final d = _damagesDispute(disputeId);
+    if (d.damagesSettled) _fail('invalid_status', 'Ganti rugi sudah selesai.');
+    if ((d.damagesQrisVersionId ?? cur) == cur) {
+      _fail('already_processed', 'Sudah memakai QRIS aktif.');
+    }
+    final u = d.copyWith(damagesQrisVersionId: cur);
+    disputes[d.id] = u;
+    final b = booking(d.bookingId);
+    _log(adminId, 'move_damages_qris', 'disputes', d.id, reason.trim());
+    _notify(
+      NotificationType.qrisChanged,
+      b.renterId,
+      'QRIS ganti rugi ${b.code} berubah',
+      'Pindai ulang kode QRIS terbaru di detail booking sebelum membayar. ${reason.trim()}',
+      bookingId: b.id,
+    );
+    notify();
+    return u;
+  }
+
+  /// Semua transaksi berjalan di versi [versionId] pindah ke QRIS aktif.
+  int moveQrisBulk({
+    required String adminId,
+    required String versionId,
+    required String reason,
+  }) {
+    _requireRole(adminId, UserRole.admin);
+    if (reason.trim().isEmpty) _fail('reason_required', 'Isi alasan.');
+    final cur = _qrisAktifAtauGagal();
+    if (versionId == cur) {
+      _fail('already_processed', 'Versi ini adalah QRIS aktif.');
+    }
+    var n = 0;
+    for (final b in bookings.values.toList()) {
+      if (b.qrisVersionId == versionId && _dipindah.contains(b.status)) {
+        bookings[b.id] = b.copyWith(qrisVersionId: cur);
+        _notify(
+          NotificationType.qrisChanged,
+          b.renterId,
+          'QRIS pembayaran ${b.code} berubah',
+          'Pindai ulang kode QRIS terbaru di detail booking sebelum membayar. ${reason.trim()}',
+          bookingId: b.id,
+        );
+        n++;
+      }
+    }
+    for (final d in disputes.values.toList()) {
+      if (d.damagesQrisVersionId == versionId &&
+          d.hasDamages &&
+          !d.damagesSettled) {
+        disputes[d.id] = d.copyWith(damagesQrisVersionId: cur);
+        final b = booking(d.bookingId);
+        _notify(
+          NotificationType.qrisChanged,
+          b.renterId,
+          'QRIS ganti rugi ${b.code} berubah',
+          'Pindai ulang kode QRIS terbaru di detail booking sebelum membayar. ${reason.trim()}',
+          bookingId: b.id,
+        );
+        n++;
+      }
+    }
+    _log(
+      adminId,
+      'move_qris_bulk',
+      'qris_versions',
+      versionId,
+      '${reason.trim()} ($n)',
+    );
+    notify();
+    return n;
+  }
+
+  /// Batalkan booking belum bayar di versi [versionId]. Yang sudah ada uang/bukti
+  /// dilewati (butuh refund: tombol batal biasa).
+  ({int cancelled, int skipped}) cancelBookingsByQris({
+    required String adminId,
+    required String versionId,
+    required String reason,
+  }) {
+    _requireRole(adminId, UserRole.admin);
+    if (reason.trim().isEmpty) _fail('reason_required', 'Isi alasan.');
+    var cancelled = 0;
+    for (final b in bookings.values.toList()) {
+      if (b.qrisVersionId == versionId &&
+          b.paidAmount == 0 &&
+          (b.status == BookingStatus.pendingConfirmation ||
+              b.status == BookingStatus.awaitingPayment)) {
+        cancelBooking(actorId: adminId, bookingId: b.id, reason: reason.trim());
+        cancelled++;
+      }
+    }
+    final skipped = bookings.values
+        .where(
+          (b) =>
+              b.qrisVersionId == versionId &&
+              (b.status == BookingStatus.awaitingVerification ||
+                  b.status == BookingStatus.partiallyPaid),
+        )
+        .length;
+    _log(
+      adminId,
+      'cancel_bookings_by_qris',
+      'qris_versions',
+      versionId,
+      '${reason.trim()} ($cancelled dibatalkan, $skipped dilewati)',
+    );
+    notify();
+    return (cancelled: cancelled, skipped: skipped);
+  }
+
+  // ===== Koreksi rekening tujuan (admin, wajib bukti thread Bantuan) =====
+
+  RecipientCorrection correctRecipient({
+    required String adminId,
+    required RecipientKind kind,
+    required String itemId,
+    required String? threadId,
+    required BankAccount account,
+    required String reason,
+  }) {
+    _requireRole(adminId, UserRole.admin);
+    if (!_hasAccount(account)) {
+      _fail(
+        'recipient_account_invalid',
+        'Isi bank, nomor (min. 8 angka), dan nama.',
+      );
+    }
+    if (reason.trim().isEmpty) _fail('reason_required', 'Isi alasan koreksi.');
+    final String owner;
+    final DateTime since;
+    final String bookingId;
+    final String? ob, on, oa;
+    switch (kind) {
+      case RecipientKind.payout:
+        final p =
+            payouts[itemId] ??
+            _fail('invalid_status', 'Pencairan tidak ditemukan.');
+        if (p.status != PayoutStatus.held && p.status != PayoutStatus.ready) {
+          _fail('invalid_status', 'Pencairan sudah final.');
+        }
+        final b = booking(p.bookingId);
+        owner = p.partnerId;
+        since = b.paidAt ?? b.createdAt;
+        bookingId = b.id;
+        ob = p.recipientBank;
+        on = p.recipientAccountNumber;
+        oa = p.recipientAccountName;
+      case RecipientKind.refund:
+        final c =
+            cancellations[itemId] ??
+            _fail('invalid_status', 'Refund tidak ditemukan.');
+        if (c.status != RefundStatus.processing) {
+          _fail('invalid_status', 'Refund sudah selesai.');
+        }
+        final b = booking(c.bookingId);
+        owner = b.renterId;
+        since = c.requestedAt;
+        bookingId = b.id;
+        ob = c.refundBank;
+        on = c.refundAccountNumber;
+        oa = c.refundAccountName;
+      case RecipientKind.damages:
+        final d = _damagesDispute(itemId);
+        if (d.damagesForwardedAt != null) {
+          _fail('invalid_status', 'Ganti rugi sudah diteruskan.');
+        }
+        final b = booking(d.bookingId);
+        owner = _partnerOf(b);
+        since = d.resolvedAt ?? d.openedAt;
+        bookingId = b.id;
+        ob = d.damagesRecipientBank;
+        on = d.damagesRecipientAccountNumber;
+        oa = d.damagesRecipientAccountName;
+    }
+    final thread = threadId == null ? null : supportThreads[threadId];
+    final evidence =
+        thread != null &&
+        thread.userId == owner &&
+        thread.messages.any((m) => !m.fromAdmin && m.createdAt.isAfter(since));
+    if (!evidence) {
+      _fail(
+        'correction_evidence_required',
+        'Pilih thread Bantuan milik pemilik yang berisi pesannya sesudah transaksi ini.',
+      );
+    }
+    switch (kind) {
+      case RecipientKind.payout:
+        payouts[itemId] = payouts[itemId]!.copyWith(
+          recipientBank: account.bank.trim(),
+          recipientAccountNumber: account.accountNumber!,
+          recipientAccountName: account.accountName.trim(),
+        );
+      case RecipientKind.refund:
+        cancellations[itemId] = cancellations[itemId]!.copyWith(
+          refundBank: account.bank.trim(),
+          refundAccountNumber: account.accountNumber,
+          refundAccountName: account.accountName.trim(),
+        );
+      case RecipientKind.damages:
+        disputes[itemId] = disputes[itemId]!.copyWith(
+          damagesRecipientBank: account.bank.trim(),
+          damagesRecipientAccountNumber: account.accountNumber,
+          damagesRecipientAccountName: account.accountName.trim(),
+        );
+    }
+    final id = _id('correction');
+    final row = RecipientCorrection(
+      id: id,
+      kind: kind,
+      itemId: itemId,
+      bookingId: bookingId,
+      ownerId: owner,
+      threadId: thread.id,
+      lastMessageId: thread.messages.last.id,
+      oldBank: ob,
+      oldAccountNumber: on,
+      oldAccountName: oa,
+      newBank: account.bank.trim(),
+      newAccountNumber: account.accountNumber!,
+      newAccountName: account.accountName.trim(),
+      reason: reason.trim(),
+      adminId: adminId,
+      createdAt: clockNow,
+    );
+    recipientCorrections[id] = row;
+    final code = booking(bookingId).code;
+    _log(
+      adminId,
+      'correct_recipient',
+      'recipient_corrections',
+      id,
+      '${kind.name} $code: ${reason.trim()}',
+    );
+    _notify(
+      NotificationType.recipientCorrected,
+      owner,
+      'Rekening $code dikoreksi admin',
+      'Rekening tujuan diubah ke ${account.masked}. Alasan: ${reason.trim()}. '
+          'Bukan kamu yang meminta? Hubungi Bantuan segera.',
+      bookingId: bookingId,
+    );
+    notify();
+    return row;
+  }
+
   // ===== Verifikasi tempat =====
 
   Venue verifyVenue({
@@ -1825,6 +2225,9 @@ class InMemoryBackend {
     final v = venueOf(venueId);
     if (v.verification != VerificationStatus.pending) {
       _fail('already_processed', 'Pengajuan sudah diproses.');
+    }
+    if (approve && !_hasAccount(profiles[v.partnerId]?.payoutAccount)) {
+      _fail('partner_no_account', 'Mitra belum mengisi rekening pencairan.');
     }
     if (!approve && (note ?? '').trim().isEmpty) {
       _fail('reason_required', 'Tulis alasan penolakan.');

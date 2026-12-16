@@ -35,6 +35,8 @@ void main() {
     setupLocator(deps: AppDependencies.dummy(latency: Duration.zero));
     renterId = SeedData.renterIds[1];
     email = deps.backend!.profiles[renterId]!.email;
+    // Baseline test: tanpa peringatan bawaan seed; tiap test menambah sendiri.
+    deps.backend!.renterWarnings.clear();
   });
 
   testWidgets('penyewa melihat riwayat peringatan & sisa sebelum ditandai', (
@@ -229,6 +231,8 @@ void main() {
     final db = deps.backend!;
     final bid = Ids.of('booking', 7);
     final did = Ids.of('dispute', 93);
+    // Seed sudah punya laporan lain untuk mitra ini; uji hanya yang dibuat di sini.
+    db.disputes.clear();
     db.disputes[did] = Dispute(
       id: did,
       bookingId: bid,

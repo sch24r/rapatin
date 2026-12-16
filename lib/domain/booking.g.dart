@@ -66,6 +66,7 @@ _Booking _$BookingFromJson(Map<String, dynamic> json) => _Booking(
   cancelledAt: json['cancelled_at'] == null
       ? null
       : DateTime.parse(json['cancelled_at'] as String),
+  qrisVersionId: json['qris_version_id'] as String?,
 );
 
 Map<String, dynamic> _$BookingToJson(_Booking instance) => <String, dynamic>{
@@ -106,6 +107,7 @@ Map<String, dynamic> _$BookingToJson(_Booking instance) => <String, dynamic>{
   'cancelled_by': ?_$CancelledByEnumMap[instance.cancelledBy],
   'cancel_reason': ?instance.cancelReason,
   'cancelled_at': ?instance.cancelledAt?.toIso8601String(),
+  'qris_version_id': ?instance.qrisVersionId,
 };
 
 const _$BookingStatusEnumMap = {
@@ -151,6 +153,7 @@ _Payment _$PaymentFromJson(Map<String, dynamic> json) => _Payment(
       ? null
       : DateTime.parse(json['verified_at'] as String),
   disputeId: json['dispute_id'] as String?,
+  qrisVersionId: json['qris_version_id'] as String?,
 );
 
 Map<String, dynamic> _$PaymentToJson(_Payment instance) => <String, dynamic>{
@@ -167,6 +170,7 @@ Map<String, dynamic> _$PaymentToJson(_Payment instance) => <String, dynamic>{
   'uploaded_at': instance.uploadedAt.toIso8601String(),
   'verified_at': ?instance.verifiedAt?.toIso8601String(),
   'dispute_id': ?instance.disputeId,
+  'qris_version_id': ?instance.qrisVersionId,
 };
 
 const _$PaymentStatusEnumMap = {
@@ -363,6 +367,12 @@ _Dispute _$DisputeFromJson(Map<String, dynamic> json) => _Dispute(
       ? null
       : DateTime.parse(json['damages_forwarded_at'] as String),
   damagesForwardReference: json['damages_forward_reference'] as String?,
+  damagesRecipientBank: json['damages_recipient_bank'] as String?,
+  damagesRecipientAccountNumber:
+      json['damages_recipient_account_number'] as String?,
+  damagesRecipientAccountName:
+      json['damages_recipient_account_name'] as String?,
+  damagesQrisVersionId: json['damages_qris_version_id'] as String?,
   outcome: $enumDecodeNullable(_$DisputeOutcomeEnumMap, json['outcome']),
   partialRefundAmount: (json['partial_refund_amount'] as num?)?.toInt(),
   adminNote: json['admin_note'] as String?,
@@ -397,6 +407,10 @@ Map<String, dynamic> _$DisputeToJson(_Dispute instance) => <String, dynamic>{
   'damages_waive_reason': ?instance.damagesWaiveReason,
   'damages_forwarded_at': ?instance.damagesForwardedAt?.toIso8601String(),
   'damages_forward_reference': ?instance.damagesForwardReference,
+  'damages_recipient_bank': ?instance.damagesRecipientBank,
+  'damages_recipient_account_number': ?instance.damagesRecipientAccountNumber,
+  'damages_recipient_account_name': ?instance.damagesRecipientAccountName,
+  'damages_qris_version_id': ?instance.damagesQrisVersionId,
   'outcome': ?_$DisputeOutcomeEnumMap[instance.outcome],
   'partial_refund_amount': ?instance.partialRefundAmount,
   'admin_note': ?instance.adminNote,

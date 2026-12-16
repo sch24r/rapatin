@@ -78,6 +78,10 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
   List<BusySlot> _busy = const [];
   bool _memuat = true;
 
+  /// Slot terisi gagal dimuat: grid disembunyikan supaya slot yang sudah
+  /// dipesan orang lain tidak tampak kosong.
+  bool _gagalMuat = false;
+
   int _indexAwal() {
     final i = _ruangAktif.indexWhere((r) => r.id == widget.roomId);
     return i >= 0 ? i : 0;
@@ -118,12 +122,15 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
 
   Future<void> _muatBusy() async {
     if (_ruangAktif.isEmpty) return;
-    setState(() => _memuat = true);
+    setState(() {
+      _memuat = true;
+      _gagalMuat = false;
+    });
     try {
       final b = await deps.venues.busySlots(room.id, _tanggal);
       if (mounted) setState(() => _busy = b);
     } catch (e) {
-      if (mounted) setState(() => _pesan = 'Gagal memuat slot. Coba lagi.');
+      if (mounted) setState(() => _gagalMuat = true);
     } finally {
       if (mounted) setState(() => _memuat = false);
     }
@@ -150,7 +157,7 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
       _pesan = null;
       final m = _mulai;
       final akhirSlot = t.add(_step);
-      if (m == null || _selesai != m.add(_step) || t.isBefore(m)) {
+      if (m == null || t.isBefore(m)) {
         _mulai = t;
         _selesai = akhirSlot;
         return;
@@ -160,6 +167,12 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
         _selesai = null;
         return;
       }
+      // Ketuk di dalam rentang: rentang dipendekkan sampai slot itu.
+      if (t.isBefore(_selesai!)) {
+        _selesai = akhirSlot;
+        return;
+      }
+      // Ketuk sesudah rentang: rentang diperpanjang (dicek di bawah).
       if (_bentrok(m, akhirSlot)) {
         _pesan = 'Rentang ini melewati slot yang sudah terisi. Pilih jam lain.';
       } else if (akhirSlot.difference(m).inMinutes >
@@ -251,6 +264,7 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
           const SizedBox(height: Gap.x12),
           _Kalender(
             selected: _tanggal,
+            tutup: widget.venue.closedWeekdays.toSet(),
             onSelect: (d) {
               setState(() {
                 _tanggal = d;
@@ -318,6 +332,15 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
               padding: EdgeInsets.all(Gap.x24),
               child: Center(child: CircularProgressIndicator()),
             )
+          else if (_gagalMuat)
+            InfoBanner(
+              tone: BannerTone.danger,
+              message: 'Gagal memuat slot yang sudah terisi.',
+              trailing: TextButton(
+                onPressed: _muatBusy,
+                child: const Text('Coba lagi'),
+              ),
+            )
           else
             GridView.count(
               crossAxisCount: 4,
@@ -331,9 +354,12 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
                   SlotTile(
                     jamLabel: jamMenit(t),
                     state: _state(t),
-                    promoLabel: _promoUntuk(t) == null
-                        ? null
-                        : '−${_promoUntuk(t)!.percent}%',
+                    promoLabel: switch (_promoUntuk(t)) {
+                      null => null,
+                      final p when p.minGuests != null =>
+                        '−${p.percent}% ≥${p.minGuests}',
+                      final p => '−${p.percent}%',
+                    },
                     onTap: () => _tapSlot(t),
                   ),
               ],
@@ -437,8 +463,15 @@ class _Legend extends StatelessWidget {
 }
 
 class _Kalender extends StatefulWidget {
-  const _Kalender({required this.selected, required this.onSelect});
+  const _Kalender({
+    required this.selected,
+    required this.onSelect,
+    this.tutup = const {},
+  });
   final DateTime selected;
+
+  /// Hari tutup tempat (1 = Senin): tidak bisa dipilih.
+  final Set<int> tutup;
   final ValueChanged<DateTime> onSelect;
 
   @override
@@ -509,7 +542,8 @@ class _KalenderState extends State<_Kalender> {
             itemBuilder: (context, i) {
               if (i < offset) return const SizedBox();
               final d = DateTime(_bulan.year, _bulan.month, i - offset + 1);
-              final lewat = d.isBefore(_hariIni);
+              final lewat =
+                  d.isBefore(_hariIni) || widget.tutup.contains(d.weekday);
               final dipilih = DateUtils.isSameDay(d, widget.selected);
               final hariIni = DateUtils.isSameDay(d, _hariIni);
               return Center(
@@ -608,6 +642,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         Routes.penyewa,
         Routes.detailBooking,
         arguments: hasil!.booking.id,
+        baseArguments: PenyewaShell.tabBooking,
       );
     }
   }

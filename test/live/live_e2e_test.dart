@@ -42,22 +42,16 @@ const _phase = int.fromEnvironment('PHASE', defaultValue: 1);
 const _url = String.fromEnvironment('SUPABASE_URL');
 const _key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 const _statePath = String.fromEnvironment('LIVE_STATE');
-const _pw = 'rapatin-demo'; // admin
+const _pw = String.fromEnvironment('ADMIN_PW', defaultValue: 'rapatin-demo');
 const _pwLive = String.fromEnvironment('LIVETEST_PW');
 // Hanya untuk membersihkan berkas sisa uji lama (PHASE=3) milik penyewa1.
 const _pwPenyewa1 = String.fromEnvironment('PENYEWA1_PW', defaultValue: _pw);
 
 const _emailP = 'livetest.penyewa@rapatin.id';
 const _emailM = 'livetest.mitra@rapatin.id';
-const _uidP = '00000001-0000-4000-8000-0000000000f1';
-const _uidM = '00000001-0000-4000-8000-0000000000f2';
-
-// Data uji khusus di produksi: venue, dua ruang, organisasi milik penyewa uji.
-const _venue = '00000003-0000-4000-8000-0000000000f1';
-const _roomVip = '00000004-0000-4000-8000-0000000000f1'; // "Uji A": 2–20 orang
-const _roomPrivat =
-    '00000004-0000-4000-8000-0000000000f2'; // "Uji B": 2–12 orang
-const _org1 = '00000002-0000-4000-8000-0000000000f1';
+// Data uji khusus (supabase/livetest_seed.sql). UUID-nya acak per seed, jadi
+// dicari lewat nama/login oleh _resolve() sebelum tes berjalan.
+late String _uidP, _uidM, _venue, _roomVip, _roomPrivat, _org1;
 const _tamu = 12; // harus muat di kedua ruang uji
 
 /// Satu "perangkat": klien + repository, masuk sebagai [email].
@@ -93,6 +87,37 @@ class Dev {
     await auth.signOut();
     await c.dispose();
   }
+}
+
+/// Isi ID data uji dari akun yang sudah masuk (RLS membatasi ke milik sendiri).
+Future<void> _resolve(Dev p, Dev m) async {
+  _uidP = p.c.auth.currentUser!.id;
+  _uidM = m.c.auth.currentUser!.id;
+  _venue =
+      (await p.c
+              .from('venues')
+              .select('id')
+              .eq('name', 'LIVE-TEST Venue')
+              .single())['id']
+          as String;
+  Future<String> ruang(String n) async =>
+      (await p.c
+              .from('rooms')
+              .select('id')
+              .eq('venue_id', _venue)
+              .eq('name', n)
+              .single())['id']
+          as String;
+  _roomVip = await ruang('Uji A');
+  _roomPrivat = await ruang('Uji B');
+  _org1 =
+      (await p.c
+              .from('organizations')
+              .select('id')
+              .eq('owner_id', _uidP)
+              .eq('name', 'LIVE-TEST Organisasi')
+              .single())['id']
+          as String;
 }
 
 Map<String, dynamic> _state = {};
@@ -186,6 +211,12 @@ void _fase1() {
     p1 = await Dev.masuk(_emailP);
     m1 = await Dev.masuk(_emailM);
     adm = await Dev.masuk('admin@rapatin.id');
+    await _resolve(p1, m1);
+    // Tenant Realtime yang dingin baru siap beberapa detik setelah langganan
+    // pertama; tanpa pemanasan, sinyal pertama bisa hilang.
+    final panas = m1.venues.changes.listen((_) {});
+    await Future<void>.delayed(const Duration(seconds: 6));
+    await panas.cancel();
   });
   tearDownAll(() async {
     await p1.keluar();
@@ -602,6 +633,7 @@ void _fase2() {
     p1 = await Dev.masuk(_emailP);
     m1 = await Dev.masuk(_emailM);
     adm = await Dev.masuk('admin@rapatin.id');
+    await _resolve(p1, m1);
   });
   tearDownAll(() async {
     await p1.keluar();
@@ -623,11 +655,24 @@ void _fase2() {
       for (final f in d.evidencePaths) {
         _catat('files', f);
       }
+      // Mitra (terlapor) membaca foto bukti penyewa sebelum menanggapi.
+      for (final f in d.evidencePaths) {
+        expect(
+          await m1.storage.read(f),
+          isNotNull,
+          reason: 'terlapor harus bisa membaca bukti pelapor (RLS Storage)',
+        );
+      }
       b = await m1.bookings.respondDispute(d.id, 'LIVE-TEST tanggapan mitra', [
         EvidenceFile(name: 'tanggapan.png', bytes: _gambar('png', 6)),
       ]);
       for (final f in b.disputes.last.partnerEvidencePaths) {
         _catat('files', f);
+        expect(
+          await p1.storage.read(f),
+          isNotNull,
+          reason: 'pelapor harus bisa membaca bukti tanggapan',
+        );
       }
       await adm.admin.resolveDispute(
         d.id,
@@ -657,6 +702,13 @@ void _fase2() {
       // Penyewa melihat laporan mitra dan menanggapi tepat sekali.
       b = await p1.bookings.byId(id);
       expect(b.disputes.any((x) => x.id == d.id), isTrue);
+      for (final f in d.evidencePaths) {
+        expect(
+          await p1.storage.read(f),
+          isNotNull,
+          reason: 'penyewa (terlapor) harus bisa membaca bukti mitra',
+        );
+      }
       await expectLater(
         adm.admin.resolveDispute(
           d.id,
@@ -670,8 +722,16 @@ void _fase2() {
       b = await p1.bookings.respondDispute(
         d.id,
         'LIVE-TEST tanggapan penyewa',
-        [],
+        [EvidenceFile(name: 'tanggapan.png', bytes: _gambar('png', 43))],
       );
+      for (final f in b.disputes.last.renterEvidencePaths) {
+        _catat('files', f);
+        expect(
+          await m1.storage.read(f),
+          isNotNull,
+          reason: 'mitra (pelapor) harus bisa membaca bukti tanggapan penyewa',
+        );
+      }
       await expectLater(
         p1.bookings.respondDispute(d.id, 'LIVE-TEST kedua', []),
         throwsA(anything),
@@ -741,23 +801,34 @@ void _fase2() {
   });
 
   test('negatif: RPC admin ditolak untuk penyewa & mitra', () async {
+    // Harus ditolak karena PERAN ("forbidden"), bukan karena parameter salah.
+    final ditolak = isA<sb.PostgrestException>().having(
+      (e) => e.message,
+      'pesan',
+      contains('forbidden'),
+    );
     await expectLater(
       p1.c.rpc(
         'set_user_suspended',
         params: {'p_user_id': p1.auth.currentUser!.id, 'p_suspend': true},
       ),
-      throwsA(isA<sb.PostgrestException>()),
+      throwsA(ditolak),
     );
     await expectLater(
       p1.c.rpc('set_qris', params: {'p_emv': 'x'}),
-      throwsA(isA<sb.PostgrestException>()),
+      throwsA(ditolak),
     );
     await expectLater(
       m1.c.rpc(
         'mark_payouts_paid',
-        params: {'p_payout_ids': <String>[], 'p_reference': 'x'},
+        params: {
+          'p_payout_ids': <String>[],
+          'p_reference': 'xxxx',
+          'p_sent_from_bank': 'BCA',
+          'p_sent_from_account_name': 'x',
+        },
       ),
-      throwsA(isA<sb.PostgrestException>()),
+      throwsA(ditolak),
     );
   });
 
@@ -811,7 +882,12 @@ void _fase3() {
       final uid = f.split('/')[1];
       (perPemilik[uid] ??= []).add(f);
     }
-    const akun = {
+    final p = await Dev.masuk(_emailP);
+    final m = await Dev.masuk(_emailM);
+    await _resolve(p, m);
+    await p.keluar();
+    await m.keluar();
+    final akun = {
       _uidP: _emailP,
       _uidM: _emailM,
       // Sisa uji lama sebelum akun uji khusus ada.

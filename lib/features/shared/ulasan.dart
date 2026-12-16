@@ -100,8 +100,8 @@ class KartuUlasan extends StatelessWidget {
           ],
           if (onBalas != null || onLapor != null) ...[
             const SizedBox(height: Gap.x8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            Wrap(
+              alignment: WrapAlignment.end,
               children: [
                 if (onLapor != null)
                   TextButton.icon(
@@ -241,21 +241,27 @@ class _UlasanTempatScreenState extends State<UlasanTempatScreen> {
   Future<void> _lapor(VenueReview u) async {
     final alasan = await showLaporUlasan(context, u);
     if (alasan == null || !mounted) return;
-    await runAction(
-      context,
-      () => deps.support.open(
-        subject: 'Laporan ulasan · ${u.reviewerName}',
-        body:
-            'Mitra melaporkan ulasan yang dinilai melanggar.\n'
-            'Booking: ${u.bookingId}\n'
-            'Tempat: ${widget.venueId}\n'
-            'Penulis: ${u.reviewerName} · ${u.value}/5 · ${tanggalPendek(u.createdAt)}\n'
-            'Isi ulasan: ${u.comment ?? '(tanpa teks)'}\n\n'
-            'Alasan: $alasan\n'
-            '(Admin: tinjau di halaman Ulasan, cari kode booking di atas.)',
-      ),
-      done: 'Laporan terkirim ke admin. Pantau di Bantuan.',
-    );
+    final body =
+        'Mitra melaporkan ulasan yang dinilai melanggar.\n'
+        'ID booking: ${u.bookingId}\n'
+        'ID tempat: ${widget.venueId}\n'
+        'Penulis: ${u.reviewerName} · ${u.value}/5 · ${tanggalPendek(u.createdAt)}\n'
+        'Isi ulasan: ${u.comment ?? '(tanpa teks)'}\n\n'
+        'Alasan: $alasan\n'
+        '(Admin: tinjau di halaman Ulasan, cari ID booking di atas.)';
+    await runAction(context, () async {
+      // Masuk ke percakapan yang sudah ada supaya chat sebelumnya tidak
+      // "hilang" dari layar Chat admin (yang menampilkan satu percakapan).
+      final threads = await deps.support.mine();
+      if (threads.isEmpty) {
+        await deps.support.open(
+          subject: 'Laporan ulasan · ${u.reviewerName}',
+          body: body,
+        );
+      } else {
+        await deps.support.send(threads.first.id, body);
+      }
+    }, done: 'Laporan terkirim ke admin. Pantau di Bantuan.');
   }
 
   @override
@@ -308,59 +314,60 @@ class _UlasanTempatScreenState extends State<UlasanTempatScreen> {
 /// null bila dibatalkan.
 Future<String?> showBalasUlasan(BuildContext context, VenueReview u) {
   final c = TextEditingController(text: u.reply ?? '');
+  String? galat;
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (ctx) => Padding(
-      padding: EdgeInsets.fromLTRB(
-        Gap.x16,
-        0,
-        Gap.x16,
-        MediaQuery.viewInsetsOf(ctx).bottom + Gap.x16,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Balas ulasan ${u.reviewerName}', style: AppText.h2),
-          const SizedBox(height: Gap.x8),
-          if (u.comment != null)
-            Text(u.comment!, style: AppText.body.muted, maxLines: 3),
-          const SizedBox(height: Gap.x12),
-          LabeledField(
-            label: 'Balasan (maks. 500 karakter)',
-            hint: 'Terima kasih sudah memakai tempat kami',
-            controller: c,
-            maxLines: 4,
-          ),
-          const SizedBox(height: Gap.x12),
-          Row(
-            children: [
-              if (u.reply != null)
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, ''),
-                  child: const Text('Hapus balasan'),
+    // Galat tampil di kolom (SnackBar di belakang sheet tidak terlihat).
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setSheet) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          Gap.x16,
+          0,
+          Gap.x16,
+          MediaQuery.viewInsetsOf(ctx).bottom + Gap.x16,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Balas ulasan ${u.reviewerName}', style: AppText.h2),
+            const SizedBox(height: Gap.x8),
+            if (u.comment != null)
+              Text(u.comment!, style: AppText.body.muted, maxLines: 3),
+            const SizedBox(height: Gap.x12),
+            LabeledField(
+              label: 'Balasan (maks. 500 karakter)',
+              hint: 'Terima kasih sudah memakai tempat kami',
+              controller: c,
+              maxLines: 4,
+              errorText: galat,
+            ),
+            const SizedBox(height: Gap.x12),
+            Row(
+              children: [
+                if (u.reply != null)
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, ''),
+                    child: const Text('Hapus balasan'),
+                  ),
+                const Spacer(),
+                FilledButton(
+                  onPressed: () {
+                    final t = c.text.trim();
+                    if (t.isEmpty || t.length > 500) {
+                      setSheet(() => galat = 'Tulis balasan 1–500 karakter.');
+                      return;
+                    }
+                    Navigator.pop(ctx, t);
+                  },
+                  child: const Text('Kirim'),
                 ),
-              const Spacer(),
-              FilledButton(
-                onPressed: () {
-                  final t = c.text.trim();
-                  if (t.isEmpty || t.length > 500) {
-                    ScaffoldMessenger.of(ctx).showSnackBar(
-                      const SnackBar(
-                        content: Text('Tulis balasan 1–500 karakter.'),
-                      ),
-                    );
-                    return;
-                  }
-                  Navigator.pop(ctx, t);
-                },
-                child: const Text('Kirim'),
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     ),
   );
@@ -369,56 +376,56 @@ Future<String?> showBalasUlasan(BuildContext context, VenueReview u) {
 /// Lembar alasan laporan. Mengembalikan alasan atau null bila dibatalkan.
 Future<String?> showLaporUlasan(BuildContext context, VenueReview u) {
   final c = TextEditingController();
+  String? galat;
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (ctx) => Padding(
-      padding: EdgeInsets.fromLTRB(
-        Gap.x16,
-        0,
-        Gap.x16,
-        MediaQuery.viewInsetsOf(ctx).bottom + Gap.x16,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Laporkan ulasan', style: AppText.h2),
-          const SizedBox(height: Gap.x8),
-          Text(
-            'Ulasan tidak dihapus otomatis. Admin Rapatin meninjau laporanmu lewat Bantuan.',
-            style: AppText.caption,
-          ),
-          const SizedBox(height: Gap.x12),
-          LabeledField(
-            label: 'Alasan',
-            hint: 'Mis. ulasan berisi kata kasar atau bukan penyewa kami',
-            controller: c,
-            maxLines: 3,
-          ),
-          const SizedBox(height: Gap.x12),
-          Align(
-            alignment: Alignment.centerRight,
-            child: FilledButton(
-              onPressed: () {
-                final t = c.text.trim();
-                if (t.length < 10) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Jelaskan alasannya (minimal 10 karakter).',
-                      ),
-                    ),
-                  );
-                  return;
-                }
-                Navigator.pop(ctx, t);
-              },
-              child: const Text('Kirim laporan'),
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setSheet) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          Gap.x16,
+          0,
+          Gap.x16,
+          MediaQuery.viewInsetsOf(ctx).bottom + Gap.x16,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Laporkan ulasan', style: AppText.h2),
+            const SizedBox(height: Gap.x8),
+            Text(
+              'Ulasan tidak dihapus otomatis. Admin Rapatin meninjau laporanmu lewat Bantuan.',
+              style: AppText.caption,
             ),
-          ),
-        ],
+            const SizedBox(height: Gap.x12),
+            LabeledField(
+              label: 'Alasan',
+              hint: 'Mis. ulasan berisi kata kasar atau bukan penyewa kami',
+              controller: c,
+              maxLines: 3,
+              errorText: galat,
+            ),
+            const SizedBox(height: Gap.x12),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton(
+                onPressed: () {
+                  final t = c.text.trim();
+                  if (t.length < 10) {
+                    setSheet(
+                      () => galat = 'Jelaskan alasannya (minimal 10 karakter).',
+                    );
+                    return;
+                  }
+                  Navigator.pop(ctx, t);
+                },
+                child: const Text('Kirim laporan'),
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );

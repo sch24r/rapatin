@@ -8,6 +8,7 @@ import '../../app.dart';
 import '../../core/bagikan.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/evidence_picker.dart';
+import '../../widgets/kartu_laporan.dart';
 import '../../data/repositories/repositories.dart';
 import '../../core/format.dart';
 import '../../core/policy/booking_policy.dart';
@@ -22,6 +23,8 @@ import '../shared/ulasan.dart';
 import '../../widgets/common.dart';
 import '../../widgets/live.dart';
 import '../../widgets/slip.dart';
+import '../../widgets/dialogs.dart';
+import '../../widgets/toast.dart';
 import '../../widgets/status_style.dart';
 import '../penyewa/payment_screens.dart';
 import 'partner_data.dart';
@@ -572,6 +575,8 @@ class _MitraDetail extends StatelessWidget {
               title: 'Laporanmu',
               message: _laporanMitra(_myDispute!),
             ),
+            const SizedBox(height: Gap.x8),
+            KartuLaporan(dispute: _myDispute!, viewer: UserRole.partner),
           ],
           if (showDev) ...[
             const SizedBox(height: Gap.x24),
@@ -591,7 +596,11 @@ class _MitraDetail extends StatelessWidget {
                       onPressed: () async {
                         if (await tolakBooking(context, view) &&
                             context.mounted) {
-                          Navigator.pop(context);
+                          navBack(
+                            context,
+                            fallback: Routes.mitra,
+                            arguments: 1,
+                          );
                         }
                       },
                       child: const Text('Tolak'),
@@ -604,7 +613,11 @@ class _MitraDetail extends StatelessWidget {
                       onPressed: () async {
                         if (await terimaBooking(context, view) &&
                             context.mounted) {
-                          Navigator.pop(context);
+                          navBack(
+                            context,
+                            fallback: Routes.mitra,
+                            arguments: 1,
+                          );
                         }
                       },
                       child: const Text('Terima booking'),
@@ -690,14 +703,20 @@ class _MitraDetail extends StatelessWidget {
         ),
       );
       if (r == null || !context.mounted) return;
-      final minta = await showDialog<int?>(
+      // null = dialog ditutup (batal kirim); 0 = kirim tanpa ganti rugi.
+      final minta = await showDialog<int>(
         context: context,
         builder: (_) => const GantiRugiDialog(),
       );
-      if (!context.mounted) return;
+      if (minta == null || !context.mounted) return;
       await runAction(
         context,
-        () => deps.bookings.openDispute(b.id, r.text, r.files, damages: minta),
+        () => deps.bookings.openDispute(
+          b.id,
+          r.text,
+          r.files,
+          damages: minta == 0 ? null : minta,
+        ),
         done: 'Laporan terkirim. Penyewa diberi tahu dan boleh menanggapi.',
       );
     },
@@ -731,12 +750,9 @@ class _MitraDetail extends StatelessWidget {
 }
 
 String _laporanMitra(Dispute d) {
-  final tanggapan = d.renterResponse != null
-      ? ' Tanggapan penyewa: "${d.renterResponse}".'
-      : '';
   if (d.status != DisputeStatus.resolved) {
     return 'Laporan terkirim. Penyewa menanggapi sebelum ${tanggalJam(d.partnerDeadline)}; '
-        'admin memutuskan setelahnya (final).$tanggapan';
+        'admin memutuskan setelahnya (final).';
   }
   final ganti = !d.hasDamages
       ? ''
@@ -747,7 +763,7 @@ String _laporanMitra(Dispute d) {
       : d.damagesRemaining <= 0
       ? ' Ganti rugi lunas; admin segera meneruskan.'
       : ' Penyewa membayar ganti rugi ${rupiah(d.damagesAmount!)} sebelum ${tanggalJam(d.damagesDueAt!)}.';
-  return 'Diputuskan admin (final): ${d.outcome?.label ?? '-'}.$ganti$tanggapan';
+  return 'Diputuskan admin (final): ${d.outcome?.label ?? '-'}.$ganti';
 }
 
 /// Dialog opsional: nominal ganti rugi yang diminta mitra (kosong = tanpa).
@@ -799,7 +815,11 @@ class GantiRugiDialogState extends State<GantiRugiDialog> {
     ),
     actions: [
       TextButton(
-        onPressed: () => Navigator.pop(context, null),
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Batal'),
+      ),
+      TextButton(
+        onPressed: () => Navigator.pop(context, 0),
         child: const Text('Tanpa ganti rugi'),
       ),
       FilledButton(
@@ -821,6 +841,7 @@ class _DisputeSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final resolved = dispute.status == DisputeStatus.resolved;
     final responded = dispute.partnerResponse != null;
+    final lewat = appNow().isAfter(dispute.partnerDeadline);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -832,10 +853,11 @@ class _DisputeSection extends StatelessWidget {
               : 'Penyewa melaporkan masalah',
           message: resolved
               ? '${dispute.outcome?.label ?? '-'}${dispute.adminNote != null ? '\n${dispute.adminNote}' : ''}'
-              : '"${dispute.description}" · ${dispute.evidencePaths.length} foto. '
-                    'Dana ditahan. ${responded ? 'Tanggapanmu sudah dikirim; admin memutuskan sebelum ${tanggalJam(dispute.adminDeadline)}.' : 'Tanggapi sebelum ${tanggalJam(dispute.partnerDeadline)}.'}',
+              : 'Dana ditahan. ${responded ? 'Tanggapanmu sudah dikirim; admin memutuskan sebelum ${tanggalJam(dispute.adminDeadline)}.' : 'Tanggapi sebelum ${tanggalJam(dispute.partnerDeadline)}.'}',
         ),
-        if (!resolved && !responded) ...[
+        const SizedBox(height: Gap.x8),
+        KartuLaporan(dispute: dispute, viewer: UserRole.partner),
+        if (!resolved && !responded && !lewat) ...[
           const SizedBox(height: Gap.x8),
           FilledButton(
             onPressed: () async {
@@ -1192,7 +1214,7 @@ class _JadwalTabState extends State<JadwalTab> {
     }
     final rooms = venue.rooms.where((r) => r.isActive).toList();
     final today = DateUtils.dateOnly(appNow());
-    final hari = List.generate(7, (i) => today.add(Duration(days: i)));
+    final hari = List.generate(30, (i) => today.add(Duration(days: i)));
     final slots = <DateTime>[
       for (
         var m = venue.openMinute;
@@ -1392,11 +1414,20 @@ class _JadwalTabState extends State<JadwalTab> {
                 trailing: IconButton(
                   tooltip: 'Buka blokir',
                   icon: const Icon(LucideIcons300.trash2, size: 18),
-                  onPressed: () => runAction(
-                    context,
-                    () => deps.venues.removeBlock(bl.id),
-                    done: 'Blokir dibuka.',
-                  ),
+                  onPressed: () async {
+                    final yakin = await confirmDialog(
+                      context,
+                      title: 'Buka blokir?',
+                      message: 'Slot ini bisa dipesan panitia lagi.',
+                      confirmLabel: 'Buka blokir',
+                    );
+                    if (!yakin || !context.mounted) return;
+                    await runAction(
+                      context,
+                      () => deps.venues.removeBlock(bl.id),
+                      done: 'Blokir dibuka.',
+                    );
+                  },
                 ),
               ),
           ],
@@ -1424,8 +1455,11 @@ class _JadwalTabState extends State<JadwalTab> {
 
   Future<void> _blokirSheet(BuildContext context, List<Room> rooms) async {
     var ruang = rooms.first;
-    var mulai = 14 * 60;
-    var sampai = 16 * 60;
+    final buka = partnerData.venue!.openMinute;
+    final tutup = partnerData.venue!.closeMinute;
+    // Bawaan 14.00–16.00, tetap di dalam jam buka tempat.
+    var mulai = (14 * 60).clamp(buka, tutup - 30);
+    var sampai = (mulai + 120).clamp(mulai + 30, tutup);
     var tiapPekan = false;
     final ket = TextEditingController();
     final ok = await showModalBottomSheet<bool>(
@@ -1492,7 +1526,14 @@ class _JadwalTabState extends State<JadwalTab> {
                 onChanged: (v) => set(() {
                   mulai = (v.start / 30).round() * 30;
                   sampai = (v.end / 30).round() * 30;
-                  if (sampai <= mulai) sampai = mulai + 30;
+                  // Minimal 30 menit, tanpa melewati jam tutup.
+                  if (sampai - mulai < 30) {
+                    if (mulai + 30 <= tutup) {
+                      sampai = mulai + 30;
+                    } else {
+                      mulai = sampai - 30;
+                    }
+                  }
                 }),
               ),
               SwitchListTile(
@@ -1533,7 +1574,14 @@ class _JadwalTabState extends State<JadwalTab> {
       ),
     );
     final alasan = ket.text.trim();
-    ket.dispose();
+    // Dispose setelah animasi tutup sheet selesai (field masih dibangun).
+    WidgetsBinding.instance.addPostFrameCallback((_) => ket.dispose());
+    if (ok == true &&
+        context.mounted &&
+        _hari.add(Duration(minutes: mulai)).isBefore(appNow())) {
+      showToast(context, 'Jam itu sudah lewat. Pilih jam yang akan datang.');
+      return;
+    }
     if (ok == true && context.mounted) {
       await runAction(
         context,

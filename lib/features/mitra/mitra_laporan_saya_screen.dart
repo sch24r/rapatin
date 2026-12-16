@@ -8,6 +8,7 @@ import '../../core/theme/app_text.dart';
 import '../../domain/booking.dart';
 import '../../domain/enums.dart';
 import '../../widgets/common.dart';
+import '../../widgets/kartu_laporan.dart';
 import '../../widgets/live.dart';
 
 /// Laporan penyewa yang diajukan mitra dan sengketa pada booking mitra, dengan
@@ -17,7 +18,7 @@ class MitraLaporanSayaScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Laporan & sengketa')),
+    appBar: const TopBar(title: 'Laporan & sengketa'),
     body: Live<List<BookingView>>(
       load: deps.bookings.forPartner,
       changes: [deps.bookings.changes],
@@ -56,7 +57,7 @@ class MitraLaporanSayaScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '${statusLaporanMitra(d, DateTime.now())} · ${tanggalJam(d.openedAt)}',
+                              '${statusLaporanMitra(d, appNow())} · ${tanggalJam(d.openedAt)}',
                               style: AppText.caption,
                             ),
                           ],
@@ -159,14 +160,12 @@ class _Detail extends StatelessWidget {
             style: AppText.h3,
           ),
           const SizedBox(height: Gap.x12),
-          _baris('Status', statusLaporanMitra(d, DateTime.now())),
+          _baris('Status', statusLaporanMitra(d, appNow())),
           _baris('Booking', '${b.booking.eventName} · ${b.renterName}'),
           _baris('Diajukan', tanggalJam(d.openedAt)),
-          _baris('Isi laporan', d.description),
-          if (d.partnerResponse != null)
-            _baris('Tanggapanmu', d.partnerResponse!),
-          if (d.renterResponse != null)
-            _baris('Tanggapan penyewa', d.renterResponse!),
+          const SizedBox(height: Gap.x4),
+          KartuLaporan(dispute: d, viewer: UserRole.partner),
+          const SizedBox(height: Gap.x12),
           if (d.adminNote != null) _baris('Catatan admin', d.adminNote!),
           if (d.partialRefundAmount != null)
             _baris('Refund sebagian', rupiah(d.partialRefundAmount!)),
