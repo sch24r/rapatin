@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rapatin/core/di/service_locator.dart';
 import 'package:rapatin/core/errors.dart';
-import 'package:rapatin/data/repositories/repositories.dart';
 import 'package:rapatin/domain/enums.dart';
 
 void main() {
