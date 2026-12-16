@@ -1,0 +1,63 @@
+name: Deploy Web (Vercel)
+
+# Build Flutter Web (penyewa/mitra + admin) di GitHub Actions lalu deploy ke 2 proyek Vercel.
+# Jangan hubungkan repo ini langsung ke Vercel Git Integration (Vercel tak punya Flutter SDK).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_APP_PROJECT_ID: ${{ secrets.VERCEL_APP_PROJECT_ID }}
+      VERCEL_ADMIN_PROJECT_ID: ${{ secrets.VERCEL_ADMIN_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Periksa secret
+        run: |
+          for v in SUPABASE_URL SUPABASE_PUBLISHABLE_KEY VERCEL_TOKEN VERCEL_ORG_ID VERCEL_APP_PROJECT_ID VERCEL_ADMIN_PROJECT_ID; do
+            [ -n "${!v}" ] || { echo "::error::Secret $v belum diisi (Settings → Secrets and variables → Actions → Repository secrets)."; exit 1; }
+          done
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+
+      - name: Build web (app + admin)
+        run: |
+          jq -n --arg u "$SUPABASE_URL" --arg k "$SUPABASE_PUBLISHABLE_KEY" \
+            '{USE_DUMMY:"false", DEMO_MODE:"false", SUPABASE_URL:$u, SUPABASE_PUBLISHABLE_KEY:$k}' > "$RUNNER_TEMP/env.json"
+          ENV_FILE="$RUNNER_TEMP/env.json" ./scripts/build_web.sh
+          rm -f "$RUNNER_TEMP/env.json"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Vercel CLI
+        run: npm install -g vercel
+
+      - name: Deploy web penyewa/mitra (build/web_app)
+        run: |
+          (cd build/web_app && VERCEL_PROJECT_ID="$VERCEL_APP_PROJECT_ID" vercel deploy --prod --yes --token="$VERCEL_TOKEN")
+
+      - name: Deploy web admin (build/web_admin)
+        run: |
+          (cd build/web_admin && VERCEL_PROJECT_ID="$VERCEL_ADMIN_PROJECT_ID" vercel deploy --prod --yes --token="$VERCEL_TOKEN")
