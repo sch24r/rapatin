@@ -1,8 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
-import 'package:rapatin/admin/admin_store.dart';
-import 'package:rapatin/admin/admin_theme.dart';
 import 'package:rapatin/admin/pages/pengguna_page.dart';
 import 'package:rapatin/admin/pages/sengketa_page.dart';
 import 'package:rapatin/core/di/service_locator.dart';
@@ -12,6 +9,8 @@ import 'package:rapatin/domain/booking.dart';
 import 'package:rapatin/domain/enums.dart';
 import 'package:rapatin/features/mitra/mitra_laporan_saya_screen.dart';
 import 'package:rapatin/features/penyewa/peringatan_screen.dart';
+
+import '../helpers/screen_harness.dart';
 
 void main() {
   late String renterId;
@@ -32,7 +31,7 @@ void main() {
   }
 
   setUp(() {
-    setupLocator(deps: AppDependencies.dummy(latency: Duration.zero));
+    setupDummy();
     renterId = SeedData.renterIds[1];
     email = deps.backend!.profiles[renterId]!.email;
     // Baseline test: tanpa peringatan bawaan seed; tiap test menambah sendiri.
@@ -43,11 +42,9 @@ void main() {
     t,
   ) async {
     beri(2);
-    await deps.auth.signIn(email: email, password: 'rapatin-demo');
+    await masuk(email);
     await t.pumpWidget(const MaterialApp(home: PeringatanScreen()));
-    await t.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
-    );
+    await tungguNyata(t);
     await t.pump();
     expect(find.text('2 peringatan'), findsOneWidget);
     expect(find.textContaining('Sisa 1 sebelum ditandai'), findsOneWidget);
@@ -56,11 +53,9 @@ void main() {
   });
 
   testWidgets('tanpa peringatan: pesan kosong', (t) async {
-    await deps.auth.signIn(email: email, password: 'rapatin-demo');
+    await masuk(email);
     await t.pumpWidget(const MaterialApp(home: PeringatanScreen()));
-    await t.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
-    );
+    await tungguNyata(t);
     await t.pump();
     expect(find.text('Tidak ada peringatan'), findsOneWidget);
   });
@@ -69,22 +64,8 @@ void main() {
     t,
   ) async {
     beri(3);
-    await deps.auth.signIn(email: 'admin@rapatin.id', password: 'rapatin-demo');
-    final store = AdminStore(deps.admin, segarkanTiap: null);
-    await t.runAsync(store.muat);
-    addTearDown(store.dispose);
-    t.view.physicalSize = const Size(1500, 1000);
-    t.view.devicePixelRatio = 1;
-    addTearDown(t.view.reset);
-    await t.pumpWidget(
-      ChangeNotifierProvider.value(
-        value: store,
-        child: MaterialApp(
-          theme: AdminTheme.light(),
-          home: const Scaffold(body: PenggunaPage()),
-        ),
-      ),
-    );
+    final store = await bootAdmin(t, ukuran: const Size(1500, 1000));
+    await t.pumpWidget(adminApp(store, const PenggunaPage()));
     expect(store.penyewaBermasalah(renterId), isTrue);
     await t.tap(find.text('Penyewa bermasalah'));
     await t.pump(const Duration(milliseconds: 300));
@@ -124,22 +105,8 @@ void main() {
       refundAmount: 100000,
       requestedAt: DateTime.now(),
     );
-    await deps.auth.signIn(email: 'admin@rapatin.id', password: 'rapatin-demo');
-    final store = AdminStore(deps.admin, segarkanTiap: null);
-    await t.runAsync(store.muat);
-    addTearDown(store.dispose);
-    t.view.physicalSize = const Size(1500, 1400);
-    t.view.devicePixelRatio = 1;
-    addTearDown(t.view.reset);
-    await t.pumpWidget(
-      ChangeNotifierProvider.value(
-        value: store,
-        child: MaterialApp(
-          theme: AdminTheme.light(),
-          home: const Scaffold(body: SengketaPage()),
-        ),
-      ),
-    );
+    final store = await bootAdmin(t, ukuran: const Size(1500, 1400));
+    await t.pumpWidget(adminApp(store, const SengketaPage()));
     await t.tap(find.text('Selesai').first);
     await t.pump(const Duration(milliseconds: 300));
     expect(
@@ -177,16 +144,12 @@ void main() {
       reason: RenterWarningReason.damagesOrdered,
       createdAt: DateTime.now(),
     );
-    await deps.auth.signIn(email: email, password: 'rapatin-demo');
+    await masuk(email);
     await t.pumpWidget(const MaterialApp(home: PeringatanScreen()));
-    await t.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
-    );
+    await tungguNyata(t);
     await t.pump();
     await t.tap(find.text('Diwajibkan ganti rugi'));
-    await t.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
-    );
+    await tungguNyata(t);
     await t.pumpAndSettle();
     expect(find.text('Kursi patah'), findsOneWidget);
     expect(find.text('Rp150.000'), findsOneWidget);
@@ -196,22 +159,8 @@ void main() {
 
   testWidgets('admin: tombol Peringatan membuka riwayat penyewa', (t) async {
     beri(2);
-    await deps.auth.signIn(email: 'admin@rapatin.id', password: 'rapatin-demo');
-    final store = AdminStore(deps.admin, segarkanTiap: null);
-    await t.runAsync(store.muat);
-    addTearDown(store.dispose);
-    t.view.physicalSize = const Size(1500, 1000);
-    t.view.devicePixelRatio = 1;
-    addTearDown(t.view.reset);
-    await t.pumpWidget(
-      ChangeNotifierProvider.value(
-        value: store,
-        child: MaterialApp(
-          theme: AdminTheme.light(),
-          home: const Scaffold(body: PenggunaPage()),
-        ),
-      ),
-    );
+    final store = await bootAdmin(t, ukuran: const Size(1500, 1000));
+    await t.pumpWidget(adminApp(store, const PenggunaPage()));
     await t.enterText(
       find.byType(TextField),
       deps.backend!.profiles[renterId]!.name,
@@ -246,14 +195,9 @@ void main() {
       openedAt: DateTime.now().subtract(const Duration(hours: 5)),
     );
     final mitra = db.venues[db.booking(bid).venueId]!.partnerId;
-    await deps.auth.signIn(
-      email: db.profiles[mitra]!.email,
-      password: 'rapatin-demo',
-    );
+    await masuk(db.profiles[mitra]!.email);
     await t.pumpWidget(const MaterialApp(home: MitraLaporanSayaScreen()));
-    await t.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
-    );
+    await tungguNyata(t);
     await t.pump();
     expect(find.textContaining('Laporanmu:'), findsOneWidget);
     expect(find.textContaining('Menunggu keputusan admin'), findsOneWidget);
@@ -266,18 +210,14 @@ void main() {
   testWidgets('penyewa: peringatan baru muncul otomatis tanpa buka ulang', (
     t,
   ) async {
-    await deps.auth.signIn(email: email, password: 'rapatin-demo');
+    await masuk(email);
     await t.pumpWidget(const MaterialApp(home: PeringatanScreen()));
-    await t.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
-    );
+    await tungguNyata(t);
     await t.pump();
     expect(find.text('Tidak ada peringatan'), findsOneWidget);
     beri(1);
     deps.backend!.notify();
-    await t.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
-    );
+    await tungguNyata(t);
     await t.pump();
     expect(find.text('1 peringatan'), findsOneWidget);
   });
@@ -286,22 +226,8 @@ void main() {
     t,
   ) async {
     beri(2);
-    await deps.auth.signIn(email: 'admin@rapatin.id', password: 'rapatin-demo');
-    final store = AdminStore(deps.admin, segarkanTiap: null);
-    await t.runAsync(store.muat);
-    addTearDown(store.dispose);
-    t.view.physicalSize = const Size(1500, 1000);
-    t.view.devicePixelRatio = 1;
-    addTearDown(t.view.reset);
-    await t.pumpWidget(
-      ChangeNotifierProvider.value(
-        value: store,
-        child: MaterialApp(
-          theme: AdminTheme.light(),
-          home: const Scaffold(body: PenggunaPage()),
-        ),
-      ),
-    );
+    final store = await bootAdmin(t, ukuran: const Size(1500, 1000));
+    await t.pumpWidget(adminApp(store, const PenggunaPage()));
     // Hanya satu penyewa yang punya peringatan → tepat satu tombol Peringatan.
     // (Tombol penalti mitra diuji di penalti_widget_test.dart.)
     expect(find.text('Peringatan (2)'), findsOneWidget);
@@ -321,10 +247,7 @@ void main() {
         createdAt: DateTime.now(),
       );
     }
-    await deps.auth.signIn(email: 'admin@rapatin.id', password: 'rapatin-demo');
-    final store = AdminStore(deps.admin, segarkanTiap: null);
-    await t.runAsync(store.muat);
-    addTearDown(store.dispose);
+    final store = await bootAdmin(t);
     expect(store.renterWarnings.length, 3);
     expect(store.peringatanPenyewa(renterId), 2);
     expect(store.penyewaBermasalah(renterId), isFalse);
@@ -345,11 +268,9 @@ void main() {
         createdAt: DateTime.now(),
       );
     }
-    await deps.auth.signIn(email: email, password: 'rapatin-demo');
+    await masuk(email);
     await t.pumpWidget(const MaterialApp(home: PeringatanScreen()));
-    await t.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
-    );
+    await tungguNyata(t);
     await t.pump();
     expect(find.text('1 peringatan'), findsOneWidget);
     expect(find.textContaining('dihitung sekali'), findsOneWidget);

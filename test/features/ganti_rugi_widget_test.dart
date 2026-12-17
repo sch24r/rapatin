@@ -1,9 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 import 'package:rapatin/admin/admin_store.dart';
-import 'package:rapatin/admin/admin_theme.dart';
 import 'package:rapatin/admin/pages/sengketa_page.dart';
 import 'package:rapatin/core/di/service_locator.dart';
 import 'package:rapatin/data/dummy/ids.dart';
@@ -15,6 +13,8 @@ import 'package:rapatin/features/mitra/mitra_booking_screens.dart'
 import 'package:rapatin/features/penyewa/partner_report_section.dart';
 import 'package:rapatin/features/penyewa/payment_screens.dart';
 import 'package:rapatin/core/format.dart';
+
+import '../helpers/screen_harness.dart';
 
 /// Layar laporan mitra → ganti rugi benar-benar tampil dari data nyata backend.
 void main() {
@@ -49,24 +49,29 @@ void main() {
   String pemilik() =>
       deps.backend!.profiles[deps.backend!.booking(bookingId).renterId]!.email;
 
-  setUp(() {
-    now = DateTime.now();
-    setupLocator(deps: AppDependencies.dummy(latency: Duration.zero));
-  });
-
-  testWidgets('penyewa: laporan mitra terbuka → bisa menanggapi', (t) async {
-    await deps.auth.signIn(email: pemilik(), password: 'rapatin-demo');
+  /// Masuk sebagai penyewa pemilik booking, lalu tampilkan laporan mitra [d].
+  Future<void> tampilLaporan(WidgetTester t, Dispute d) async {
+    await masuk(pemilik());
     late BookingView v;
     await t.runAsync(() async => v = await deps.bookings.byId(bookingId));
     await t.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: SingleChildScrollView(
-            child: PartnerReportSection(view: v, dispute: laporan()),
+            child: PartnerReportSection(view: v, dispute: d),
           ),
         ),
       ),
     );
+  }
+
+  setUp(() {
+    now = DateTime.now();
+    setupDummy();
+  });
+
+  testWidgets('penyewa: laporan mitra terbuka → bisa menanggapi', (t) async {
+    await tampilLaporan(t, laporan());
     expect(find.text('Mitra melaporkan masalah'), findsOneWidget);
     expect(find.textContaining('Mitra meminta ganti rugi'), findsOneWidget);
     expect(find.text('Tanggapi laporan'), findsOneWidget);
@@ -76,9 +81,6 @@ void main() {
   testWidgets('penyewa: ganti rugi menunggak → diblokir, tombol bayar ada', (
     t,
   ) async {
-    await deps.auth.signIn(email: pemilik(), password: 'rapatin-demo');
-    late BookingView v;
-    await t.runAsync(() async => v = await deps.bookings.byId(bookingId));
     final d = laporan(
       status: DisputeStatus.resolved,
       ganti: 200000,
@@ -86,15 +88,7 @@ void main() {
       overdue: now,
       renterResponded: now,
     );
-    await t.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: PartnerReportSection(view: v, dispute: d),
-          ),
-        ),
-      ),
-    );
+    await tampilLaporan(t, d);
     expect(find.text('Laporan mitra diputuskan'), findsOneWidget);
     expect(find.text('Ganti rugi menunggak'), findsOneWidget);
     expect(find.textContaining('tak bisa booking baru'), findsOneWidget);
@@ -103,24 +97,13 @@ void main() {
   });
 
   testWidgets('penyewa: ganti rugi lunas → tanpa tombol bayar', (t) async {
-    await deps.auth.signIn(email: pemilik(), password: 'rapatin-demo');
-    late BookingView v;
-    await t.runAsync(() async => v = await deps.bookings.byId(bookingId));
     final d = laporan(
       status: DisputeStatus.resolved,
       ganti: 200000,
       dibayar: 200000,
       renterResponded: now,
     );
-    await t.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: PartnerReportSection(view: v, dispute: d),
-          ),
-        ),
-      ),
-    );
+    await tampilLaporan(t, d);
     expect(find.text('Ganti rugi lunas'), findsOneWidget);
     expect(find.text('Bayar ganti rugi'), findsNothing);
   });
@@ -144,22 +127,8 @@ void main() {
       senderAccountName: 'Alden Pratama',
       uploadedAt: now,
     );
-    await deps.auth.signIn(email: 'admin@rapatin.id', password: 'rapatin-demo');
-    final store = AdminStore(deps.admin, segarkanTiap: null);
-    await t.runAsync(store.muat);
-    addTearDown(store.dispose);
-    t.view.physicalSize = const Size(1500, 1400);
-    t.view.devicePixelRatio = 1;
-    addTearDown(t.view.reset);
-    await t.pumpWidget(
-      ChangeNotifierProvider.value(
-        value: store,
-        child: MaterialApp(
-          theme: AdminTheme.light(),
-          home: const Scaffold(body: SengketaPage()),
-        ),
-      ),
-    );
+    final store = await bootAdmin(t, ukuran: const Size(1500, 1400));
+    await t.pumpWidget(adminApp(store, const SengketaPage()));
     // Sengketa selesai dengan bukti bayar menunggu verifikasi masuk tab
     // "Perlu tindakan" (bukan "Selesai").
     await t.pump(const Duration(milliseconds: 300));
@@ -190,7 +159,7 @@ void main() {
     final sisa = b.totalAmount - b.paidAmount;
     final email = db.profiles[b.renterId]!.email;
     db.issueTopupQris(adminId: SeedData.adminId, bookingId: b.id);
-    await deps.auth.signIn(email: email, password: 'rapatin-demo');
+    await masuk(email);
     await t.pumpWidget(MaterialApp(home: PembayaranScreen(bookingId: b.id)));
     await t.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
@@ -209,25 +178,8 @@ void main() {
     }
 
     Future<AdminStore> pasangAdmin(WidgetTester t) async {
-      await deps.auth.signIn(
-        email: 'admin@rapatin.id',
-        password: 'rapatin-demo',
-      );
-      final store = AdminStore(deps.admin, segarkanTiap: null);
-      await t.runAsync(store.muat);
-      addTearDown(store.dispose);
-      t.view.physicalSize = const Size(1500, 1600);
-      t.view.devicePixelRatio = 1;
-      addTearDown(t.view.reset);
-      await t.pumpWidget(
-        ChangeNotifierProvider.value(
-          value: store,
-          child: MaterialApp(
-            theme: AdminTheme.light(),
-            home: const Scaffold(body: SengketaPage()),
-          ),
-        ),
-      );
+      final store = await bootAdmin(t, ukuran: const Size(1500, 1600));
+      await t.pumpWidget(adminApp(store, const SengketaPage()));
       await t.pump(const Duration(milliseconds: 300));
       await t.tap(find.text('Tamu merusak kursi ruangan').first);
       await t.pump(const Duration(milliseconds: 300));
@@ -310,18 +262,7 @@ void main() {
       final db = deps.backend!;
       final d = laporan();
       bukti(db, d);
-      await deps.auth.signIn(email: pemilik(), password: 'rapatin-demo');
-      late BookingView v;
-      await t.runAsync(() async => v = await deps.bookings.byId(bookingId));
-      await t.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: PartnerReportSection(view: v, dispute: d),
-            ),
-          ),
-        ),
-      );
+      await tampilLaporan(t, d);
       await t.tap(find.text('Tanggapi laporan'));
       await t.pumpAndSettle();
       final kirim = find.widgetWithText(FilledButton, 'Kirim tanggapan');
@@ -353,18 +294,7 @@ void main() {
         renterResponded: now,
       );
       bukti(db, d);
-      await deps.auth.signIn(email: pemilik(), password: 'rapatin-demo');
-      late BookingView v;
-      await t.runAsync(() async => v = await deps.bookings.byId(bookingId));
-      await t.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: PartnerReportSection(view: v, dispute: d),
-            ),
-          ),
-        ),
-      );
+      await tampilLaporan(t, d);
       await t.tap(find.text('Bayar ganti rugi').last);
       await t.pumpAndSettle();
       expect(find.textContaining(rupiah(200000)), findsWidgets);
