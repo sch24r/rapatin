@@ -31,7 +31,7 @@ supabase db push --remote            # terapkan migrasi ke Supabase Cloud
 
 ### Reseed penuh proyek cloud
 
-`ADMIN_PW=... scripts/reseed_remote.sh [--mode minimal|demo] [--backup] [--with-livetest]` mengosongkan SEMUA data (pengguna, tabel, berkas Storage, riwayat migrasi) lalu menerapkan ulang migrasi + seed, dan berhenti bila pemeriksaan akhir gagal. Yang perlu diketahui:
+`ADMIN_PW=... scripts/reseed_remote.sh [--mode minimal|demo] [--backup]` mengosongkan SEMUA data (pengguna, tabel, berkas Storage, riwayat migrasi) lalu menerapkan ulang migrasi + seed, dan berhenti bila pemeriksaan akhir gagal. Yang perlu diketahui:
 
 - `--mode minimal` (bawaan; produksi): hanya akun admin (`seed_minimal.sql`). Tidak ada tempat, booking, QRIS, atau akun demo.
 - `--mode demo`: data demo lengkap (`seed.sql`), wajib `DEMO_PW`; berkas bukti contoh diunggah ke Storage untuk setiap path yang dirujuk baris seed.
@@ -39,8 +39,7 @@ supabase db push --remote            # terapkan migrasi ke Supabase Cloud
 
 - Policy `storage.objects` hidup di skema `storage`, jadi tidak ikut `drop schema public`; `supabase/local/support/reseed_wipe.sql` membuangnya (tanpa itu migrasi 07 gagal "already exists" setelah data sudah hilang).
 - Berkas Storage dibersihkan lewat Storage API (`supabase --experimental storage rm -r`), karena tabel storage dilindungi trigger. Bila Storage tidak kosong, skrip berhenti sebelum menyentuh database.
-- `--with-livetest` menambah akun/venue uji (`supabase/livetest_seed.sql`); sandi lewat env `LIVETEST_PW`, tidak pernah di repo.
-- `supabase/local/support/reseed_verify.sql`: anon tak bisa menjalankan fungsi SECURITY DEFINER, Realtime memuat `renter_warnings` dan `partner_penalties`, 5 bucket, 16 policy storage, RLS aktif di semua tabel.
+- `supabase/local/support/reseed_verify.sql`: anon tak bisa menjalankan fungsi SECURITY DEFINER, Realtime memuat semua tabel yang dipantau aplikasi, 5 bucket, 16 policy storage, RLS aktif di semua tabel.
 
 Aturan bisnis: `docs/booking-rules.md`. Angka yang sama ada di `platform_settings` dan `lib/core/policy/booking_policy.dart`.
 
