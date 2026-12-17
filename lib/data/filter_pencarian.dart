@@ -95,7 +95,7 @@ class FilterPencarian {
 
   bool cocok(Venue v) =>
       _buka(v) &&
-      fasilitas.every(v.facilities.contains) &&
+      fasilitas.every(v.roomFacilities.contains) &&
       v.rooms.any(_ruangCocok);
 
   List<Venue> saring(Iterable<Venue> venues) => venues.where(cocok).toList();

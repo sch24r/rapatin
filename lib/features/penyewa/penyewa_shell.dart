@@ -660,8 +660,8 @@ class _CariTabState extends State<CariTab> {
           v.area.toLowerCase().contains(q);
       final cocokChip = switch (_chip) {
         'Promo' => v.promoLabel != null,
-        'Proyektor' => v.facilities.contains(Facility.projector),
-        'Ruang privat' => v.facilities.contains(Facility.privateRoom),
+        'Proyektor' => v.roomFacilities.contains(Facility.projector),
+        'Ruang privat' => v.roomFacilities.contains(Facility.privateRoom),
         _ => true,
       };
       return cocokTeks && cocokChip;

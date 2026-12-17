@@ -108,6 +108,7 @@ abstract interface class AuthRepository {
 }
 
 abstract interface class OrganizationRepository {
+  Stream<void> get changes;
   Future<List<Organization>> mine();
   Future<Organization> save(Organization organization);
 
@@ -297,6 +298,12 @@ abstract interface class BookingRepository {
 abstract interface class PayoutRepository {
   Stream<void> get changes;
   Future<List<Payout>> forPartner();
+
+  /// Riwayat mitra mengganti rekening pencairan, terbaru dulu.
+  Future<List<PayoutAccountChange>> accountChanges();
+
+  /// Koreksi rekening oleh admin atas item milik mitra ini, terbaru dulu.
+  Future<List<RecipientCorrection>> myCorrections();
 }
 
 /// Tempat favorit penyewa (`venue_favorites`, RLS: milik sendiri).

@@ -23,6 +23,12 @@ class SupabaseAdminRepository implements AdminRepository {
         'venues',
         'support_threads',
         'support_messages',
+        'partner_penalties',
+        'payment_settings',
+        'qris_versions',
+        'recipient_corrections',
+        'profiles',
+        'admin_logs',
       ], name: 'admin');
   final sb.SupabaseClient _c;
   final RealtimeSignal _signal;

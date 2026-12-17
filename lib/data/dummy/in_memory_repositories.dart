@@ -3,6 +3,7 @@ import '../../core/photo_store.dart';
 import 'dart:async';
 
 import '../../core/errors.dart';
+import '../../core/validators.dart';
 import '../../core/policy/booking_policy.dart';
 import '../../core/qris/qris_codec.dart';
 import '../../domain/account.dart';
@@ -93,7 +94,9 @@ class InMemoryAuthRepository implements AuthRepository {
     await _wait();
     final u = _user;
     if (u == null) throw RuleViolation.code('session_expired');
-    if (newPassword.length < 8) throw RuleViolation.code('weak_password');
+    if (newPassword.length < Validators.minPassword) {
+      throw RuleViolation.code('weak_password');
+    }
     if (_db.passwords[u.email.toLowerCase()] == newPassword) {
       throw RuleViolation.code('same_password');
     }
@@ -171,7 +174,7 @@ class InMemoryAuthRepository implements AuthRepository {
     if (_db.passwords.containsKey(e)) {
       throw const RuleViolation('email_taken', 'Email sudah terdaftar.');
     }
-    if (password.length < 8) {
+    if (password.length < Validators.minPassword) {
       throw const RuleViolation(
         'weak_password',
         'Kata sandi minimal 8 karakter.',
@@ -227,7 +230,7 @@ class InMemoryAuthRepository implements AuthRepository {
         'Kata sandi saat ini salah.',
       );
     }
-    if (newPassword.length < 8) {
+    if (newPassword.length < Validators.minPassword) {
       throw const RuleViolation(
         'weak_password',
         'Kata sandi minimal 8 karakter.',
@@ -288,7 +291,7 @@ class InMemoryAuthRepository implements AuthRepository {
     _db.profiles[u.id] = u;
     _user = u;
     notifyListeners();
-    _db.payoutAccountChanged(cur.id, account);
+    _db.payoutAccountChanged(cur.id, account, lama: cur.payoutAccount);
     return u;
   }
 }
@@ -301,6 +304,9 @@ class InMemoryOrganizationRepository implements OrganizationRepository {
   InMemoryOrganizationRepository(this._db, this._auth);
   final InMemoryBackend _db;
   final InMemoryAuthRepository _auth;
+
+  @override
+  Stream<void> get changes => _db.changes;
 
   @override
   Future<List<Organization>> mine() async => _db.organizations.values
@@ -926,6 +932,21 @@ class InMemoryPayoutRepository implements PayoutRepository {
     final uid = _uid(_auth);
     return _db.payouts.values.where((p) => p.partnerId == uid).toList()
       ..sort((a, b) => b.readyAt.compareTo(a.readyAt));
+  }
+
+  @override
+  Future<List<PayoutAccountChange>> accountChanges() async {
+    final uid = _uid(_auth);
+    return _db.payoutAccountChanges[uid]?.reversed.toList() ?? const [];
+  }
+
+  @override
+  Future<List<RecipientCorrection>> myCorrections() async {
+    final uid = _uid(_auth);
+    return _db.recipientCorrections.values
+        .where((c) => c.ownerId == uid)
+        .toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 }
 

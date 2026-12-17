@@ -56,4 +56,36 @@ class StatusStyle {
     }
     return of(v.status);
   }
+
+  /// Status booking dari sudut pandang mitra: warna mengikuti arti bagi
+  /// mitra. Cokelat solid = perlu tindakannya; kuning = menunggu pihak lain
+  /// (atau ada kejadian); hijau = uang masuk; abu = tidak ada uang dan tak
+  /// ada masalah. Merah dicadangkan untuk masalah nyata (sengketa, penalti).
+  static StatusStyle ofPartner(BookingView v) => switch (v.status) {
+    BookingStatus.pendingConfirmation => StatusStyle(
+      v.status.label,
+      AppColors.onPrimary,
+      AppColors.primary,
+    ),
+    BookingStatus.awaitingPayment ||
+    BookingStatus.awaitingVerification ||
+    BookingStatus.partiallyPaid ||
+    BookingStatus.noShow => StatusStyle(
+      v.status.label,
+      AppColors.warning,
+      AppColors.warningSoft,
+    ),
+    BookingStatus.paid || BookingStatus.completed => StatusStyle(
+      v.status.label,
+      AppColors.success,
+      AppColors.successSoft,
+    ),
+    BookingStatus.rejected ||
+    BookingStatus.cancelled ||
+    BookingStatus.expired => StatusStyle(
+      ofView(v).label,
+      AppColors.textMuted,
+      AppColors.neutralSoft,
+    ),
+  };
 }

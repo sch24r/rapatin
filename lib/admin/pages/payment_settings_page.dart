@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 
 import '../../widgets/bank_dropdown.dart';
 import '../../core/errors.dart';
+import '../../core/format.dart';
 import '../../core/qris/qris_codec.dart';
 import '../../core/qris/qris_image_decoder.dart';
 import '../../domain/account.dart';
@@ -170,6 +171,8 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
           const SizedBox(height: 16),
           _qrisLamaPanel(store),
           _disbursementPanel(),
+          const SizedBox(height: 16),
+          _riwayatRekeningPanel(store),
         ],
       ],
     );
@@ -513,6 +516,63 @@ class _PaymentSettingsPageState extends State<PaymentSettingsPage> {
                     }, 'Pembatalan diproses');
                   },
           ),
+        ],
+      ),
+    );
+  }
+
+  /// Rekening pengirim yang pernah dipakai transfer + koreksi rekening tujuan.
+  Widget _riwayatRekeningPanel(AdminStore store) {
+    final akun = store.rekeningKeluar;
+    final bawaan = store.settings.disbursementAccount;
+    final koreksi = store.koreksi.reversed.take(10).toList();
+    String rek(String? b, String? n, String? a) =>
+        '${b ?? '—'}${n == null ? '' : ' ••${n.length > 4 ? n.substring(n.length - 4) : n}'} · a.n. ${a ?? '—'}';
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const PanelHeader(
+            title: 'Riwayat rekening transfer keluar',
+            subtitle: 'Rekening pengirim yang pernah dipakai pada pencairan dan refund yang sudah terkirim.',
+          ),
+          const SizedBox(height: 12),
+          if (akun.isEmpty)
+            Text('Belum ada transfer keluar.', style: AdminText.body)
+          else
+            for (final a in akun)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${a.bank} · a.n. ${a.nama}'
+                        '${bawaan != null && bawaan.bank == a.bank && bawaan.accountName == a.nama ? '  (bawaan saat ini)' : ''}',
+                        style: AdminText.bodyStrong,
+                      ),
+                    ),
+                    Text(
+                      '${a.pencairan} pencairan · ${a.refund} refund · terakhir ${tanggalJam(a.terakhir)}',
+                      style: AdminText.caption,
+                    ),
+                  ],
+                ),
+              ),
+          if (koreksi.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text('Koreksi rekening tujuan terbaru', style: AdminText.label),
+            for (final k in koreksi)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  '${tanggalJam(k.createdAt)} · ${store.bookingById(k.bookingId)?.code ?? ''} (${k.kind.name}): '
+                  '${rek(k.oldBank, k.oldAccountNumber, k.oldAccountName)} → '
+                  '${rek(k.newBank, k.newAccountNumber, k.newAccountName)}. Alasan: ${k.reason}',
+                  style: AdminText.body,
+                ),
+              ),
+          ],
         ],
       ),
     );

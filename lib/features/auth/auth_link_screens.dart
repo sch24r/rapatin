@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/router.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/errors.dart';
+import '../../core/validators.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../widgets/common.dart';
@@ -34,8 +35,7 @@ class _AturSandiScreenState extends State<AturSandiScreen> {
 
   String? get _galatBaru {
     if (_baru.text.isEmpty) return 'Kata sandi baru wajib diisi';
-    if (_baru.text.length < 8) return 'Minimal 8 karakter';
-    return null;
+    return Validators.password(_baru.text);
   }
 
   String? get _galatUlang =>

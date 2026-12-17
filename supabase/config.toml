@@ -31,6 +31,8 @@ site_url = "http://localhost:3000"
 additional_redirect_urls = ["http://localhost:*", "rapatin://auth-callback"]
 jwt_expiry = 3600
 enable_signup = true
+minimum_password_length = 8
+password_requirements = ""
 
 [auth.email]
 enable_signup = true

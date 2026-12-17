@@ -16,6 +16,8 @@ class RenterData extends ChangeNotifier {
     _subs = [
       deps.venues.changes.listen((_) => refresh()),
       deps.bookings.changes.listen((_) => refresh()),
+      deps.organizations.changes.listen((_) => refresh()),
+      deps.favorites.changes.listen((_) => refresh()),
     ];
     _onAuth();
   }

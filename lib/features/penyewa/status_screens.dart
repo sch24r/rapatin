@@ -1067,6 +1067,7 @@ class _RatingScreenState extends State<RatingScreen> {
   Widget build(BuildContext context) {
     return Live<BookingView>(
       load: () => deps.bookings.byId(widget.bookingId),
+      changes: [deps.bookings.changes],
       builder: (context, v, _) => v.rating != null
           ? _sudahDinilai(context, v)
           : v.status != BookingStatus.completed

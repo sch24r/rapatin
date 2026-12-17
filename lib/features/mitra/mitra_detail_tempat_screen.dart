@@ -5,7 +5,6 @@ import '../../core/di/service_locator.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
-import '../../domain/enums.dart';
 import '../../domain/venue.dart';
 import '../../widgets/common.dart';
 import '../../widgets/live.dart';
@@ -51,7 +50,6 @@ class _FormState extends State<_Form> {
   late final TextEditingController _aturan;
   late final TextEditingController _hp;
   late final TextEditingController _wa;
-  late final Set<Facility> _fasilitas;
   late final Set<int> _tutup;
   late bool _pajak;
   String? _galat;
@@ -66,7 +64,6 @@ class _FormState extends State<_Form> {
       text: widget.kontak?.phone ?? deps.auth.currentUser?.phone ?? '',
     );
     _wa = TextEditingController(text: widget.kontak?.whatsapp ?? '');
-    _fasilitas = {...v.facilities};
     _tutup = {...v.closedWeekdays};
     _pajak = v.priceIncludesTax;
   }
@@ -104,10 +101,6 @@ class _FormState extends State<_Form> {
               ? null
               : _deskripsi.text.trim(),
           houseRules: _aturan.text.trim().isEmpty ? null : _aturan.text.trim(),
-          facilities: [
-            for (final f in Facility.values)
-              if (_fasilitas.contains(f)) f,
-          ],
           closedWeekdays: _tutup.toList()..sort(),
           priceIncludesTax: _pajak,
         ),
@@ -152,16 +145,19 @@ class _FormState extends State<_Form> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final f in Facility.values)
-                    FilterChip(
-                      label: Text(f.label),
-                      selected: _fasilitas.contains(f),
-                      onSelected: (on) => setState(
-                        () => on ? _fasilitas.add(f) : _fasilitas.remove(f),
-                      ),
-                    ),
+                  for (final f in widget.venue.roomFacilities) FacilityChip(f),
                 ],
               ),
+              if (widget.venue.roomFacilities.isEmpty)
+                Text(
+                  'Belum ada fasilitas di ruanganmu.',
+                  style: AppText.caption.muted,
+                )
+              else
+                Text(
+                  'Otomatis dari fasilitas tiap ruang. Ubah lewat ruang yang bersangkutan.',
+                  style: AppText.caption.muted,
+                ),
               const SizedBox(height: Gap.x16),
               LabeledField(
                 label: 'Aturan tempat',

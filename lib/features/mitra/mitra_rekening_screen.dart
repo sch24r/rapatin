@@ -12,6 +12,7 @@ import '../../widgets/live.dart';
 import '../../app.dart';
 import 'mitra_shell.dart';
 import 'partner_data.dart';
+import 'riwayat_rekening.dart';
 
 /// Ubah rekening pencairan tanpa melewati form tempat. Pencairan yang masih
 /// ditahan/siap ikut memakai rekening baru.
@@ -114,6 +115,7 @@ class _MitraRekeningScreenState extends State<MitraRekeningScreen> {
             const SizedBox(height: Gap.x12),
             Text(_galat!, style: AppText.caption.tint(AppColors.danger)),
           ],
+          const RiwayatRekeningMitra(),
         ],
       ),
       bottomNavigationBar: BottomActionBar(

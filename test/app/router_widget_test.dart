@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:go_router/go_router.dart';
 import 'package:rapatin/app/router.dart';
 import 'package:rapatin/core/di/service_locator.dart';
@@ -65,6 +66,25 @@ void main() {
     await t.pump();
     await t.pump();
     expect(Uri.parse(_loc(router)).path, '/login');
+    await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('setelah keluar, tombol kembali di login membuka layar peran', (
+    t,
+  ) async {
+    final router = await _pump(t, masuk: true);
+    router.go('/penyewa');
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    await deps.auth.signOut();
+    await t.pump();
+    await t.pump();
+    expect(Uri.parse(_loc(router)).path, '/login');
+    await t.tap(find.byIcon(LucideIcons300.chevronLeft));
+    await t.pump();
+    await t.pump();
+    expect(Uri.parse(_loc(router)).path, '/peran');
+    await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
   });
 

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/di/service_locator.dart';
+import '../core/validators.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_text.dart';
 import 'common.dart';
@@ -20,7 +21,7 @@ class _UbahSandiDialog extends StatefulWidget {
 }
 
 class _UbahSandiDialogState extends State<_UbahSandiDialog> {
-  static const _minPanjang = 8;
+  static const _minPanjang = Validators.minPassword;
   final _lama = TextEditingController();
   final _baru = TextEditingController();
   final _ulang = TextEditingController();
@@ -36,7 +37,7 @@ class _UbahSandiDialogState extends State<_UbahSandiDialog> {
   String? get _galatBaru =>
       _baru.text.isEmpty || _baru.text.length >= _minPanjang
       ? null
-      : 'Minimal $_minPanjang karakter.';
+      : Validators.password(_baru.text);
 
   String? get _galatUlang => _ulang.text.isEmpty || _ulang.text == _baru.text
       ? null

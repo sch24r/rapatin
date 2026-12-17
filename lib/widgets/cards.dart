@@ -399,7 +399,7 @@ class BookingMasukCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Flexible(child: StatusBadge(StatusStyle.ofView(b))),
+              Flexible(child: StatusBadge(StatusStyle.ofPartner(b))),
               const SizedBox(width: 8),
               const Spacer(),
               // Mitra melihat bagian yang ia terima, bukan total yang dibayar

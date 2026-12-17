@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
@@ -69,7 +71,18 @@ class PilihSlotScreen extends StatefulWidget {
 class _PilihSlotScreenState extends State<PilihSlotScreen> {
   /// null = sedang dicek. Tanpa QRIS, penyewa tidak boleh lanjut ke checkout.
   bool? _qrisAda;
-  late final _ruangAktif = widget.venue.rooms.where((r) => r.isActive).toList();
+  late List<Room> _ruangAktif = _aktif();
+
+  List<Room> _aktif() => widget.venue.rooms.where((r) => r.isActive).toList();
+
+  @override
+  void didUpdateWidget(PilihSlotScreen old) {
+    super.didUpdateWidget(old);
+    // Data tempat disegarkan (mitra mengubah ruang): pakai daftar terbaru.
+    _ruangAktif = _aktif();
+    if (_room >= _ruangAktif.length) _room = 0;
+  }
+
   late int _room = _indexAwal();
   late DateTime _tanggal = _tanggalAwal();
   DateTime? _mulai;
@@ -116,23 +129,41 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
           if (mounted) setState(() => _qrisAda = false);
         });
     _muatBusy();
+    // Slot terisi berubah (penyewa lain memesan, mitra memblokir): segarkan
+    // diam-diam tanpa menggeser pilihan.
+    _subs = [
+      deps.bookings.changes.listen((_) => _muatBusy(diam: true)),
+      deps.venues.changes.listen((_) => _muatBusy(diam: true)),
+    ];
+  }
+
+  List<StreamSubscription<void>> _subs = const [];
+
+  @override
+  void dispose() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    super.dispose();
   }
 
   Room get room => _ruangAktif[_room];
 
-  Future<void> _muatBusy() async {
-    if (_ruangAktif.isEmpty) return;
-    setState(() {
-      _memuat = true;
-      _gagalMuat = false;
-    });
+  Future<void> _muatBusy({bool diam = false}) async {
+    if (_ruangAktif.isEmpty || !mounted) return;
+    if (!diam) {
+      setState(() {
+        _memuat = true;
+        _gagalMuat = false;
+      });
+    }
     try {
       final b = await deps.venues.busySlots(room.id, _tanggal);
       if (mounted) setState(() => _busy = b);
     } catch (e) {
-      if (mounted) setState(() => _gagalMuat = true);
+      if (mounted && !diam) setState(() => _gagalMuat = true);
     } finally {
-      if (mounted) setState(() => _memuat = false);
+      if (mounted && !diam) setState(() => _memuat = false);
     }
   }
 

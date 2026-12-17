@@ -172,7 +172,9 @@ class _DetailTempatScreenState extends State<DetailTempatScreen> {
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
-                      children: [for (final f in v.facilities) FacilityChip(f)],
+                      children: [
+                        for (final f in v.roomFacilities) FacilityChip(f),
+                      ],
                     ),
                     const SizedBox(height: Gap.x24),
                     SectionHeader(

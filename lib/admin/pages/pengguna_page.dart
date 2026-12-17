@@ -106,7 +106,10 @@ class _PenggunaPageState extends State<PenggunaPage> {
             title: 'Pengguna',
             subtitle: 'Penyewa dan mitra. Suspend memblokir login tanpa menghapus riwayat booking atau uang.',
           ),
-          Row(
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               SizedBox(
                 width: 320,
@@ -119,7 +122,6 @@ class _PenggunaPageState extends State<PenggunaPage> {
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
               Wrap(
                 spacing: 6,
                 children: [

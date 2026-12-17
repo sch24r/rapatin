@@ -108,8 +108,56 @@ class SupabaseAuthRepository implements AuthRepository {
   void removeListener(void Function() l) => _listeners.remove(l);
 
   void _notify() {
+    _jagaProfil();
     for (final l in [..._listeners]) {
       l();
+    }
+  }
+
+  // ── Profil sendiri: segarkan bila diubah dari tempat lain (admin, perangkat lain).
+  sb.RealtimeChannel? _profilCh;
+  String? _profilChUid;
+
+  void _jagaProfil() {
+    if (_loadProfile != null) return; // jalur uji: tanpa realtime
+    final uid = _user?.id;
+    if (uid == _profilChUid) return;
+    final lama = _profilCh;
+    _profilCh = null;
+    _profilChUid = uid;
+    if (lama != null) _c.removeChannel(lama);
+    if (uid == null) return;
+    _profilCh = _c
+        .channel('profil-$uid')
+        .onPostgresChanges(
+          event: sb.PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'profiles',
+          filter: sb.PostgresChangeFilter(
+            type: sb.PostgresChangeFilterType.eq,
+            column: 'id',
+            value: uid,
+          ),
+          callback: (_) => _segarkanProfil(),
+        )
+        .subscribe();
+  }
+
+  Future<void> _segarkanProfil() async {
+    if (_user == null) return;
+    try {
+      final p = await _muatProfil();
+      if (_user == null) return;
+      if (p.isSuspended || p.isDeleted) {
+        await _c.auth.signOut();
+        return;
+      }
+      if (p != _user) {
+        _user = p;
+        _notify();
+      }
+    } catch (_) {
+      // Gagal menyegarkan: pakai profil yang ada.
     }
   }
 

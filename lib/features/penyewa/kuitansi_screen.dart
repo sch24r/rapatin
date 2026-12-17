@@ -71,6 +71,7 @@ class _KuitansiScreenState extends State<KuitansiScreen> {
   Widget build(BuildContext context) {
     return Live<BookingView>(
       load: () => deps.bookings.byId(widget.bookingId),
+      changes: [deps.bookings.changes],
       builder: (context, v, _) {
         // Sama dengan syarat tombol Kuitansi di detail booking: hanya booking
         // yang pernah lunas (bukan menunggu bayar/dibayar sebagian/batal).

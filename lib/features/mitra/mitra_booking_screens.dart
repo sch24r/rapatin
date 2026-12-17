@@ -308,7 +308,7 @@ class _MitraDetail extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(Gap.x16, 0, Gap.x16, Gap.x24),
         children: [
-          KodeHeader(kode: view.code, status: StatusStyle.ofView(view)),
+          KodeHeader(kode: view.code, status: StatusStyle.ofPartner(view)),
           const SizedBox(height: Gap.x16),
           if (perlu) ...[
             InfoBanner(
@@ -428,7 +428,7 @@ class _MitraDetail extends StatelessWidget {
                 PriceRow(
                   'Fee Rapatin (flat)',
                   '−${rupiah(price.partnerFee)}',
-                  discount: true,
+                  deduction: true,
                 ),
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 6),
@@ -1402,32 +1402,55 @@ class _JadwalTabState extends State<JadwalTab> {
               child: Text('Slot diblokir', style: AppText.h3),
             ),
             for (final bl in partnerData.blocks)
-              ListTile(
-                title: Text(
-                  '${bl.reason ?? 'Diblokir'} · ${bl.weeklyRepeat ? 'tiap ${namaHari[bl.startsAt.weekday - 1]}' : tanggalPendek(bl.startsAt)}',
-                  style: AppText.bodyMedium,
-                ),
-                subtitle: Text(
-                  '${jamRentang(bl.startsAt, bl.endsAt)} · ${venue.rooms.where((r) => r.id == bl.roomId).firstOrNull?.name ?? ''}',
-                  style: AppText.caption,
-                ),
-                trailing: IconButton(
-                  tooltip: 'Buka blokir',
-                  icon: const Icon(LucideIcons300.trash2, size: 18),
-                  onPressed: () async {
-                    final yakin = await confirmDialog(
-                      context,
-                      title: 'Buka blokir?',
-                      message: 'Slot ini bisa dipesan panitia lagi.',
-                      confirmLabel: 'Buka blokir',
-                    );
-                    if (!yakin || !context.mounted) return;
-                    await runAction(
-                      context,
-                      () => deps.venues.removeBlock(bl.id),
-                      done: 'Blokir dibuka.',
-                    );
-                  },
+              Padding(
+                padding: const EdgeInsets.fromLTRB(Gap.x16, 0, Gap.x16, Gap.x8),
+                child: AppCard(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      IconBox(
+                        LucideIcons300.ban,
+                        size: 40,
+                        fg: AppColors.danger,
+                        bg: AppColors.danger.withValues(alpha: 0.12),
+                      ),
+                      const SizedBox(width: Gap.x12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${bl.reason ?? 'Diblokir'} · ${bl.weeklyRepeat ? 'tiap ${namaHari[bl.startsAt.weekday - 1]}' : tanggalPendek(bl.startsAt)}',
+                              style: AppText.bodyMedium.semi,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${jamRentang(bl.startsAt, bl.endsAt)} · ${venue.rooms.where((r) => r.id == bl.roomId).firstOrNull?.name ?? ''}',
+                              style: AppText.caption.copyWith(fontSize: 13),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Buka blokir',
+                        icon: const Icon(LucideIcons300.trash2, size: 18),
+                        onPressed: () async {
+                          final yakin = await confirmDialog(
+                            context,
+                            title: 'Buka blokir?',
+                            message: 'Slot ini bisa dipesan panitia lagi.',
+                            confirmLabel: 'Buka blokir',
+                          );
+                          if (!yakin || !context.mounted) return;
+                          await runAction(
+                            context,
+                            () => deps.venues.removeBlock(bl.id),
+                            done: 'Blokir dibuka.',
+                          );
+                        },
+                      ),
+                    ],
+                  ),
                 ),
               ),
           ],

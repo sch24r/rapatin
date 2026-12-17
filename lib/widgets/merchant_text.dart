@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../domain/account.dart';
 import 'payment_qr.dart';
 
 /// Nama merchant (dan NMID) dari QRIS admin, menggantikan nama tetap
@@ -29,8 +28,9 @@ class MerchantText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<PaymentSettings>(
-      future: loadQris(bookingId: bookingId, disputeId: disputeId),
+    return QrisBuilder(
+      bookingId: bookingId,
+      disputeId: disputeId,
       builder: (context, snap) {
         final s = snap.data;
         if (nmidOnly) {

@@ -50,6 +50,7 @@ Future<Uint8List> buatLaporanPdf(LaporanBulanan l, {DateTime? dibuat}) {
   const muted = PdfColor.fromInt(0xFF75685F);
   const garis = PdfColor.fromInt(0xFFE6DDD2);
   const lembut = PdfColor.fromInt(0xFFF6F1EA);
+  const merah = PdfColor.fromInt(0xFFB03A27);
   final waktu = dibuat ?? DateTime.now();
 
   pw.Widget judul(String t) => pw.Padding(
@@ -60,7 +61,7 @@ Future<Uint8List> buatLaporanPdf(LaporanBulanan l, {DateTime? dibuat}) {
     ),
   );
 
-  pw.Widget tabel(List<String> kepala, List<List<String>> isi) =>
+  pw.Widget tabel(List<String> kepala, List<List<Object>> isi) =>
       pw.TableHelper.fromTextArray(
         headers: kepala,
         data: isi,
@@ -176,7 +177,10 @@ Future<Uint8List> buatLaporanPdf(LaporanBulanan l, {DateTime? dibuat}) {
             ['Omzet kotor dari Rapatin', rupiah(l.kotor)],
             [
               'Fee Rapatin (${l.rombongan} x ${rupiah(l.feePerBooking)})',
-              '-${rupiah(l.fee)}',
+              pw.Text(
+                '-${rupiah(l.fee)}',
+                style: const pw.TextStyle(fontSize: 10, color: merah),
+              ),
             ],
             ['Pendapatan bersih', rupiah(l.bersih)],
             [

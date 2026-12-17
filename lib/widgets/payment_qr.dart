@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -19,6 +21,84 @@ Future<PaymentSettings> loadQris({String? bookingId, String? disputeId}) =>
     ? deps.settings.bookingQris(bookingId)
     : deps.settings.paymentSettings();
 
+/// Memuat QRIS lewat [loadQris] dan memuat ulang saat booking/ganti rugi
+/// berubah (admin memindahkan QRIS-nya). QRIS transaksi terkunci, jadi
+/// pengaturan pembayaran hanya didengarkan bila tanpa [bookingId] dan
+/// [disputeId] (QRIS aktif). Data lama tetap tampil selagi memuat ulang.
+class QrisBuilder extends StatefulWidget {
+  const QrisBuilder({
+    super.key,
+    this.bookingId,
+    this.disputeId,
+    required this.builder,
+  });
+  final String? bookingId;
+  final String? disputeId;
+  final Widget Function(BuildContext, AsyncSnapshot<PaymentSettings>) builder;
+
+  @override
+  State<QrisBuilder> createState() => _QrisBuilderState();
+}
+
+class _QrisBuilderState extends State<QrisBuilder> {
+  late Future<PaymentSettings> _f = _ambil();
+  final _subs = <StreamSubscription<void>>[];
+
+  Future<PaymentSettings> _ambil() =>
+      loadQris(bookingId: widget.bookingId, disputeId: widget.disputeId);
+
+  void _segarkan() {
+    if (mounted) {
+      setState(() {
+        _f = _ambil();
+      });
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _subs.add(deps.bookings.changes.listen((_) => _segarkan()));
+    _jagaPengaturan();
+  }
+
+  StreamSubscription<void>? _subPengaturan;
+
+  bool get _qrisAktif => widget.bookingId == null && widget.disputeId == null;
+
+  void _jagaPengaturan() {
+    if (_qrisAktif && _subPengaturan == null) {
+      _subPengaturan = deps.settings.changes.listen((_) => _segarkan());
+    } else if (!_qrisAktif) {
+      _subPengaturan?.cancel();
+      _subPengaturan = null;
+    }
+  }
+
+  @override
+  void didUpdateWidget(QrisBuilder old) {
+    super.didUpdateWidget(old);
+    if (old.bookingId != widget.bookingId ||
+        old.disputeId != widget.disputeId) {
+      _f = _ambil();
+      _jagaPengaturan();
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    _subPengaturan?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      FutureBuilder<PaymentSettings>(future: _f, builder: widget.builder);
+}
+
 class PaymentQr extends StatelessWidget {
   const PaymentQr({
     super.key,
@@ -36,8 +116,9 @@ class PaymentQr extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<PaymentSettings>(
-      future: loadQris(bookingId: bookingId, disputeId: disputeId),
+    return QrisBuilder(
+      bookingId: bookingId,
+      disputeId: disputeId,
       builder: (context, snap) {
         if (!snap.hasData) {
           return SizedBox.square(

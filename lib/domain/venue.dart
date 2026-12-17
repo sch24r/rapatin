@@ -158,6 +158,13 @@ abstract class Venue with _$Venue {
       if (r.archivedAt == null) r,
   ];
 
+  /// Fasilitas tempat = gabungan fasilitas ruang yang masih aktif. Turunan,
+  /// bukan isian: selama ada ruang yang mencantumkannya, tempat memilikinya.
+  List<Facility> get roomFacilities => [
+    for (final f in Facility.values)
+      if (liveRooms.any((r) => r.isActive && r.facilities.contains(f))) f,
+  ];
+
   /// Promo yang belum diarsipkan.
   List<Promo> get livePromos => [
     for (final p in promos)

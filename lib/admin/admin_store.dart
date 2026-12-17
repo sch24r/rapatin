@@ -180,6 +180,51 @@ class AdminStore extends ChangeNotifier {
 
   // ───────── Turunan untuk tampilan ─────────
 
+  /// Rekening transfer keluar yang pernah dipakai, dari pencairan dan refund
+  /// yang sudah terkirim. Dikelompokkan per bank + nama pemilik; terbaru dulu.
+  List<RekeningKeluar> get rekeningKeluar {
+    final peta = <String, RekeningKeluar>{};
+    void catat(
+      String? bank,
+      String? nama,
+      DateTime? waktu, {
+      bool refund = false,
+    }) {
+      if (bank == null || nama == null || waktu == null) return;
+      final kunci = '${bank.trim().toLowerCase()}|${nama.trim().toLowerCase()}';
+      final lama = peta[kunci];
+      peta[kunci] = RekeningKeluar(
+        bank: bank,
+        nama: nama,
+        pencairan: (lama?.pencairan ?? 0) + (refund ? 0 : 1),
+        refund: (lama?.refund ?? 0) + (refund ? 1 : 0),
+        terakhir: lama == null || waktu.isAfter(lama.terakhir)
+            ? waktu
+            : lama.terakhir,
+      );
+    }
+
+    for (final p in pencairan) {
+      if (p.payout.status == PayoutStatus.paid) {
+        catat(
+          p.payout.sentFromBank,
+          p.payout.sentFromAccountName,
+          p.payout.paidAt,
+        );
+      }
+    }
+    for (final r in refund) {
+      catat(
+        r.cancellation.sentFromBank,
+        r.cancellation.sentFromAccountName,
+        r.cancellation.completedAt,
+        refund: true,
+      );
+    }
+    return peta.values.toList()
+      ..sort((a, b) => b.terakhir.compareTo(a.terakhir));
+  }
+
   BookingView? booking(String kode) =>
       bookings.where((b) => b.code == kode).firstOrNull;
 
@@ -565,3 +610,20 @@ class AdminStore extends ChangeNotifier {
 
 bool _samaHari(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
+
+/// Satu rekening pengirim transfer keluar beserta pemakaiannya.
+class RekeningKeluar {
+  const RekeningKeluar({
+    required this.bank,
+    required this.nama,
+    required this.pencairan,
+    required this.refund,
+    required this.terakhir,
+  });
+  final String bank;
+  final String nama;
+  final int pencairan;
+  final int refund;
+  final DateTime terakhir;
+  int get total => pencairan + refund;
+}

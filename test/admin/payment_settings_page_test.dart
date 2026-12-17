@@ -36,6 +36,18 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  testWidgets('panel riwayat rekening transfer keluar tampil', (t) async {
+    await boot(withQris: true);
+    await pump(t);
+    await t.scrollUntilVisible(
+      find.text('Riwayat rekening transfer keluar'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Riwayat rekening transfer keluar'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('tanpa QRIS: status belum ada, tempel teks valid lalu simpan', (
     t,
   ) async {

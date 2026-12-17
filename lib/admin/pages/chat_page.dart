@@ -23,7 +23,9 @@ class ChatPage extends StatefulWidget {
 }
 
 class _ChatPageState extends State<ChatPage> {
-  SupportThread? _pilih;
+  /// Percakapan terpilih disimpan per id: objeknya diganti baru tiap data
+  /// disegarkan (pesan masuk/terkirim), jadi tak boleh dipegang langsung.
+  String? _pilihId;
 
   /// Yang perlu dibalas di atas, lalu yang terbaru.
   List<SupportThread> _daftar(AdminStore s) => [...s.chat]
@@ -37,16 +39,17 @@ class _ChatPageState extends State<ChatPage> {
     super.initState();
     // Kunci pilihan awal supaya tidak berpindah saat daftar diurutkan ulang
     // setelah admin membalas.
-    _pilih = _daftar(context.read<AdminStore>()).firstOrNull;
+    _pilihId = _daftar(context.read<AdminStore>()).firstOrNull?.id;
   }
 
-  void _buka(SupportThread c) => setState(() => _pilih = c);
+  void _buka(SupportThread c) => setState(() => _pilihId = c.id);
 
   @override
   Widget build(BuildContext context) {
     final store = context.watch<AdminStore>();
     final daftar = _daftar(store);
-    final aktif = _pilih ?? (daftar.isEmpty ? null : daftar.first);
+    final aktif =
+        daftar.where((c) => c.id == _pilihId).firstOrNull ?? daftar.firstOrNull;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
       child: Column(
@@ -69,7 +72,7 @@ class _ChatPageState extends State<ChatPage> {
                       for (final p in daftar)
                         _ItemInbox(
                           c: p,
-                          aktif: p == aktif,
+                          aktif: p.id == aktif?.id,
                           onTap: () => _buka(p),
                         ),
                     ],
@@ -83,7 +86,7 @@ class _ChatPageState extends State<ChatPage> {
                           pesan: 'SupportMessage dari penyewa dan mitra muncul di sini.',
                         ),
                       )
-                    : _RuangChat(key: ObjectKey(aktif), c: aktif);
+                    : _RuangChat(key: ValueKey(aktif.id), c: aktif);
                 if (sempit) {
                   return Column(
                     children: [
@@ -240,6 +243,25 @@ class _RuangChatState extends State<_RuangChat> {
   }
 
   @override
+  void didUpdateWidget(_RuangChat old) {
+    super.didUpdateWidget(old);
+    // Pesan baru (terkirim atau masuk): gulir ke bawah.
+    if (widget.c.messages.length > old.c.messages.length) _keBawah();
+  }
+
+  void _keBawah() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) {
+        _scroll.animateTo(
+          _scroll.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _ctrl.dispose();
     _scroll.dispose();
@@ -259,15 +281,6 @@ class _RuangChatState extends State<_RuangChat> {
       if (teks == null && _ctrl.text.isEmpty) _ctrl.text = draf;
       return;
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) {
-        _scroll.animateTo(
-          _scroll.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeOut,
-        );
-      }
-    });
   }
 
   @override

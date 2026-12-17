@@ -106,7 +106,9 @@ class AppBackButton extends StatelessWidget {
       final popped = await Navigator.of(context).maybePop();
       if (!popped && context.mounted) {
         // Dibuka langsung lewat URL/refresh: tak ada halaman sebelumnya.
-        navGo(context, fallbackRoute ?? Routes.penyewa);
+        // Beranda sesuai peran; tamu (mis. setelah keluar) ke layar peran,
+        // bukan ke /penyewa yang dipental balik ke login (tombol tampak mati).
+        navBack(context, fallback: fallbackRoute);
       }
     },
   );
@@ -892,17 +894,23 @@ class PriceRow extends StatelessWidget {
     this.value, {
     super.key,
     this.discount = false,
+    this.deduction = false,
     this.total = false,
   });
   final String label;
   final String value;
   final bool discount;
+
+  /// Pengurang pendapatan (mis. fee Rapatin di sisi mitra): merah, bukan hijau.
+  final bool deduction;
   final bool total;
 
   @override
   Widget build(BuildContext context) {
     final valueStyle = total
         ? AppText.h3.bold
+        : deduction
+        ? AppText.bodyMedium.semi.tint(AppColors.danger)
         : discount
         ? AppText.bodyMedium.semi.tint(AppColors.success)
         : AppText.bodyMedium.semi;

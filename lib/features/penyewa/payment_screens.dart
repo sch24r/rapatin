@@ -176,8 +176,11 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
       Validators.accountNameOk(_namaPengirim.text) &&
       !_kirim;
 
+  StreamSubscription<void>? _sub;
+
   @override
   void dispose() {
+    _sub?.cancel();
     _namaPengirim.dispose();
     super.dispose();
   }
@@ -187,6 +190,8 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
     super.initState();
     _pulihkanPilihan();
     _muat();
+    // Status booking berubah (bukti diverifikasi/ditolak, dibatalkan): segarkan.
+    _sub = deps.bookings.changes.listen((_) => _muat());
   }
 
   /// Android bisa menutup aplikasi saat kamera terbuka. Ambil lagi fotonya.

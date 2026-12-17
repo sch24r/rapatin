@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
@@ -125,9 +127,45 @@ class KartuUlasan extends StatelessWidget {
 }
 
 /// Cuplikan 3 ulasan terbaru di halaman tempat + tombol "Lihat semua".
-class UlasanSection extends StatelessWidget {
+class UlasanSection extends StatefulWidget {
   const UlasanSection({super.key, required this.venue});
   final Venue venue;
+
+  @override
+  State<UlasanSection> createState() => _UlasanSectionState();
+}
+
+class _UlasanSectionState extends State<UlasanSection> {
+  Venue get venue => widget.venue;
+  late Future<List<VenueReview>> _f = _ambil();
+  StreamSubscription<void>? _sub;
+
+  Future<List<VenueReview>> _ambil() => deps.venues.reviews(venue.id, limit: 3);
+
+  @override
+  void initState() {
+    super.initState();
+    // Ulasan baru/balasan mitra (tabel ratings ikut di sinyal booking).
+    _sub = deps.bookings.changes.listen((_) {
+      if (mounted) {
+        setState(() {
+          _f = _ambil();
+        });
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(UlasanSection old) {
+    super.didUpdateWidget(old);
+    if (old.venue.id != venue.id) _f = _ambil();
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -142,7 +180,7 @@ class UlasanSection extends StatelessWidget {
         ),
         const SizedBox(height: Gap.x12),
         FutureBuilder<List<VenueReview>>(
-          future: deps.venues.reviews(venue.id, limit: 3),
+          future: _f,
           builder: (context, snap) {
             final list = snap.data;
             if (list == null) {
@@ -190,18 +228,29 @@ class _UlasanTempatScreenState extends State<UlasanTempatScreen> {
   bool _memuat = true;
   bool _habis = false;
   Object? _galat;
+  StreamSubscription<void>? _sub;
 
   @override
   void initState() {
     super.initState();
     _muat(ulang: true);
+    _sub = deps.bookings.changes.listen((_) => _muat(ulang: true, diam: true));
   }
 
-  Future<void> _muat({bool ulang = false}) async {
-    setState(() {
-      _memuat = true;
-      _galat = null;
-    });
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _muat({bool ulang = false, bool diam = false}) async {
+    if (!mounted) return;
+    if (!diam) {
+      setState(() {
+        _memuat = true;
+        _galat = null;
+      });
+    }
     try {
       final ambil = ulang ? _daftar.length.clamp(_halaman, 1 << 20) : _halaman;
       final hasil = await deps.venues.reviews(

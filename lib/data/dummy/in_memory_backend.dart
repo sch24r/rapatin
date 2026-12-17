@@ -61,6 +61,9 @@ class InMemoryBackend {
   final qrisVersions = <String, QrisVersion>{};
   final recipientCorrections = <String, RecipientCorrection>{};
 
+  /// Riwayat penggantian rekening pencairan per mitra (terlama dulu).
+  final payoutAccountChanges = <String, List<PayoutAccountChange>>{};
+
   final _sent = <String>{};
   int _seq = 1000;
 
@@ -866,7 +869,19 @@ class InMemoryBackend {
 
   /// Rekening pencairan diganti: payout yang sudah ada tetap ke rekening lama
   /// (terkunci saat lunas); hanya booking berikutnya yang memakai rekening baru.
-  void payoutAccountChanged(String partnerId, BankAccount a) {
+  void payoutAccountChanged(
+    String partnerId,
+    BankAccount a, {
+    BankAccount? lama,
+  }) {
+    (payoutAccountChanges[partnerId] ??= []).add(
+      PayoutAccountChange(
+        id: 'pac-$partnerId-${payoutAccountChanges[partnerId]?.length ?? 0}',
+        changedAt: clockNow,
+        lama: lama,
+        baru: a,
+      ),
+    );
     _notify(
       NotificationType.recipientCorrected,
       partnerId,

@@ -189,3 +189,37 @@ abstract class RecipientCorrection with _$RecipientCorrection {
   factory RecipientCorrection.fromJson(Map<String, dynamic> json) =>
       _$RecipientCorrectionFromJson(json);
 }
+
+/// Satu kali mitra mengganti rekening pencairan (`payout_account_changes`).
+class PayoutAccountChange {
+  const PayoutAccountChange({
+    required this.id,
+    required this.changedAt,
+    required this.baru,
+    this.lama,
+  });
+
+  final String id;
+  final DateTime changedAt;
+  final BankAccount? lama;
+  final BankAccount baru;
+
+  factory PayoutAccountChange.fromJson(Map<String, dynamic> j) {
+    BankAccount? akun(String p, {bool wajib = false}) {
+      final bank = j['${p}_bank'] as String?;
+      if (bank == null || bank.isEmpty) return null;
+      return BankAccount(
+        bank: bank,
+        accountNumber: j['${p}_account_number'] as String?,
+        accountName: (j['${p}_account_name'] as String?) ?? '',
+      );
+    }
+
+    return PayoutAccountChange(
+      id: j['id'] as String,
+      changedAt: DateTime.parse(j['changed_at'] as String),
+      lama: akun('old'),
+      baru: akun('new')!,
+    );
+  }
+}

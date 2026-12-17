@@ -51,8 +51,13 @@ String _ekstensi(String nama) {
 // ───────────────────────── Organisasi ─────────────────────────
 
 class SupabaseOrganizationRepository implements OrganizationRepository {
-  SupabaseOrganizationRepository(this._c);
+  SupabaseOrganizationRepository(this._c)
+    : _signal = RealtimeSignal(_c, ['organizations']);
   final sb.SupabaseClient _c;
+  final RealtimeSignal _signal;
+
+  @override
+  Stream<void> get changes => _signal.stream;
 
   @override
   Future<List<Organization>> mine() => guard(() async {
@@ -723,7 +728,12 @@ class SupabaseBookingRepository implements BookingRepository {
 // ───────────────────────── Pencairan, favorit, notifikasi, pengaturan ─────
 
 class SupabasePayoutRepository implements PayoutRepository {
-  SupabasePayoutRepository(this._c) : _signal = RealtimeSignal(_c, ['payouts']);
+  SupabasePayoutRepository(this._c)
+    : _signal = RealtimeSignal(_c, [
+        'payouts',
+        'payout_account_changes',
+        'recipient_corrections',
+      ]);
   final sb.SupabaseClient _c;
   final RealtimeSignal _signal;
 
@@ -738,6 +748,26 @@ class SupabasePayoutRepository implements PayoutRepository {
         .eq('partner_id', _uid(_c))
         .order('ready_at', ascending: false);
     return [for (final r in daftarBaris(rows)) Payout.fromJson(r)];
+  });
+
+  @override
+  Future<List<PayoutAccountChange>> accountChanges() => guard(() async {
+    final rows = await _c
+        .from('payout_account_changes')
+        .select()
+        .eq('user_id', _uid(_c))
+        .order('changed_at', ascending: false);
+    return [for (final r in daftarBaris(rows)) PayoutAccountChange.fromJson(r)];
+  });
+
+  @override
+  Future<List<RecipientCorrection>> myCorrections() => guard(() async {
+    final rows = await _c
+        .from('recipient_corrections')
+        .select()
+        .eq('owner_id', _uid(_c))
+        .order('created_at', ascending: false);
+    return [for (final r in daftarBaris(rows)) RecipientCorrection.fromJson(r)];
   });
 }
 
@@ -818,9 +848,10 @@ class SupabaseSettingsRepository implements SettingsRepository {
   SupabaseSettingsRepository(this._c);
   final sb.SupabaseClient _c;
 
-  /// Pengaturan pembayaran jarang berubah; muat ulang saat layar dibuka.
+  /// Penyewa tak boleh membaca `payment_settings` (RLS admin), jadi tak ada
+  /// event realtime untuknya: periksa ulang QRIS aktif tiap menit.
   @override
-  Stream<void> get changes => const Stream.empty();
+  Stream<void> get changes => Stream.periodic(const Duration(minutes: 1));
 
   @override
   Future<PaymentSettings> paymentSettings() => guard(() async {

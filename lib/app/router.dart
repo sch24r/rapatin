@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
@@ -637,6 +639,27 @@ class _VenueLoader extends StatefulWidget {
 
 class _VenueLoaderState extends State<_VenueLoader> {
   late Future<Venue> _f = deps.venues.byId(widget.id);
+  StreamSubscription<void>? _sub;
+
+  @override
+  void initState() {
+    super.initState();
+    // Mitra mengubah tempat/ruang/harga/promo: muat ulang; data lama tetap
+    // tampil selagi memuat.
+    _sub = deps.venues.changes.listen((_) {
+      if (mounted) {
+        setState(() {
+          _f = deps.venues.byId(widget.id);
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => FutureBuilder<Venue>(
@@ -646,7 +669,9 @@ class _VenueLoaderState extends State<_VenueLoader> {
       if (snap.hasError) {
         return _ErrorPage(
           message: errorMessage(snap.error!),
-          onRetry: () => setState(() => _f = deps.venues.byId(widget.id)),
+          onRetry: () => setState(() {
+            _f = deps.venues.byId(widget.id);
+          }),
         );
       }
       return const _LoadingPage();

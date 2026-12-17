@@ -169,7 +169,7 @@ class PengajuanTempat {
   String get kontakWa => _profile?.phone ?? '—';
   int get jamBuka => venue.openMinute ~/ 60;
   int get jamTutup => venue.closeMinute ~/ 60;
-  List<Facility> get fasilitas => venue.facilities;
+  List<Facility> get fasilitas => venue.roomFacilities;
   String get deskripsi => venue.description ?? '—';
   List<String> get foto => venue.photos;
   List<RuangPengajuan> get ruang => [

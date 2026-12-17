@@ -663,6 +663,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _kampus = TextEditingController();
   final _sandi = TextEditingController();
   String? _galat;
+  String? _galatSandi;
   bool _kirim = false;
 
   @override
@@ -701,8 +702,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
       setState(() => _galat = galatProfil);
       return;
     }
+    final galatSandi = Validators.password(_sandi.text);
+    if (galatSandi != null) {
+      setState(() {
+        _galat = null;
+        _galatSandi = galatSandi;
+      });
+      return;
+    }
     setState(() {
       _galat = null;
+      _galatSandi = null;
       _kirim = true;
     });
     try {
@@ -775,7 +785,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
           controller: _kampus,
         ),
         const SizedBox(height: Gap.x16),
-        PasswordField(controller: _sandi),
+        PasswordField(
+          controller: _sandi,
+          errorText: _galatSandi,
+          onChanged: (_) => setState(() => _galatSandi = null),
+        ),
       ],
       cta: FilledButton(
         onPressed: _kirim ? null : _daftar,

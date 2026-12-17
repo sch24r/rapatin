@@ -511,6 +511,7 @@ class _DetailBooking extends StatelessWidget {
                 RincianRow(
                   'Fee Rapatin',
                   '−${rupiah(b.payout?.partnerFee ?? b.booking.price.partnerFee)}',
+                  valueColor: AdminColors.success,
                 ),
                 const Divider(height: 16),
                 RincianRow(

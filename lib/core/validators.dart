@@ -22,6 +22,13 @@ abstract final class Validators {
     return null;
   }
 
+  /// Satu-satunya aturan kata sandi (daftar, atur ulang, ubah): min. 8 karakter.
+  static const minPassword = 8;
+
+  static String? password(String raw) => raw.length >= minPassword
+      ? null
+      : 'Kata sandi minimal $minPassword karakter.';
+
   /// Nama orang minimal 3 huruf (daftar & edit profil memakai aturan sama).
   static const minName = 3;
 

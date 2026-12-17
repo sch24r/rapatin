@@ -12,6 +12,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/policy/booking_policy.dart';
+import '../../domain/booking.dart';
 import '../../domain/enums.dart';
 import 'mitra_laporan_saya_screen.dart';
 import 'partner_data.dart';
@@ -128,7 +129,7 @@ class PendapatanScreen extends StatelessWidget {
                 PriceRow(
                   'Fee Rapatin · ${laporan.rombongan} × ${rupiah(BookingPolicy.partnerFee)}',
                   '−${rupiah(laporan.fee)}',
-                  discount: true,
+                  deduction: true,
                 ),
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 6),
@@ -155,59 +156,21 @@ class PendapatanScreen extends StatelessWidget {
               ),
             )
           else
-            AppCard(
-              padding: EdgeInsets.zero,
-              child: Column(
-                children: [
-                  for (final p in payouts)
-                    () {
-                      final b = d.byId(p.bookingId);
-                      final paid = p.status == PayoutStatus.paid;
-                      final cancelled = p.status == PayoutStatus.cancelled;
-                      return ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: Gap.x16,
-                          vertical: 4,
+            for (final p in payouts)
+              Padding(
+                padding: const EdgeInsets.only(bottom: Gap.x8),
+                child: _PayoutCard(
+                  payout: p,
+                  booking: d.byId(p.bookingId),
+                  onTap: d.byId(p.bookingId) == null
+                      ? null
+                      : () => navPush(
+                          context,
+                          Routes.mitraDetailBooking,
+                          arguments: p.bookingId,
                         ),
-                        leading: IconBox(
-                          paid
-                              ? LucideIcons300.circleCheck
-                              : (cancelled
-                                    ? LucideIcons300.circleX
-                                    : LucideIcons300.hourglass),
-                          size: 40,
-                          bg: paid
-                              ? AppColors.successSoft
-                              : (cancelled
-                                    ? AppColors.dangerSoft
-                                    : AppColors.warningSoft),
-                          fg: paid
-                              ? AppColors.success
-                              : (cancelled
-                                    ? AppColors.danger
-                                    : AppColors.warning),
-                        ),
-                        title: Text(
-                          b?.organizationName ?? '-',
-                          style: AppText.bodyMedium,
-                        ),
-                        subtitle: Text(
-                          '${b?.code ?? ''} · ${p.status.label}'
-                          '${paid && p.paidAt != null ? ' ${tanggalSingkat(p.paidAt!)}' : (p.status == PayoutStatus.held ? ' · siap ${tanggalSingkat(p.readyAt)}' : '')}'
-                          '${p.heldByDispute ? ' · ditahan sengketa' : ''}',
-                          style: AppText.caption,
-                        ),
-                        trailing: Text(
-                          rupiah(p.net),
-                          style: AppText.bodyMedium.semi.tint(
-                            paid ? AppColors.text : AppColors.warning,
-                          ),
-                        ),
-                      );
-                    }(),
-                ],
+                ),
               ),
-            ),
         ],
       ),
     );
@@ -680,3 +643,66 @@ class AkunMitraTab extends StatelessWidget {
 
 String _subLaporan(int perlu) =>
     perlu > 0 ? '$perlu perlu ditanggapi' : 'Laporan penyewa dan statusnya';
+
+/// Satu baris riwayat pencairan; ketuk membuka booking-nya.
+class _PayoutCard extends StatelessWidget {
+  const _PayoutCard({required this.payout, required this.booking, this.onTap});
+  final Payout payout;
+  final BookingView? booking;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = payout;
+    final b = booking;
+    final paid = p.status == PayoutStatus.paid;
+    final cancelled = p.status == PayoutStatus.cancelled;
+    return AppCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          IconBox(
+            paid
+                ? LucideIcons300.circleCheck
+                : (cancelled
+                      ? LucideIcons300.circleX
+                      : LucideIcons300.hourglass),
+            size: 40,
+            bg: paid
+                ? AppColors.successSoft
+                : (cancelled ? AppColors.dangerSoft : AppColors.warningSoft),
+            fg: paid
+                ? AppColors.success
+                : (cancelled ? AppColors.danger : AppColors.warning),
+          ),
+          const SizedBox(width: Gap.x12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  b?.organizationName ?? '-',
+                  style: AppText.bodyMedium.semi,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${b?.code ?? ''} · ${p.status.label}'
+                  '${paid && p.paidAt != null ? ' ${tanggalSingkat(p.paidAt!)}' : (p.status == PayoutStatus.held ? ' · siap ${tanggalSingkat(p.readyAt)}' : '')}'
+                  '${p.heldByDispute ? ' · ditahan sengketa' : ''}',
+                  style: AppText.caption.copyWith(fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            rupiah(p.net),
+            style: AppText.bodyMedium.semi.tint(
+              paid ? AppColors.text : AppColors.warning,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
