@@ -9,7 +9,7 @@ Zona waktu semua aturan: Asia/Jakarta; semua waktu disimpan `timestamptz` (`star
 | Aturan | Nilai |
 |---|---|
 | Lead time minimum | Booking harus mulai ≥ 3 jam dari sekarang (agar respons 60 mnt + bayar 30 mnt masuk akal). |
-| Harga ruang minimum | Sewa per jam minimal Rp10.000 (`platform_settings.min_room_rate`, `BookingPolicy.minRoomRate`). Fee mitra pada payout dibatasi sebesar gross, jadi payout tak pernah negatif. Ditegakkan trigger `rooms_guard_rate` (ruang baru/tarif diubah) dan `bookings_guard_gross` (gross setelah diskon < Rp10.000 ditolak `below_minimum`). Ruang lama tidak diubah. |
+| Harga ruang minimum | Sewa per jam minimal Rp20.000 (`platform_settings.min_room_rate`, `BookingPolicy.minRoomRate`) dan minimum order per orang minimal Rp10.000 (`platform_settings.min_order_per_person`, `BookingPolicy.minOrderPerPerson`, error `min_order`). Fee mitra pada payout dibatasi sebesar gross, jadi payout tak pernah negatif. Ditegakkan trigger `rooms_guard_rate` (ruang baru/tarif diubah) dan `bookings_guard_gross` (gross setelah diskon < Rp20.000 ditolak `below_minimum`). Ruang lama tidak diubah. |
 | Slot | Mulai/selesai kelipatan 30 menit; durasi min 1 jam, maks `rooms.max_duration_hours`; harga = tarif/jam × durasi; jeda 30 menit antar booking per ruang (`booking_range`/`slot_taken`; konstanta tetap 30 menit, `cleaning_buffer_minutes` hanya informatif). `room_busy_slots` mengembalikan booking aktif, blok sekali, dan blok mingguan (diurai per tanggal, WIB). |
 | Respons mitra | 60 menit **jam buka kafe** (`business_deadline`); di luar jam buka/hari libur tidak dihitung, lanjut saat buka. Lewat/ diam → `expired` + notifikasi. Tolak wajib alasan enum `full` / `closed` / `event`. Pengingat ke mitra di menit ke-50. |
 | Diterima mitra | `awaiting_payment`, slot dikunci (dijaga `slot_taken` di dalam RPC), kode unik 3 digit dibuat (mengurangi total; unik per nilai dasar `room_fee + min_order − diskon + service_fee` di antara booking `awaiting_payment`/`awaiting_verification` lewat partial unique index `bookings_unique_code_idx`). Kode booking `RPT-` + 4 digit (unik). |
@@ -91,7 +91,7 @@ Bantuan: `send_support_message` (buat thread bila `p_thread_id` null, set `needs
 - Penyewa tidak mengisi nominal; admin menetapkan nominal masuk tiap bukti (`verify_payment(..., p_amount)`). Total valid ≥ `total_amount` → `paid`; kurang → `partially_paid` (batas lunas 24 jam, `settle_window_hours`).
 - Admin menerbitkan QRIS sisa (`issue_topup_qris`); nominal salah dikoreksi lewat `correct_payment_amount`. Batas lewat → batal otomatis, refund `paid_amount − service_fee`.
 - Penyewa bisa membatalkan booking `partially_paid` kapan saja (refund yang sama) atau membuka bantuan "Laporkan masalah pembayaran".
-- Minimum harga/gross booking Rp10.000 (`platform_settings.min_room_rate`); fee mitra pada payout dibatasi sebesar gross.
+- Minimum harga/gross booking Rp20.000 (`platform_settings.min_room_rate`); fee mitra pada payout dibatasi sebesar gross.
 
 ## Rating
 Rating & jumlah ulasan tempat dihitung trigger dari baris `ratings` yang tampil (tidak disembunyikan). Tanpa ulasan: 0 → UI "Baru".
