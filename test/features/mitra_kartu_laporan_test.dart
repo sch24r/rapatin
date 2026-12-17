@@ -6,14 +6,15 @@ import 'package:rapatin/domain/booking.dart';
 import 'package:rapatin/domain/enums.dart';
 import 'package:rapatin/features/mitra/mitra_laporan_saya_screen.dart';
 import 'package:rapatin/features/mitra/mitra_shell.dart';
-import 'package:rapatin/features/mitra/partner_data.dart';
+
+import '../helpers/screen_harness.dart';
 
 void main() {
   late String bid;
   late String mitra;
 
   setUp(() {
-    setupLocator(deps: AppDependencies.dummy(latency: Duration.zero));
+    setupDummy();
     final db = deps.backend!;
     bid = Ids.of('booking', 7);
     mitra = db.venues[db.booking(bid).venueId]!.partnerId;
@@ -121,16 +122,8 @@ void main() {
 
   testWidgets('beranda mitra menampilkan kartu "perlu ditanggapi"', (t) async {
     deps.backend!.disputes[Ids.of('dispute', 89)] = d('89');
-    await t.runAsync(() async {
-      await deps.auth.signIn(
-        email: deps.backend!.profiles[mitra]!.email,
-        password: 'rapatin-demo',
-      );
-      await partnerData.refresh();
-    });
-    t.view.physicalSize = const Size(720, 2400);
-    t.view.devicePixelRatio = 2;
-    addTearDown(t.view.reset);
+    await masukMitra(t, email: deps.backend!.profiles[mitra]!.email);
+    setLayar(t, 720, 2400, dpr: 2);
     await t.pumpWidget(
       MaterialApp(
         home: Scaffold(body: MitraBerandaTab(onBooking: () {})),
@@ -142,16 +135,8 @@ void main() {
   });
 
   testWidgets('beranda mitra tanpa laporan: kartu tidak ada', (t) async {
-    await t.runAsync(() async {
-      await deps.auth.signIn(
-        email: deps.backend!.profiles[mitra]!.email,
-        password: 'rapatin-demo',
-      );
-      await partnerData.refresh();
-    });
-    t.view.physicalSize = const Size(720, 2400);
-    t.view.devicePixelRatio = 2;
-    addTearDown(t.view.reset);
+    await masukMitra(t, email: deps.backend!.profiles[mitra]!.email);
+    setLayar(t, 720, 2400, dpr: 2);
     await t.pumpWidget(
       MaterialApp(
         home: Scaffold(body: MitraBerandaTab(onBooking: () {})),

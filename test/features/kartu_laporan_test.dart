@@ -12,6 +12,8 @@ import 'package:rapatin/features/mitra/mitra_booking_screens.dart';
 import 'package:rapatin/features/penyewa/status_screens.dart';
 import 'package:rapatin/widgets/kartu_laporan.dart';
 
+import '../helpers/screen_harness.dart';
+
 /// Kedua pihak membaca laporan, foto bukti, dan tanggapan; tombol tanggapi
 /// hanya selama tenggat 24 jam.
 void main() {
@@ -174,7 +176,7 @@ void main() {
     late String bid;
 
     setUp(() {
-      setupLocator(deps: AppDependencies.dummy(latency: Duration.zero));
+      setupDummy();
       final db = deps.backend!;
       bid = Ids.of('booking', 7);
       final b = db.booking(bid);
@@ -196,7 +198,7 @@ void main() {
       t,
     ) async {
       simpan(laporan());
-      await deps.auth.signIn(email: mitra, password: 'rapatin-demo');
+      await masuk(mitra);
       await t.pumpWidget(
         MaterialApp(home: MitraDetailBookingScreen(bookingId: bid)),
       );
@@ -215,7 +217,7 @@ void main() {
 
     testWidgets('mitra: lewat 24 jam → tombol tanggapi hilang', (t) async {
       simpan(laporan(umur: const Duration(hours: 30)));
-      await deps.auth.signIn(email: mitra, password: 'rapatin-demo');
+      await masuk(mitra);
       await t.pumpWidget(
         MaterialApp(home: MitraDetailBookingScreen(bookingId: bid)),
       );
@@ -233,7 +235,7 @@ void main() {
       'mitra: setelah menanggapi → isi tanggapannya tampil, tombol hilang',
       (t) async {
         simpan(laporan(ditanggapi: true));
-        await deps.auth.signIn(email: mitra, password: 'rapatin-demo');
+        await masuk(mitra);
         await t.pumpWidget(
           MaterialApp(home: MitraDetailBookingScreen(bookingId: bid)),
         );
@@ -252,7 +254,7 @@ void main() {
       'penyewa pelapor: banner tidak menyuruh menunggu bila mitra sudah menanggapi',
       (t) async {
         simpan(laporan(ditanggapi: true));
-        await deps.auth.signIn(email: penyewa, password: 'rapatin-demo');
+        await masuk(penyewa);
         await t.pumpWidget(
           MaterialApp(home: DetailBookingScreen(bookingId: bid)),
         );
@@ -271,7 +273,7 @@ void main() {
       'penyewa pelapor: detail booking memuat laporan, foto, tanggapan mitra',
       (t) async {
         simpan(laporan(ditanggapi: true));
-        await deps.auth.signIn(email: penyewa, password: 'rapatin-demo');
+        await masuk(penyewa);
         await t.pumpWidget(
           MaterialApp(home: DetailBookingScreen(bookingId: bid)),
         );
@@ -294,7 +296,7 @@ void main() {
       'penyewa terlapor: melihat laporan mitra + foto sebelum menanggapi',
       (t) async {
         simpan(laporan(pelapor: UserRole.partner));
-        await deps.auth.signIn(email: penyewa, password: 'rapatin-demo');
+        await masuk(penyewa);
         await t.pumpWidget(
           MaterialApp(home: DetailBookingScreen(bookingId: bid)),
         );

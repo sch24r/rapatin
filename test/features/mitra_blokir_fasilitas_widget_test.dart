@@ -7,31 +7,17 @@ import 'package:rapatin/features/mitra/mitra_detail_tempat_screen.dart';
 import 'package:rapatin/features/mitra/partner_data.dart';
 import 'package:rapatin/widgets/common.dart';
 
+import '../helpers/screen_harness.dart';
+
 /// Kartu slot diblokir dan fasilitas tempat yang diturunkan dari ruang.
 void main() {
-  setUp(() async {
-    setupLocator(deps: AppDependencies.dummy(latency: Duration.zero));
-  });
-
-  Future<void> masukMitra(WidgetTester t) => t.runAsync(() async {
-    await deps.auth.signIn(
-      email: 'mitra1@rapatin.id',
-      password: 'rapatin-demo',
-    );
-    await partnerData.refresh();
-  });
-
-  void ukuran(WidgetTester t) {
-    t.view.physicalSize = const Size(900, 2400);
-    t.view.devicePixelRatio = 2;
-    addTearDown(t.view.reset);
-  }
+  setUp(setupDummy);
 
   testWidgets(
     'slot diblokir tampil sebagai kartu, tombol buka blokir menghapus',
     (t) async {
       await masukMitra(t);
-      ukuran(t);
+      setLayar(t, 900, 2400, dpr: 2);
       final v = partnerData.venue!;
       final esok = DateTime.now().add(const Duration(days: 1));
       await t.runAsync(() async {
@@ -69,9 +55,7 @@ void main() {
       await t.tap(find.byTooltip('Buka blokir').first);
       await t.pump(const Duration(milliseconds: 300));
       await t.tap(find.text('Buka blokir').last);
-      await t.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
+      await tungguNyata(t);
       await t.pump(const Duration(milliseconds: 300));
       await t.runAsync(() => partnerData.refresh());
       await t.pump(const Duration(milliseconds: 300));
@@ -83,7 +67,7 @@ void main() {
     t,
   ) async {
     await masukMitra(t);
-    ukuran(t);
+    setLayar(t, 900, 2400, dpr: 2);
     final v = partnerData.venue!;
     expect(v.roomFacilities, isNotEmpty);
     await t.pumpWidget(const MaterialApp(home: MitraDetailTempatScreen()));
