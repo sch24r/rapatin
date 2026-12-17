@@ -1,5 +1,5 @@
-// Rapatin v3 — dibangkitkan dari supabase/migrations/*_schema.sql (scripts/gen_dbml.py).
-// Ubah skema di SQL lalu jalankan ulang skrip; v2 sudah usang.
+// Rapatin v3 — 28 tabel public sesuai supabase/migrations/*.sql (disinkronkan dengan skema produksi).
+// Paste di https://dbdiagram.io untuk merender diagram ERD lengkap; versi gambar tersedia di docs/gambar_erd_rapatin_v3.png.
 
 Project rapatin { database_type: 'PostgreSQL' }
 
@@ -142,7 +142,7 @@ Table platform_settings {
   max_reuploads integer [not null, default: `2`]
   admin_open_minute integer [not null, default: `480`]
   admin_close_minute integer [not null, default: `1200`]
-  cancel_deadline_hours integer [not null, default: `48`]
+  cancel_deadline_hours integer [not null, default: `24`]
   check_in_opens_before_minutes integer [not null, default: `30`]
   no_show_tolerance_minutes integer [not null, default: `30`]
   renter_reminder_hours integer [not null, default: `24`]
@@ -161,9 +161,11 @@ Table payment_settings {
   merchant_name text
   nmid text
   disbursement_bank text
+  disbursement_account_number text
   disbursement_account_name text
   updated_by uuid
   updated_at timestamptz
+  qris_version_id uuid
 }
 
 Table profiles {
@@ -179,6 +181,9 @@ Table profiles {
   bank_account_number varchar(50)
   bank_account_name varchar(150)
   created_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  suspended_at timestamptz
+  suspend_reason text
 }
 
 Table organizations {
@@ -191,6 +196,7 @@ Table organizations {
   group_size integer
   budget_per_person integer
   created_at timestamptz [not null, default: `now()`]
+  archived_at timestamptz
 }
 
 Table venues {
@@ -211,9 +217,12 @@ Table venues {
   verification_note text
   verified_by uuid
   verified_at timestamptz
-  rating numeric(2 [not null, default: `0`]
+  rating numeric(2,1) [not null, default: `0`]
   rating_count integer [not null, default: `0`]
   created_at timestamptz [not null, default: `now()`]
+  archived_at timestamptz
+  archived_by uuid
+  archive_reason text
   // check (close_minute > open_minute)
 }
 
@@ -235,6 +244,7 @@ Table rooms {
   facilities facility[] [not null, default: `'{}'`]
   photo text
   is_active boolean [not null, default: `true`]
+  archived_at timestamptz
   // check (capacity_max >= capacity_min)
 }
 
@@ -257,6 +267,7 @@ Table promos {
   percent integer [not null]
   min_guests integer
   is_active boolean [not null, default: `true`]
+  archived_at timestamptz
 }
 
 Table promo_rooms {
@@ -312,11 +323,10 @@ Table bookings {
   cancelled_by cancelled_by
   cancel_reason text
   cancelled_at timestamptz
+  qris_version_id uuid
   // check (ends_at > starts_at)
-  // constraint bookings_no_overlap exclude using gist (
-  room_id with
-  // public.booking_range(starts_at, ends_at) with &&
-  // ) where (status in ('awaiting_payment', 'awaiting_verification', 'paid'))
+  // constraint bookings_no_overlap exclude using gist (room_id with =, public.booking_range(starts_at, ends_at) with &&)
+  // where (status in ('awaiting_payment', 'awaiting_verification', 'partially_paid', 'paid'))
 }
 
 Table payments {
@@ -327,6 +337,7 @@ Table payments {
   transferred_amount integer // lama; kini nominal ditetapkan admin
   confirmed_amount integer // nominal masuk menurut admin
   dispute_id uuid // terisi bila ini pembayaran ganti rugi sengketa
+  qris_version_id uuid
   sender_bank varchar(50) [not null]
   sender_account_name varchar(150) [not null]
   status payment_status [not null, default: `'pending'`]
@@ -415,6 +426,10 @@ Table disputes {
   damages_waive_reason text
   damages_forwarded_at timestamptz
   damages_forward_reference text
+  damages_qris_version_id uuid
+  damages_recipient_bank varchar(100)
+  damages_recipient_account_number varchar(50)
+  damages_recipient_account_name varchar(150)
   outcome dispute_outcome
   partial_refund_amount integer
   admin_note text
@@ -447,6 +462,11 @@ Table ratings {
   value integer [not null]
   labels text[] [not null, default: `'{}'`]
   comment text
+  anonymous boolean [not null, default: `false`]
+  reply text
+  replied_at timestamptz
+  hidden_at timestamptz
+  hidden_reason text
   created_at timestamptz [not null, default: `now()`]
 }
 
@@ -460,6 +480,7 @@ Table notifications {
   data jsonb [not null, default: `'{}'`]
   created_at timestamptz [not null, default: `now()`]
   read_at timestamptz
+  dismissed_at timestamptz
 }
 
 Table support_threads {
@@ -489,20 +510,65 @@ Table admin_logs {
   created_at timestamptz [not null, default: `now()`]
 }
 
+Table venue_favorites {
+  user_id uuid [not null]
+  venue_id uuid [not null]
+  created_at timestamptz [not null, default: `now()`]
+  // primary key (user_id, venue_id)
+}
+
+Table qris_versions {
+  id uuid [pk, default: `gen_random_uuid()`]
+  qris_emv text [not null]
+  merchant_name text
+  nmid text
+  created_by uuid
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table recipient_corrections {
+  id uuid [pk, default: `gen_random_uuid()`]
+  kind text [not null] // payout | refund | damages
+  item_id uuid [not null]
+  booking_id uuid [not null]
+  owner_id uuid [not null]
+  thread_id uuid [not null]
+  last_message_id uuid [not null]
+  old_bank text
+  old_account_number text
+  old_account_name text
+  new_bank text [not null]
+  new_account_number text [not null]
+  new_account_name text [not null]
+  reason text [not null]
+  admin_id uuid [not null]
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table payout_account_changes {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [not null]
+  old_bank text
+  old_account_number text
+  old_account_name text
+  new_bank text [not null]
+  new_account_number text [not null]
+  new_account_name text [not null]
+  changed_at timestamptz [not null, default: `now()`]
+}
+
 Ref: admin_logs.admin_id > profiles.id
 Ref: bookings.organization_id > organizations.id
 Ref: bookings.promo_id > promos.id
+Ref: bookings.qris_version_id > qris_versions.id
 Ref: bookings.renter_id > profiles.id
 Ref: bookings.room_id > rooms.id
 Ref: bookings.venue_id > venues.id
 Ref: cancellations.admin_id > profiles.id
 Ref: cancellations.booking_id > bookings.id
-Ref: renter_warnings.renter_id > profiles.id
-Ref: renter_warnings.booking_id > bookings.id
-Ref: renter_warnings.dispute_id > disputes.id
-Ref: payments.dispute_id > disputes.id
 Ref: disputes.admin_id > profiles.id
 Ref: disputes.booking_id > bookings.id
+Ref: disputes.damages_qris_version_id > qris_versions.id
 Ref: disputes.reporter_id > profiles.id
 Ref: menu_items.venue_id > venues.id
 Ref: notifications.booking_id > bookings.id
@@ -510,15 +576,28 @@ Ref: notifications.recipient_id > profiles.id
 Ref: organizations.owner_id > profiles.id
 Ref: partner_penalties.booking_id > bookings.id
 Ref: partner_penalties.partner_id > profiles.id
+Ref: payment_settings.qris_version_id > qris_versions.id
 Ref: payments.admin_id > profiles.id
 Ref: payments.booking_id > bookings.id
+Ref: payments.dispute_id > disputes.id
+Ref: payments.qris_version_id > qris_versions.id
+Ref: payout_account_changes.user_id > profiles.id
 Ref: payouts.admin_id > profiles.id
 Ref: payouts.booking_id > bookings.id
 Ref: payouts.partner_id > profiles.id
 Ref: promo_rooms.promo_id > promos.id
 Ref: promo_rooms.room_id > rooms.id
 Ref: promos.venue_id > venues.id
+Ref: qris_versions.created_by > profiles.id
 Ref: ratings.booking_id > bookings.id
+Ref: recipient_corrections.admin_id > profiles.id
+Ref: recipient_corrections.booking_id > bookings.id
+Ref: recipient_corrections.last_message_id > support_messages.id
+Ref: recipient_corrections.owner_id > profiles.id
+Ref: recipient_corrections.thread_id > support_threads.id
+Ref: renter_warnings.booking_id > bookings.id
+Ref: renter_warnings.dispute_id > disputes.id
+Ref: renter_warnings.renter_id > profiles.id
 Ref: reschedule_requests.booking_id > bookings.id
 Ref: rooms.venue_id > venues.id
 Ref: slot_blocks.room_id > rooms.id
@@ -526,5 +605,8 @@ Ref: support_messages.sender_id > profiles.id
 Ref: support_messages.thread_id > support_threads.id
 Ref: support_threads.user_id > profiles.id
 Ref: venue_contacts.venue_id > venues.id
+Ref: venue_favorites.user_id > profiles.id
+Ref: venue_favorites.venue_id > venues.id
+Ref: venues.archived_by > profiles.id
 Ref: venues.partner_id > profiles.id
 Ref: venues.verified_by > profiles.id

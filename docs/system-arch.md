@@ -5,7 +5,7 @@ Diagram ini menggambarkan arsitektur produksi: repository Supabase (`lib/data/su
 ```mermaid
 flowchart TB
     subgraph Clients["Klien Flutter (web lebih dulu, native menyusul)"]
-        APP["Aplikasi Penyewa & Mitra<br/>(Navigator bernama, frame HP ±430 px di web)"]
+        APP["Aplikasi Penyewa & Mitra<br/>(go_router, frame HP ±430 px di web)"]
         ADM["Dashboard Admin<br/>(Flutter web, noindex)"]
     end
 
@@ -51,7 +51,7 @@ Prinsip:
 - Semua perubahan uang dan status lewat RPC (`supabase/migrations/…03_rpc_booking.sql`, `…04_rpc_admin.sql`); tabel tidak bisa ditulis langsung oleh klien.
 - Satu sumber aturan: `docs/booking-rules.md` ↔ `BookingPolicy` (Dart) ↔ `platform_settings` (SQL).
 - Notifikasi: tabel `notifications` + Realtime; pengingat lewat `pg_cron`. Detail di `docs/notifications.md`.
-- Gambar lama (`gambar_system_arch.png`) menggambarkan rancangan awal dan sudah usang.
+- Versi gambar resolusi tinggi dari diagram ini tersedia di `docs/gambar_system_arch.png`.
 
 ## Layar laporan, sengketa, dan peringatan per peran
 

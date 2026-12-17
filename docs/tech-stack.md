@@ -13,7 +13,7 @@ Mobile: Flutter + MVVM feature-first (`provider`, `get_it`, `freezed`+`json_seri
 | `flutter_secure_storage` | Native saja (di web = localStorage, tidak lebih aman). |
 | `gal`, `flutter_image_compress` | Native saja, dibungkus interface `ImageSaver`/`ImageProcessor` (web: unduh/`share_plus`, batas 5 MB). |
 | Navigasi | Penyewa/mitra memakai `go_router` (`lib/app/router.dart`): URL path bersih, deep link & refresh aman di web, penjaga peran lewat `redirect` + `refreshListenable`. Admin sudah `go_router`. Dialog/bottom sheet tetap `Navigator`. |
-| Hosting | 2 proyek Cloudflare Pages: admin (`_headers` noindex) & web penyewa/mitra. |
+| Hosting | Static web hosting (Vercel / Cloudflare Pages): admin (`_headers` noindex) & web penyewa/mitra. |
 
 ## Hanya native (F9, belum diimplementasi)
 Dikerjakan setelah integrasi Supabase, masing-masing di balik interface supaya web tetap jalan:
