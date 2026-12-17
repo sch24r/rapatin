@@ -3,10 +3,11 @@ select 'anon tak bisa eksekusi fungsi SECURITY DEFINER' as pemeriksaan,
   not exists (
     select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prosecdef and has_function_privilege('anon', p.oid, 'execute')) as ok
-union all select 'realtime memuat renter_warnings & partner_penalties',
+union all select 'realtime memuat tabel yang dipantau aplikasi',
   (select count(*) from pg_publication_tables
    where pubname = 'supabase_realtime' and schemaname = 'public'
-     and tablename in ('renter_warnings', 'partner_penalties')) = 2
+     and tablename in ('renter_warnings', 'partner_penalties', 'payment_settings', 'qris_versions',
+                       'recipient_corrections', 'payout_account_changes', 'profiles', 'admin_logs')) = 8
 union all select '5 bucket Storage', (select count(*) from storage.buckets) = 5
 union all select '16 policy storage.objects',
   (select count(*) from pg_policies where schemaname = 'storage' and tablename = 'objects') = 16
