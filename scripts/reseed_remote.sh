@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
 # MENGHAPUS SEMUA DATA lalu mengisi ulang proyek Supabase Cloud tertaut:
 #   [cadangan] → kosongkan Storage → kosongkan auth/public/policy storage/riwayat migrasi
-#   → terapkan semua migrasi → seed → [akun uji live] → [berkas contoh] → verifikasi.
+#   → terapkan semua migrasi → seed → [berkas contoh] → verifikasi.
 # Tidak menjalankan `config push` (config.toml untuk dev lokal, bukan produksi).
 #
-# Pakai:  ADMIN_PW=... scripts/reseed_remote.sh [--mode minimal|demo] [--yes] [--backup] [--with-livetest]
+# Pakai:  ADMIN_PW=... scripts/reseed_remote.sh [--mode minimal|demo] [--yes] [--backup]
 #   --mode minimal   (bawaan, untuk produksi) hanya akun admin; tidak ada data contoh sama sekali.
 #   --mode demo      data demo lengkap (supabase/seed.sql) + berkas bukti contoh di Storage;
 #                    wajib env DEMO_PW (sandi 9 akun demo). Jangan untuk produksi sungguhan:
 #                    QRIS contoh dan akun demo ikut terpasang.
 #   --backup         simpan dump data ke $HOME/.cache/rapatin-tmp/ sebelum menghapus (gagal = berhenti)
-#   --with-livetest  tambah akun/venue uji live (supabase/livetest_seed.sql); wajib env LIVETEST_PW
 # Sandi lewat variabel lingkungan atau .env.reseed (di-ignore git; contoh: .env.reseed.example);
 # tidak pernah ditulis ke berkas yang di-commit. UUID semua baris
 # diacak saat seed berjalan (bukan UUID tetap dari kode).
@@ -26,13 +25,11 @@ cd "$(dirname "$0")/.."
 MODE="minimal"
 ASSUME_YES=0
 BACKUP=0
-LIVETEST=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --mode) MODE="${2:-}"; shift 2 ;;
     --yes) ASSUME_YES=1; shift ;;
     --backup) BACKUP=1; shift ;;
-    --with-livetest) LIVETEST=1; shift ;;
     *) echo "Argumen tidak dikenal: $1" >&2; exit 2 ;;
   esac
 done
@@ -65,7 +62,7 @@ if [ -f .env.reseed ]; then
   perm=$(stat -c %a .env.reseed)
   [ "${perm: -2}" = "00" ] || { echo ".env.reseed terlalu terbuka ($perm). Jalankan: chmod 600 .env.reseed" >&2; exit 1; }
   while IFS='=' read -r k v || [ -n "$k" ]; do
-    case "$k" in ADMIN_PW|DEMO_PW|LIVETEST_PW|SUPABASE_PROJECT_REF) ;; *) continue ;; esac
+    case "$k" in ADMIN_PW|DEMO_PW|SUPABASE_PROJECT_REF) ;; *) continue ;; esac
     v="${v%$'\r'}"; v="${v#[\"\']}"; v="${v%[\"\']}"
     [ -n "$v" ] && [ -z "${!k:-}" ] && export "$k=$v"
   done < .env.reseed
@@ -77,11 +74,6 @@ if [ "$MODE" = demo ]; then
   cek_pw DEMO_PW "$DEMO_PW" 8
 else
   DEMO_PW=""
-fi
-if [ "$LIVETEST" -eq 1 ]; then
-  : "${LIVETEST_PW:?--with-livetest butuh env LIVETEST_PW}"
-  cek_pw LIVETEST_PW "$LIVETEST_PW" 8
-  [ -f supabase/livetest_seed.sql ] || { echo "supabase/livetest_seed.sql tidak ada." >&2; exit 1; }
 fi
 
 REF="${SUPABASE_PROJECT_REF:-hsylxgnykwptporshkoc}"
@@ -108,7 +100,7 @@ if [ "$ASSUME_YES" -ne 1 ]; then
 fi
 
 if [ "$BACKUP" -eq 1 ]; then
-  echo "== 0/6 cadangan data"
+  echo "== 0/5 cadangan data"
   OUT="$HOME/.cache/rapatin-tmp/reseed-backup-$(date -u +%Y%m%dT%H%M%SZ).sql"
   mkdir -p "$(dirname "$OUT")"
   supabase db dump --remote="$REF" --data-only --use-copy -f "$OUT"
@@ -119,19 +111,19 @@ fi
 
 # Storage dulu: tabel storage dilindungi trigger (tak bisa DELETE lewat SQL), jadi dikosongkan
 # lewat Storage API. Bila gagal, berhenti SEBELUM ada yang dihapus di database.
-echo "== 1/6 kosongkan Storage"
+echo "== 1/5 kosongkan Storage"
 for b in $BUCKETS; do
-  supabase --experimental storage rm -r "ss:///$b" --remote="$REF" >/dev/null 2>&1 || true
+  supabase --experimental storage rm -r "ss:///$b" --remote="$REF" --yes >/dev/null 2>&1 || true
 done
 LEFT=$(q --read-only "select count(*) as n from storage.objects" 2>/dev/null | grep -o '"n": *"\?[0-9]*' | grep -o '[0-9]*$' | head -1)
 [ "${LEFT:-x}" = "0" ] || { echo "Storage belum kosong (sisa: ${LEFT:-?}). Berhenti; database belum disentuh." >&2; exit 1; }
 
-echo "== 2/6 kosongkan auth, skema public, policy storage, riwayat migrasi"
+echo "== 2/5 kosongkan auth, skema public, policy storage, riwayat migrasi"
 q -f supabase/local/support/reseed_wipe.sql
 
 # Seed dijalankan sebagai SATU berkas bersama set_config sandi (satu sesi), bukan lewat
 # `db reset --sql-paths`, karena seed membaca sandi dari konfigurasi sesi.
-echo "== 3/6 migrasi + seed ($MODE)"
+echo "== 3/5 migrasi + seed ($MODE)"
 SUPABASE_YES=1 supabase db reset --remote="$REF" --no-seed --yes
 SEEDF="$WORK/seed.sql"
 {
@@ -145,22 +137,11 @@ chmod 600 "$SEEDF"
 q -f "$SEEDF"
 rm -f "$SEEDF"
 
-if [ "$LIVETEST" -eq 1 ]; then
-  echo "== 4/6 akun & venue uji live"
-  LTF="$WORK/livetest.sql"
-  sed "s/__LIVETEST_PW__/$LIVETEST_PW/g" supabase/livetest_seed.sql > "$LTF"
-  chmod 600 "$LTF"
-  q -f "$LTF"
-  rm -f "$LTF"
-else
-  echo "== 4/6 akun uji live dilewati (tambahkan --with-livetest + LIVETEST_PW bila perlu)"
-fi
-
 # Mode demo: baris pembayaran/sengketa menunjuk path Storage; tanpa berkasnya, gambar bukti
 # di aplikasi rusak. Unggah gambar contoh untuk setiap path yang dirujuk (path dibaca dari DB,
 # jadi ikut UUID acak).
 if [ "$MODE" = demo ]; then
-  echo "== 5/6 berkas bukti contoh di Storage"
+  echo "== 4/5 berkas bukti contoh di Storage"
   IMG="$WORK/contoh.jpg"
   if command -v magick >/dev/null; then
     magick -size 480x320 xc:'#e5e7eb' -gravity center -pointsize 28 -fill '#4b5563' -annotate 0 'CONTOH BUKTI (DATA DEMO)' "$IMG"
@@ -176,15 +157,15 @@ B64
     union select unnest(renter_evidence_paths) from public.disputes" | grep -o '"p": *"[^"]*"' | sed 's/^"p": *"//; s/"$//')
   N=0
   for p in $PATHS; do
-    supabase --experimental storage cp "$IMG" "ss:///${p%%/*}/${p#*/}" --remote="$REF" >/dev/null
+    supabase --experimental storage cp "$IMG" "ss:///${p%%/*}/${p#*/}" --remote="$REF" --yes >/dev/null
     N=$((N + 1))
   done
   echo "Berkas contoh terunggah: $N"
 else
-  echo "== 5/6 berkas contoh dilewati (mode minimal tidak punya rujukan ke Storage)"
+  echo "== 4/5 berkas contoh dilewati (mode minimal tidak punya rujukan ke Storage)"
 fi
 
-echo "== 6/6 verifikasi"
+echo "== 5/5 verifikasi"
 OUTV="$(q -f supabase/local/support/reseed_verify.sql)"
 echo "$OUTV" | grep -E '"(pemeriksaan|ok)"' | paste - - | sed 's/[[:space:]]\+/ /g'
 if echo "$OUTV" | grep -q '"ok": false'; then

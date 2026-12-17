@@ -62,7 +62,7 @@ jobs:
         run: ./scripts/test_sql.sh
 
   reseed:
-    # Alur reseed (wipe, seed UUID acak, seed minimal, livetest, verifikasi) di Postgres sekali pakai.
+    # Alur reseed (wipe, seed UUID acak, seed minimal, verifikasi) di Postgres sekali pakai.
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

@@ -2,7 +2,7 @@
 # Menguji alur reseed (supabase/local/support/reseed_wipe.sql + reseed_verify.sql dan seed
 # bersandi/UUID acak) di Postgres sekali pakai (Docker), tanpa menyentuh Supabase cloud:
 #   migrasi → seed demo (UUID acak) → verifikasi → seed_no_qris → wipe → migrasi ulang
-#   → seed minimal → verifikasi → livetest_seed → penghitungan baris.
+#   → seed minimal → verifikasi → penghitungan baris.
 # Stub Supabase lokal tidak punya pg_cron/audit log; langkah itu dilewati wipe (lihat berkasnya).
 # Image: rapatin-pg17-pgtap (ganti dengan PG_IMAGE).
 set -euo pipefail
@@ -90,11 +90,5 @@ verify minimal
 expect "hanya satu akun (admin)" "select count(*) from auth.users" 1
 expect "tak ada booking" "select count(*) from public.bookings" 0
 expect "tak ada tempat" "select count(*) from public.venues" 0
-
-echo "== livetest_seed"
-sed 's/__LIVETEST_PW__/livetest-pw-uji/g' supabase/livetest_seed.sql | psql >/dev/null
-expect "admin + 2 akun livetest" "select count(*) from auth.users" 3
-expect "satu venue livetest" "select count(*) from public.venues where name = 'LIVE-TEST Venue'" 1
-verify livetest
 
 echo "Reseed OK."
