@@ -1,8 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 import 'package:rapatin/admin/admin_store.dart';
-import 'package:rapatin/admin/admin_theme.dart';
 import 'package:rapatin/admin/pages/pengguna_page.dart';
 import 'package:rapatin/core/di/service_locator.dart';
 import 'package:rapatin/core/rincian_penalti.dart';
@@ -11,6 +9,8 @@ import 'package:rapatin/data/dummy/seed_data.dart';
 import 'package:rapatin/domain/booking.dart';
 import 'package:rapatin/domain/enums.dart';
 import 'package:rapatin/features/mitra/mitra_penalti_screen.dart';
+
+import '../helpers/screen_harness.dart';
 
 void main() {
   late String mitra;
@@ -39,32 +39,17 @@ void main() {
   }
 
   setUp(() {
-    setupLocator(deps: AppDependencies.dummy(latency: Duration.zero));
+    setupDummy();
     final db = deps.backend!;
     bid = Ids.of('booking', 7);
     mitra = db.venues[db.booking(bid).venueId]!.partnerId;
   });
 
-  Future<AdminStore> adminStore(WidgetTester t) async {
-    await deps.auth.signIn(email: 'admin@rapatin.id', password: 'rapatin-demo');
-    final store = AdminStore(deps.admin, segarkanTiap: null);
-    await t.runAsync(store.muat);
-    addTearDown(store.dispose);
-    t.view.physicalSize = const Size(1500, 1200);
-    t.view.devicePixelRatio = 1;
-    addTearDown(t.view.reset);
-    return store;
-  }
+  Future<AdminStore> adminStore(WidgetTester t) =>
+      bootAdmin(t, ukuran: const Size(1500, 1200));
 
-  Future<void> pumpAdmin(WidgetTester t, AdminStore store) => t.pumpWidget(
-    ChangeNotifierProvider.value(
-      value: store,
-      child: MaterialApp(
-        theme: AdminTheme.light(),
-        home: const Scaffold(body: PenggunaPage()),
-      ),
-    ),
-  );
+  Future<void> pumpAdmin(WidgetTester t, AdminStore store) =>
+      t.pumpWidget(adminApp(store, const PenggunaPage()));
 
   group('admin', () {
     testWidgets(
@@ -153,15 +138,10 @@ void main() {
   });
 
   group('mitra', () {
-    Future<void> masuk() => deps.auth.signIn(
-      email: deps.backend!.profiles[mitra]!.email,
-      password: 'rapatin-demo',
-    );
+    Future<void> masukSbgMitra() => masuk(deps.backend!.profiles[mitra]!.email);
 
     Future<void> tunggu(WidgetTester t) async {
-      await t.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
+      await tungguNyata(t);
       await t.pump();
     }
 
@@ -181,15 +161,13 @@ void main() {
         refundAmount: 90000,
         requestedAt: DateTime.now(),
       );
-      await masuk();
+      await masukSbgMitra();
       await t.pumpWidget(const MaterialApp(home: MitraPenaltiScreen()));
       await tunggu(t);
       expect(find.text('2 penalti'), findsOneWidget);
       expect(find.textContaining('Sisa 1 sebelum ditandai'), findsOneWidget);
       await t.tap(find.text('Mitra membatalkan booking yang sudah lunas'));
-      await t.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
+      await tungguNyata(t);
       await t.pumpAndSettle();
       expect(find.text('Detail penalti'), findsOneWidget);
       expect(find.text('Renovasi mendadak'), findsOneWidget);
@@ -198,7 +176,7 @@ void main() {
 
     testWidgets('kosong: tidak ada penalti', (t) async {
       isi(jumlah: 0);
-      await masuk();
+      await masukSbgMitra();
       await t.pumpWidget(const MaterialApp(home: MitraPenaltiScreen()));
       await tunggu(t);
       expect(find.text('Tidak ada penalti'), findsOneWidget);
@@ -215,7 +193,7 @@ void main() {
         reason: PenaltyReason.partnerCancel,
         createdAt: DateTime.now(),
       );
-      await masuk();
+      await masukSbgMitra();
       await t.pumpWidget(const MaterialApp(home: MitraPenaltiScreen()));
       await tunggu(t);
       expect(find.text('1 penalti'), findsOneWidget);
@@ -223,7 +201,7 @@ void main() {
 
     testWidgets('penalti baru muncul otomatis', (t) async {
       isi(jumlah: 0);
-      await masuk();
+      await masukSbgMitra();
       await t.pumpWidget(const MaterialApp(home: MitraPenaltiScreen()));
       await tunggu(t);
       expect(find.text('Tidak ada penalti'), findsOneWidget);
