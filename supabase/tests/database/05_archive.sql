@@ -24,7 +24,7 @@ select throws_ok(format($q$select tests.call(%L, $x$select public.archive_room(%
   'forbidden', 'mitra lain tidak bisa mengarsipkan ruang ini');
 select is(tests.dml(tests.partner(1), format($q$delete from public.rooms where id = %L$q$, tests.id(4,2))), 0,
   'hapus langsung ruang tidak berpengaruh');
-select lives_ok(format($q$select tests.call(%L, $x$insert into public.rooms (id, venue_id, name, capacity_min, capacity_max, hourly_rate) values (%L, %L, 'Ruang Uji', 2, 10, 25000)$x$)$q$,
+select lives_ok(format($q$select tests.call(%L, $x$insert into public.rooms (id, venue_id, name, capacity_min, capacity_max, hourly_rate, min_order_per_person) values (%L, %L, 'Ruang Uji', 2, 10, 25000, 10000)$x$)$q$,
   tests.partner(1), tests.id(4,99), tests.id(3,1)), 'mitra menambah ruang');
 select lives_ok(format($q$select tests.call(%L, $x$select public.archive_room(%L)$x$)$q$, tests.partner(1), tests.id(4,99)),
   'ruang tanpa booking bisa diarsipkan');
