@@ -7,26 +7,15 @@ import 'package:rapatin/core/di/service_locator.dart';
 import 'package:rapatin/core/theme/app_theme.dart';
 import 'package:rapatin/features/penyewa/penyewa_shell.dart';
 
-Future<GoRouter> _pump(WidgetTester t, {bool masuk = false}) async {
-  // Font uji lebih lebar dari font asli: abaikan overflow, fokus ke rute.
-  final lama = FlutterError.onError;
-  FlutterError.onError = (d) {
-    if (d.exceptionAsString().contains('overflowed')) return;
-    lama?.call(d);
-  };
-  addTearDown(() => FlutterError.onError = lama);
-  setupLocator(deps: AppDependencies.dummy(latency: Duration.zero));
-  if (masuk) {
-    await deps.auth.signIn(
-      email: 'penyewa1@rapatin.id',
-      password: 'rapatin-demo',
-    );
-  }
+import '../helpers/screen_harness.dart';
+
+Future<GoRouter> _pump(WidgetTester t, {bool masukSbgPenyewa = false}) async {
+  abaikanOverflow();
+  setupDummy();
+  if (masukSbgPenyewa) await masuk(kEmailPenyewa);
   final router = buildAppRouter();
   addTearDown(router.dispose);
-  t.view.physicalSize = const Size(430, 900);
-  t.view.devicePixelRatio = 1;
-  addTearDown(t.view.reset);
+  setLayar(t, 430, 900);
   await t.pumpWidget(
     MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
   );
@@ -50,7 +39,7 @@ void main() {
   });
 
   testWidgets('penyewa membuka /mitra → kembali ke beranda penyewa', (t) async {
-    final router = await _pump(t, masuk: true);
+    final router = await _pump(t, masukSbgPenyewa: true);
     router.go('/mitra/pendapatan');
     await t.pump();
     await t.pump();
@@ -59,7 +48,7 @@ void main() {
   });
 
   testWidgets('keluar saat di halaman privat → ke login', (t) async {
-    final router = await _pump(t, masuk: true);
+    final router = await _pump(t, masukSbgPenyewa: true);
     router.go('/bantuan?peran=penyewa');
     await t.pump();
     await deps.auth.signOut();
@@ -72,7 +61,7 @@ void main() {
   testWidgets('setelah keluar, tombol kembali di login membuka layar peran', (
     t,
   ) async {
-    final router = await _pump(t, masuk: true);
+    final router = await _pump(t, masukSbgPenyewa: true);
     router.go('/penyewa');
     await t.pump();
     await t.pump(const Duration(seconds: 1));
@@ -91,7 +80,7 @@ void main() {
   testWidgets(
     'ganti tab penyewa tercatat di URL dan state shell dipakai ulang',
     (t) async {
-      final router = await _pump(t, masuk: true);
+      final router = await _pump(t, masukSbgPenyewa: true);
       router.go('/penyewa');
       await t.pump();
       await t.pump(const Duration(seconds: 1));

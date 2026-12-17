@@ -6,6 +6,8 @@ import 'package:rapatin/data/supabase/supabase_auth_repository.dart';
 import 'package:rapatin/features/auth/auth_link_screens.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
+import '../helpers/screen_harness.dart';
+
 void main() {
   group('isAuthCallbackUri / klasifikasi galat', () {
     test('mengenali kode, token, dan galat di query maupun fragmen', () {
@@ -54,9 +56,7 @@ void main() {
   });
 
   group('InMemoryAuthRepository: alur tautan', () {
-    setUp(
-      () => setupLocator(deps: AppDependencies.dummy(latency: Duration.zero)),
-    );
+    setUp(setupDummy);
 
     test('recovery → setNewPassword → masuk dengan sandi baru', () async {
       await deps.auth.handleAuthLink(
@@ -102,9 +102,7 @@ void main() {
   });
 
   group('layar', () {
-    setUp(
-      () => setupLocator(deps: AppDependencies.dummy(latency: Duration.zero)),
-    );
+    setUp(setupDummy);
 
     testWidgets('AturSandi: validasi lalu simpan', (t) async {
       await deps.auth.handleAuthLink(

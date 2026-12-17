@@ -1,14 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 import 'package:rapatin/admin/admin_store.dart';
-import 'package:rapatin/admin/admin_theme.dart';
 import 'package:rapatin/admin/pages/beranda_page.dart';
 import 'package:rapatin/admin/pages/sengketa_page.dart';
 import 'package:rapatin/core/di/service_locator.dart';
 import 'package:rapatin/data/dummy/ids.dart';
 import 'package:rapatin/domain/booking.dart';
 import 'package:rapatin/domain/enums.dart';
+
+import '../helpers/screen_harness.dart';
 
 /// Sengketa yang sudah diputuskan (ganti rugi) tetap muncul di antrian admin
 /// selama ada bukti bayar yang belum diverifikasi atau ganti rugi menunggak.
@@ -17,7 +17,7 @@ void main() {
   late String did;
 
   setUp(() {
-    setupLocator(deps: AppDependencies.dummy(latency: Duration.zero));
+    setupDummy();
     bid = Ids.of('booking', 7);
     did = Ids.of('dispute', 97);
   });
@@ -55,24 +55,10 @@ void main() {
     );
   }
 
-  Future<AdminStore> adminStore(WidgetTester t) async {
-    await deps.auth.signIn(email: 'admin@rapatin.id', password: 'rapatin-demo');
-    final store = AdminStore(deps.admin, segarkanTiap: null);
-    await t.runAsync(store.muat);
-    addTearDown(store.dispose);
-    t.view.physicalSize = const Size(1600, 1400);
-    t.view.devicePixelRatio = 1;
-    addTearDown(t.view.reset);
-    return store;
-  }
+  Future<AdminStore> adminStore(WidgetTester t) =>
+      bootAdmin(t, ukuran: const Size(1600, 1400));
 
-  Widget app(AdminStore s, Widget halaman) => ChangeNotifierProvider.value(
-    value: s,
-    child: MaterialApp(
-      theme: AdminTheme.light(),
-      home: Scaffold(body: halaman),
-    ),
-  );
+  final app = adminApp;
 
   testWidgets(
     'bukti ganti rugi menunggu masuk antrian walau sengketa selesai',

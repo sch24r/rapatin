@@ -3,14 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rapatin/core/di/service_locator.dart';
 import 'package:rapatin/features/shared/ulasan.dart';
 
+import '../helpers/screen_harness.dart';
+
 /// Bukti layar ulasan benar-benar tampil (bukan hanya kode yang terpasang).
 void main() {
-  setUp(() {
-    setupLocator(deps: AppDependencies.dummy(latency: Duration.zero));
-  });
+  setUp(setupDummy);
 
   Future<String> venueDenganUlasan(String email) async {
-    await deps.auth.signIn(email: email, password: 'rapatin-demo');
+    await masuk(email);
     final semua = await deps.venues.listVerified();
     for (final v in semua) {
       final r = await deps.venues.reviews(v.id);
@@ -25,13 +25,9 @@ void main() {
     t,
   ) async {
     late String id;
-    await t.runAsync(
-      () async => id = await venueDenganUlasan('penyewa1@rapatin.id'),
-    );
+    await t.runAsync(() async => id = await venueDenganUlasan(kEmailPenyewa));
     await t.pumpWidget(MaterialApp(home: UlasanTempatScreen(venueId: id)));
-    await t.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
-    );
+    await tungguNyata(t);
     await t.pump();
     expect(find.text('Ulasan'), findsOneWidget);
     expect(find.textContaining('Tempatnya nyaman'), findsOneWidget);
@@ -46,7 +42,7 @@ void main() {
   testWidgets('mitra melihat tombol Balas dan Laporkan', (t) async {
     late String id;
     await t.runAsync(() async {
-      id = await venueDenganUlasan('penyewa1@rapatin.id');
+      id = await venueDenganUlasan(kEmailPenyewa);
       await deps.auth.signOut();
       final pemilik = (await deps.venues.byId(id)).partnerId;
       final email = {
@@ -55,7 +51,7 @@ void main() {
         'mitra3@rapatin.id',
       };
       for (final e in email) {
-        await deps.auth.signIn(email: e, password: 'rapatin-demo');
+        await masuk(e);
         if (deps.auth.currentUser!.id == pemilik) break;
         await deps.auth.signOut();
       }
@@ -63,9 +59,7 @@ void main() {
     await t.pumpWidget(
       MaterialApp(home: UlasanTempatScreen(venueId: id, bisaBalas: true)),
     );
-    await t.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
-    );
+    await tungguNyata(t);
     await t.pump();
     expect(find.text('Laporkan'), findsWidgets);
     expect(find.textContaining('balasan', findRichText: true), findsWidgets);
@@ -75,9 +69,7 @@ void main() {
     t,
   ) async {
     late String id;
-    await t.runAsync(
-      () async => id = await venueDenganUlasan('penyewa1@rapatin.id'),
-    );
+    await t.runAsync(() async => id = await venueDenganUlasan(kEmailPenyewa));
     final v = await t.runAsync(() => deps.venues.byId(id));
     await t.pumpWidget(
       MaterialApp(
@@ -86,9 +78,7 @@ void main() {
         ),
       ),
     );
-    await t.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
-    );
+    await tungguNyata(t);
     await t.pump();
     expect(find.text('Ulasan panitia'), findsOneWidget);
     expect(find.text('Lihat semua'), findsOneWidget);
