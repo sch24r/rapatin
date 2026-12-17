@@ -7,7 +7,10 @@ abstract final class BookingPolicy {
 
   /// Sewa ruang per jam dan gross booking minimal. Biaya mitra pada payout
   /// dibatasi sebesar gross, jadi payout tak pernah negatif.
-  static const minRoomRate = 10000;
+  static const minRoomRate = 20000;
+
+  /// Minimum order per orang yang boleh ditetapkan mitra pada sebuah ruang.
+  static const minOrderPerPerson = 10000;
 
   // Slot
   static const slotMinutes = 30;

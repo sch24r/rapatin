@@ -29,7 +29,7 @@ class FilterPencarian {
     this.fasilitas = const {},
   });
 
-  static const batasBawahOrder = BookingPolicy.minRoomRate;
+  static const batasBawahOrder = BookingPolicy.minOrderPerPerson;
   static const batasAtasOrder = 60000;
 
   /// Minimal 2 jam rapat harus muat di dalam jam buka tempat.

@@ -472,6 +472,13 @@ class InMemoryVenueRepository implements VenueRepository {
         r.hourlyRate < BookingPolicy.minRoomRate) {
       throw RuleViolation.code('min_rate');
     }
+    final lamaOrder = has
+        ? v.rooms.firstWhere((x) => x.id == id).minOrderPerPerson
+        : null;
+    if ((lamaOrder == null || lamaOrder != r.minOrderPerPerson) &&
+        r.minOrderPerPerson < BookingPolicy.minOrderPerPerson) {
+      throw RuleViolation.code('min_order');
+    }
     final saved = await _persist(
       v.copyWith(
         rooms: has

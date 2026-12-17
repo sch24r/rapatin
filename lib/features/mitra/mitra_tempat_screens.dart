@@ -895,6 +895,10 @@ class _EditRuangScreenState extends State<EditRuangScreen> {
     } else if (sewa < BookingPolicy.minRoomRate &&
         sewa != widget.room?.hourlyRate) {
       pesan = 'Sewa per jam minimal ${rupiah(BookingPolicy.minRoomRate)}.';
+    } else if (minimum < BookingPolicy.minOrderPerPerson &&
+        minimum != widget.room?.minOrderPerPerson) {
+      pesan =
+          'Minimum order per orang minimal ${rupiah(BookingPolicy.minOrderPerPerson)}.';
     }
     if (pesan != null) {
       showToast(context, pesan);
