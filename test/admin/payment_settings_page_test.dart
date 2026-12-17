@@ -1,38 +1,26 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:provider/provider.dart';
 import 'package:rapatin/admin/admin_store.dart';
-import 'package:rapatin/admin/admin_theme.dart';
 import 'package:rapatin/admin/pages/payment_settings_page.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:rapatin/core/di/service_locator.dart';
-import 'package:rapatin/core/qris/qris_codec.dart';
 import 'package:rapatin/data/dummy/seed_data.dart';
+
+import '../helpers/qris_fixture.dart';
+import '../helpers/screen_harness.dart';
 
 void main() {
   Future<void> boot({required bool withQris}) async {
-    setupLocator(
-      deps: AppDependencies.dummy(withQris: withQris, latency: Duration.zero),
-    );
-    await deps.auth.signIn(email: 'admin@rapatin.id', password: 'rapatin-demo');
+    setupDummy(withQris: withQris);
+    await masuk(kEmailAdmin);
   }
 
   Future<void> pump(WidgetTester t) async {
-    t.view.physicalSize = const Size(1400, 1600);
-    t.view.devicePixelRatio = 1;
-    addTearDown(t.view.reset);
+    setLayar(t, 1400, 1600);
     final store = AdminStore(deps.admin, segarkanTiap: null);
     await store.muat();
     addTearDown(store.dispose);
-    await t.pumpWidget(
-      ChangeNotifierProvider.value(
-        value: store,
-        child: MaterialApp(
-          theme: AdminTheme.light(),
-          home: const Scaffold(body: PaymentSettingsPage()),
-        ),
-      ),
-    );
+    await t.pumpWidget(adminApp(store, const PaymentSettingsPage()));
     await t.pumpAndSettle();
   }
 
@@ -90,31 +78,6 @@ void main() {
     await t.pumpAndSettle();
     expect((await deps.settings.paymentSettings()).hasQris, isFalse);
   });
-
-  /// QRIS statis valid dengan merchant lain (bukan QRIS seed).
-  String qrisLain() {
-    final body = [
-      const Tlv('00', '01'),
-      const Tlv('01', '11'),
-      Tlv(
-        '51',
-        [
-          const Tlv('00', 'ID.CO.QRIS.WWW'),
-          const Tlv('02', 'ID2026099999999'),
-          const Tlv('03', 'UMI'),
-        ].map((t) => t.encode()).join(),
-      ),
-      const Tlv('52', '5812'),
-      const Tlv('53', '360'),
-      const Tlv('58', 'ID'),
-      const Tlv('59', 'WARUNG BARU'),
-      const Tlv('60', 'JAKARTA'),
-      const Tlv('61', '10110'),
-      const Tlv('62', '0703A01'),
-    ].map((t) => t.encode()).join();
-    final withTag = '${body}6304';
-    return '$withTag${QrisCodec.crc16(withTag)}';
-  }
 
   testWidgets('kandidat QRIS menggantikan pratinjau sebelum disimpan', (
     t,
