@@ -15,12 +15,16 @@ void main() {
 
   int terakhir(RegExp re) => int.parse(re.allMatches(sql).last.group(1)!);
 
-  test('Rp10.000 minimum sewa/order sama di SQL dan Dart', () {
-    final di = terakhir(
-      RegExp(r'min_room_rate integer not null default (\d+)'),
+  test('minimum sewa (Rp20.000) dan order per orang (Rp10.000) sama di SQL dan Dart', () {
+    final sewa = terakhir(
+      RegExp(r'min_room_rate (?:integer not null default|set default) (\d+)'),
     );
-    expect(BookingPolicy.minRoomRate, di);
-    expect(FilterPencarian.batasBawahOrder, di);
+    final order = terakhir(
+      RegExp(r'min_order_per_person integer not null default (\d+)'),
+    );
+    expect(BookingPolicy.minRoomRate, sewa);
+    expect(BookingPolicy.minOrderPerPerson, order);
+    expect(FilterPencarian.batasBawahOrder, order);
   });
 
   test('batas ganti rugi sama di SQL dan Dart', () {
