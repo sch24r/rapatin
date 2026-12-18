@@ -2,14 +2,14 @@
 
 Proyek Mobile Technology 2026.
 
-| No | NIM        | Nama                              |
-|----|------------|-----------------------------------|
-| 1  | 5051241027 | Alden Bintang Rafazha             |
-| 2  | 5051241016 | Ahmad Ikhsan Maulana              |
-| 3  | 5051241025 | Marchelo Putra Ramadhan           |
-| 4  | 5051241012 | Muhammad Aprilivaldy Mardiansyah  |
-| 5  | 5051241034 | Muh Nugraha Yubi Agfarizky        |
-| 6  | 5051241017 | Dimas Fanza Saputra               |
+| No | NRP        | Nama                             | GitHub             |
+|:--:|:----------:|:---------------------------------| :----------------- |
+| 1  | 5051241027 | Alden Bintang Rafazha            | Aldemor7           |
+| 2  | 5051241016 | Ahmad Ikhsan Maulana             | AhmadIkhsanMaulana |
+| 3  | 5051241025 | Marchelo Putra Ramadhan          | sch24r             |
+| 4  | 5051241012 | Muhammad Aprilivaldy Mardiansyah | aprilivaldy        |
+| 5  | 5051241034 | Muh Nugraha Yubi Agfarizky       | Hugoagfarizky      |
+| 6  | 5051241017 | Dimas Fanza Saputra              | dimasfanzasaputra  |
 
 # Dokumentasi QA
 
