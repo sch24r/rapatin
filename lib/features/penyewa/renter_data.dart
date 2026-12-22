@@ -88,8 +88,10 @@ class RenterData extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Catat pencarian yang dijalankan penyewa; kriteria sama tidak digandakan.
+  /// Catat pencarian yang dijalankan penyewa; kriteria sama tidak digandakan
+  /// dan pencarian tanpa orang/tanggal/jam tidak dicatat.
   void addRecentSearch(FilterPencarian f) {
+    if (f.orang == null && f.tanggal == null && f.waktu == null) return;
     bool sama(FilterPencarian o) =>
         o.orang == f.orang && o.tanggal == f.tanggal && o.waktu == f.waktu;
     recentSearches.value = [

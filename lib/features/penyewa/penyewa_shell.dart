@@ -51,9 +51,8 @@ class _PenyewaShellState extends State<PenyewaShell> {
   late int _tab = widget.initialTab;
 
   /// Kriteria pencarian yang dipakai bersama oleh Beranda dan Cari.
-  final _filter = ValueNotifier<FilterPencarian>(
-    FilterPencarian.awal(appNow()),
-  );
+  /// Awalnya tanpa filter, supaya semua tempat terlihat.
+  final _filter = ValueNotifier<FilterPencarian>(const FilterPencarian());
 
   /// Chip cepat di tab Cari (Semua / Promo / …), dibagi dengan Beranda.
   final _chip = ValueNotifier<String>('Semua');
@@ -314,7 +313,9 @@ class BerandaTab extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SectionHeader(
-                      title: 'Muat untuk ${f.orang} orang',
+                      title: f.orang == null
+                          ? 'Semua tempat'
+                          : 'Muat untuk ${f.orang} orang',
                       action: 'Cari',
                       onAction: onCari,
                     ),
@@ -346,11 +347,12 @@ class BerandaTab extends StatelessWidget {
   }
 }
 
-/// Ruang aktif terkecil yang muat untuk [orang], atau null.
-Room? ruangPas(Venue v, int orang) {
+/// Ruang aktif terkecil yang muat untuk [orang] (null = berapa pun), atau null.
+Room? ruangPas(Venue v, int? orang) {
   Room? pas;
   for (final r in v.rooms) {
-    if (!r.isActive || orang < r.capacityMin || orang > r.capacityMax) {
+    if (!r.isActive) continue;
+    if (orang != null && (orang < r.capacityMin || orang > r.capacityMax)) {
       continue;
     }
     if (pas == null || r.capacityMax < pas.capacityMax) pas = r;
@@ -486,8 +488,9 @@ class _FieldTile extends StatelessWidget {
   }
 }
 
-Future<DateTime?> _pilihTanggal(BuildContext context, DateTime awal) {
+Future<DateTime?> _pilihTanggal(BuildContext context, DateTime? dipilih) {
   final hariIni = DateUtils.dateOnly(appNow());
+  final awal = dipilih ?? hariIni;
   return pickDate(
     context,
     initial: awal,
@@ -497,6 +500,25 @@ Future<DateTime?> _pilihTanggal(BuildContext context, DateTime awal) {
 }
 
 String _labelJam(WaktuRapat? w) => w == null ? 'Semua jam' : w.rentang;
+String _labelOrang(int? n) => n == null ? 'Berapa pun' : '$n orang';
+String _labelTanggal(DateTime? t) =>
+    t == null ? 'Kapan saja' : tanggalPendek(t);
+
+/// Ujung atas slider berarti tanpa batas atas, mis. "Rp30rb–Rp60rb+".
+String _labelBudget(FilterPencarian f) {
+  if (!f.budgetDibatasi) return 'Semua harga';
+  final plus = f.minOrderMaks >= FilterPencarian.batasAtasOrder ? '+' : '';
+  return '${rupiahShort(f.minOrderMin)}–${rupiahShort(f.minOrderMaks)}$plus';
+}
+
+/// Ringkasan hasil, mis. "5 tempat · 25 orang · Semua jam"; hanya kriteria
+/// yang aktif yang disebut.
+String _ringkasan(int jumlah, FilterPencarian f) => [
+  '$jumlah tempat',
+  if (f.orang != null) _labelOrang(f.orang),
+  if (f.tanggal != null) _labelTanggal(f.tanggal),
+  if (f.waktu != null) _labelJam(f.waktu),
+].join(' · ');
 
 class _QuickSearchCard extends StatelessWidget {
   const _QuickSearchCard({required this.filter, required this.onCari});
@@ -505,9 +527,16 @@ class _QuickSearchCard extends StatelessWidget {
 
   /// Label chip pencarian terakhir, mis. "25 orang · Sen 19.00".
   static String _label(FilterPencarian f) {
+    final t = f.tanggal;
     final w = f.waktu;
-    final jamTeks = w == null ? 'Semua jam' : jam(w.mulai);
-    return '${f.orang} orang · ${namaHari[f.tanggal.weekday - 1]} $jamTeks';
+    final waktu = [
+      if (t != null) namaHari[t.weekday - 1],
+      if (w != null) jam(w.mulai),
+    ].join(' ');
+    return [
+      if (f.orang != null) _labelOrang(f.orang),
+      if (waktu.isNotEmpty) waktu,
+    ].join(' · ');
   }
 
   @override
@@ -523,7 +552,7 @@ class _QuickSearchCard extends StatelessWidget {
             _FieldTile(
               icon: LucideIcons300.users,
               label: 'Jumlah orang',
-              value: '${f.orang} orang',
+              value: _labelOrang(f.orang),
               onTap: () => _showFilterSheet(context, filter),
             ),
             const SizedBox(height: Gap.x8),
@@ -533,7 +562,7 @@ class _QuickSearchCard extends StatelessWidget {
                   child: _FieldTile(
                     icon: LucideIcons300.calendar,
                     label: 'Tanggal',
-                    value: tanggalPendek(f.tanggal),
+                    value: _labelTanggal(f.tanggal),
                     onTap: () async {
                       final d = await _pilihTanggal(context, f.tanggal);
                       if (d != null) {
@@ -673,7 +702,7 @@ class _CariTabState extends State<CariTab> {
       _q.clear();
       _chip = 'Semua';
     });
-    widget.filter.value = FilterPencarian.awal(appNow());
+    widget.filter.value = const FilterPencarian();
   }
 
   @override
@@ -686,7 +715,7 @@ class _CariTabState extends State<CariTab> {
 
   Widget _build(BuildContext context, FilterPencarian f) {
     final hasil = _hasil(f);
-    final tambahan = f.jumlahTambahan;
+    final aktif = f.jumlahAktif;
     return SafeArea(
       bottom: false,
       child: Column(
@@ -729,14 +758,12 @@ class _CariTabState extends State<CariTab> {
                 ),
                 const SizedBox(width: Gap.x8),
                 Badge(
-                  isLabelVisible: tambahan > 0,
-                  label: Text('$tambahan'),
+                  isLabelVisible: aktif > 0,
+                  label: Text('$aktif'),
                   backgroundColor: AppColors.accent,
                   textColor: AppColors.text,
                   child: IconButton.filled(
-                    tooltip: tambahan > 0
-                        ? 'Filter · $tambahan aktif'
-                        : 'Filter',
+                    tooltip: aktif > 0 ? 'Filter · $aktif aktif' : 'Filter',
                     onPressed: () => _showFilterSheet(context, widget.filter),
                     style: IconButton.styleFrom(
                       backgroundColor: AppColors.primary,
@@ -776,19 +803,35 @@ class _CariTabState extends State<CariTab> {
               ],
             ),
           ),
-          InkWell(
-            onTap: () => _showFilterSheet(context, widget.filter),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Gap.x16,
-                Gap.x12,
-                Gap.x16,
-                Gap.x8,
-              ),
-              child: Text(
-                '${hasil.length} tempat · ${f.orang} orang · ${tanggalPendek(f.tanggal)} · ${_labelJam(f.waktu)}',
-                style: AppText.caption.copyWith(fontSize: 13),
-              ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Row(
+              children: [
+                Expanded(
+                  child: InkWell(
+                    onTap: () => _showFilterSheet(context, widget.filter),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: Gap.x16,
+                        vertical: Gap.x8,
+                      ),
+                      child: Text(
+                        _ringkasan(hasil.length, f),
+                        style: AppText.caption.copyWith(fontSize: 13),
+                      ),
+                    ),
+                  ),
+                ),
+                if (aktif > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(right: Gap.x8),
+                    child: TextButton(
+                      onPressed: () =>
+                          widget.filter.value = const FilterPencarian(),
+                      child: const Text('Hapus filter'),
+                    ),
+                  ),
+              ],
             ),
           ),
           Expanded(
@@ -852,6 +895,9 @@ class _FilterSheet extends StatefulWidget {
 }
 
 class _FilterSheetState extends State<_FilterSheet> {
+  /// Angka awal saat penyewa mulai menentukan jumlah orang.
+  static const _orangAwal = 25;
+
   late FilterPencarian _f = widget.awal;
 
   void _ubah(FilterPencarian f) => setState(() => _f = f);
@@ -891,26 +937,57 @@ class _FilterSheetState extends State<_FilterSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  Text('Jumlah orang', style: AppText.h3),
+                  const SizedBox(height: Gap.x8),
+                  Wrap(
+                    spacing: Gap.x8,
+                    runSpacing: Gap.x8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Expanded(child: Text('Jumlah orang', style: AppText.h3)),
-                      QtyStepper(
-                        value: _f.orang,
-                        suffix: '',
-                        onChanged: (v) => _ubah(_f.copyWith(orang: v)),
+                      PillChip(
+                        label: _labelOrang(null),
+                        selected: _f.orang == null,
+                        onTap: () => _ubah(_f.copyWith(hapusOrang: true)),
                       ),
+                      if (_f.orang case final n?)
+                        QtyStepper(
+                          value: n,
+                          suffix: '',
+                          onChanged: (v) => _ubah(_f.copyWith(orang: v)),
+                        )
+                      else
+                        PillChip(
+                          label: 'Tentukan jumlah',
+                          onTap: () => _ubah(_f.copyWith(orang: _orangAwal)),
+                        ),
                     ],
                   ),
                   const SizedBox(height: Gap.x20),
                   Text('Tanggal', style: AppText.h3),
                   const SizedBox(height: Gap.x8),
-                  _FieldTile(
-                    icon: LucideIcons300.calendar,
-                    value: tanggalPendek(_f.tanggal),
-                    onTap: () async {
-                      final d = await _pilihTanggal(context, _f.tanggal);
-                      if (d != null && mounted) _ubah(_f.copyWith(tanggal: d));
-                    },
+                  Wrap(
+                    spacing: Gap.x8,
+                    runSpacing: Gap.x8,
+                    children: [
+                      PillChip(
+                        label: _labelTanggal(null),
+                        selected: _f.tanggal == null,
+                        onTap: () => _ubah(_f.copyWith(hapusTanggal: true)),
+                      ),
+                      PillChip(
+                        label: _f.tanggal == null
+                            ? 'Pilih tanggal'
+                            : _labelTanggal(_f.tanggal),
+                        icon: LucideIcons300.calendar,
+                        selected: _f.tanggal != null,
+                        onTap: () async {
+                          final d = await _pilihTanggal(context, _f.tanggal);
+                          if (d != null && mounted) {
+                            _ubah(_f.copyWith(tanggal: d));
+                          }
+                        },
+                      ),
+                    ],
                   ),
                   const SizedBox(height: Gap.x20),
                   Text('Jam', style: AppText.h3),
@@ -946,7 +1023,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                         child: Text('Min. order per orang', style: AppText.h3),
                       ),
                       Text(
-                        '${rupiahShort(_f.minOrderMin)}–${rupiahShort(_f.minOrderMaks)}',
+                        _labelBudget(_f),
                         style: AppText.bodyMedium.semi.tint(AppColors.primary),
                       ),
                     ],
@@ -1012,7 +1089,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                   children: [
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: () => _ubah(FilterPencarian.awal(appNow())),
+                        onPressed: () => _ubah(const FilterPencarian()),
                         child: const Text('Reset'),
                       ),
                     ),

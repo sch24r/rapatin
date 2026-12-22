@@ -18,11 +18,12 @@ enum WaktuRapat {
       '${mulai.toString().padLeft(2, '0')}.00–${selesai.toString().padLeft(2, '0')}.00';
 }
 
-/// Kriteria pencarian tempat rapat milik Penyewa.
+/// Kriteria pencarian tempat rapat milik Penyewa. Semua kriteria opsional:
+/// `FilterPencarian()` tanpa isi menampilkan seluruh tempat.
 class FilterPencarian {
   const FilterPencarian({
-    required this.orang,
-    required this.tanggal,
+    this.orang,
+    this.tanggal,
     this.waktu,
     this.minOrderMin = batasBawahOrder,
     this.minOrderMaks = batasAtasOrder,
@@ -35,8 +36,11 @@ class FilterPencarian {
   /// Minimal 2 jam rapat harus muat di dalam jam buka tempat.
   static const minimalJam = 2;
 
-  final int orang;
-  final DateTime tanggal;
+  /// `null` berarti berapa pun jumlah orangnya.
+  final int? orang;
+
+  /// `null` berarti tanggal kapan saja.
+  final DateTime? tanggal;
 
   /// `null` berarti semua jam.
   final WaktuRapat? waktu;
@@ -44,30 +48,30 @@ class FilterPencarian {
   final int minOrderMaks;
   final Set<Facility> fasilitas;
 
-  /// Filter awal: 3 hari dari [now], 25 orang, malam.
-  factory FilterPencarian.awal(DateTime now) => FilterPencarian(
-    orang: 25,
-    tanggal: DateTime(now.year, now.month, now.day + 3),
-    waktu: WaktuRapat.malam,
-  );
-
   bool get budgetDibatasi =>
       minOrderMin > batasBawahOrder || minOrderMaks < batasAtasOrder;
 
-  /// Jumlah filter di luar orang/tanggal/jam, untuk badge tombol Filter.
-  int get jumlahTambahan => fasilitas.length + (budgetDibatasi ? 1 : 0);
+  /// Jumlah filter yang sedang menyaring hasil, untuk badge tombol Filter.
+  int get jumlahAktif =>
+      (orang == null ? 0 : 1) +
+      (tanggal == null ? 0 : 1) +
+      (waktu == null ? 0 : 1) +
+      (budgetDibatasi ? 1 : 0) +
+      fasilitas.length;
 
   FilterPencarian copyWith({
     int? orang,
+    bool hapusOrang = false,
     DateTime? tanggal,
+    bool hapusTanggal = false,
     WaktuRapat? waktu,
     bool hapusWaktu = false,
     int? minOrderMin,
     int? minOrderMaks,
     Set<Facility>? fasilitas,
   }) => FilterPencarian(
-    orang: orang ?? this.orang,
-    tanggal: tanggal ?? this.tanggal,
+    orang: hapusOrang ? null : (orang ?? this.orang),
+    tanggal: hapusTanggal ? null : (tanggal ?? this.tanggal),
     waktu: hapusWaktu ? null : (waktu ?? this.waktu),
     minOrderMin: minOrderMin ?? this.minOrderMin,
     minOrderMaks: minOrderMaks ?? this.minOrderMaks,
@@ -75,15 +79,20 @@ class FilterPencarian {
   );
 
   /// Ruang yang muat untuk [orang] dan min. order-nya masuk budget.
-  bool _ruangCocok(Room r) =>
-      r.isActive &&
-      orang >= r.capacityMin &&
-      orang <= r.capacityMax &&
-      r.minOrderPerPerson >= minOrderMin &&
-      r.minOrderPerPerson <= minOrderMaks;
+  /// Ujung slider budget berarti tanpa batas, jadi ruang di luar rentang
+  /// slider tetap tampil selama budget tidak dibatasi.
+  bool _ruangCocok(Room r) {
+    final n = orang;
+    return r.isActive &&
+        (n == null || (n >= r.capacityMin && n <= r.capacityMax)) &&
+        (minOrderMin <= batasBawahOrder ||
+            r.minOrderPerPerson >= minOrderMin) &&
+        (minOrderMaks >= batasAtasOrder || r.minOrderPerPerson <= minOrderMaks);
+  }
 
   bool _buka(Venue v) {
-    if (v.closedWeekdays.contains(tanggal.weekday)) return false;
+    final t = tanggal;
+    if (t != null && v.closedWeekdays.contains(t.weekday)) return false;
     final w = waktu;
     if (w == null) return true;
     final bukaJam = v.openMinute / 60;

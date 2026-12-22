@@ -88,7 +88,7 @@ void main() {
   group('pencarian terakhir', () {
     test('dibatasi 3, terbaru dulu, tanpa duplikat', () async {
       await masuk('penyewa1@rapatin.id');
-      final base = FilterPencarian.awal(appNow());
+      const base = FilterPencarian();
       renterData.recentSearches.value = const [];
       for (final o in [10, 20, 30, 20, 40]) {
         renterData.addRecentSearch(base.copyWith(orang: o));
@@ -102,7 +102,8 @@ void main() {
 
     test('dikosongkan saat akun ganti', () async {
       await masuk('penyewa1@rapatin.id');
-      renterData.addRecentSearch(FilterPencarian.awal(appNow()));
+      renterData.addRecentSearch(const FilterPencarian(orang: 25));
+      expect(renterData.recentSearches.value, hasLength(1));
       await d.auth.signOut();
       expect(renterData.recentSearches.value, isEmpty);
     });
