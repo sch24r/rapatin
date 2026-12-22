@@ -504,11 +504,14 @@ String _labelOrang(int? n) => n == null ? 'Berapa pun' : '$n orang';
 String _labelTanggal(DateTime? t) =>
     t == null ? 'Kapan saja' : tanggalPendek(t);
 
-/// Ujung atas slider berarti tanpa batas atas, mis. "Rp30rb–Rp60rb+".
+/// Ujung atas slider berarti tanpa batas atas, mis. "Rp30rb–Rp50rb+".
 String _labelBudget(FilterPencarian f) {
   if (!f.budgetDibatasi) return 'Semua harga';
   final plus = f.minOrderMaks >= FilterPencarian.batasAtasOrder ? '+' : '';
-  return '${rupiahShort(f.minOrderMin)}–${rupiahShort(f.minOrderMaks)}$plus';
+  final maks = '${rupiahShort(f.minOrderMaks)}$plus';
+  return f.minOrderMin == f.minOrderMaks
+      ? maks
+      : '${rupiahShort(f.minOrderMin)}–$maks';
 }
 
 /// Ringkasan hasil, mis. "5 tempat · 25 orang · Semua jam"; hanya kriteria
@@ -1035,7 +1038,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                     ),
                     min: FilterPencarian.batasBawahOrder.toDouble(),
                     max: FilterPencarian.batasAtasOrder.toDouble(),
-                    divisions: 10,
+                    divisions: 8,
                     activeColor: AppColors.primary,
                     inactiveColor: AppColors.primarySoft,
                     onChanged: (v) => _ubah(

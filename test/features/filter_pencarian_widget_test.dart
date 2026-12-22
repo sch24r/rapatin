@@ -83,4 +83,22 @@ void main() {
     expect(filter.value.jumlahAktif, 0);
     expect(find.text('$total tempat'), findsOneWidget);
   });
+
+  testWidgets('label budget: min sama dengan maks cukup sekali', (t) async {
+    await muat(t);
+    await bukaCari(
+      t,
+      const FilterPencarian(minOrderMin: 30000, minOrderMaks: 30000),
+    );
+    await t.tap(find.byTooltip('Filter · 1 aktif'));
+    await t.pumpAndSettle();
+    expect(find.text('Rp30rb'), findsOneWidget);
+
+    final atas = FilterPencarian.batasAtasOrder.toDouble();
+    t.widget<RangeSlider>(find.byType(RangeSlider)).onChanged!(
+      RangeValues(atas, atas),
+    );
+    await t.pump();
+    expect(find.text('Rp50rb+'), findsOneWidget);
+  });
 }

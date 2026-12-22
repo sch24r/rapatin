@@ -6,7 +6,7 @@ import '../domain/venue.dart';
 enum WaktuRapat {
   pagi('Pagi', 8, 11),
   siang('Siang', 11, 14),
-  sore('Sore · promo', 14, 17),
+  sore('Sore', 14, 17),
   malam('Malam', 18, 21);
 
   const WaktuRapat(this.label, this.mulai, this.selesai);
@@ -31,7 +31,7 @@ class FilterPencarian {
   });
 
   static const batasBawahOrder = BookingPolicy.minOrderPerPerson;
-  static const batasAtasOrder = 60000;
+  static const batasAtasOrder = 50000;
 
   /// Minimal 2 jam rapat harus muat di dalam jam buka tempat.
   static const minimalJam = 2;
