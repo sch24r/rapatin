@@ -27,6 +27,7 @@ import '../features/penyewa/edit_profil_screen.dart';
 import '../features/mitra/mitra_laporan_saya_screen.dart';
 import '../features/mitra/mitra_penalti_screen.dart';
 import '../features/penyewa/peringatan_screen.dart';
+import '../features/penyewa/voucher_screen.dart';
 import '../features/penyewa/kuitansi_screen.dart';
 import '../features/penyewa/payment_screens.dart';
 import '../features/penyewa/penyewa_shell.dart';
@@ -88,6 +89,7 @@ abstract final class Routes {
   static const mitraUlasan = '/mitra/ulasan';
   static const editProfil = '/akun/edit';
   static const peringatan = '/akun/peringatan';
+  static const voucher = '/akun/voucher';
 
   /// Argumen: [Peran].
   static const bantuan = '/bantuan';
@@ -519,6 +521,7 @@ GoRouter buildAppRouter({Listenable? refresh}) => GoRouter(
       path: Routes.editProfil,
       builder: (_, _) => const EditProfilScreen(),
     ),
+    GoRoute(path: Routes.voucher, builder: (_, _) => const VoucherScreen()),
     GoRoute(
       path: Routes.peringatan,
       builder: (_, _) => const PeringatanScreen(),

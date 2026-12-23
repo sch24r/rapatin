@@ -11,6 +11,7 @@ import '../../domain/bank_account.dart';
 import '../../domain/booking.dart';
 import '../../domain/enums.dart';
 import '../../domain/venue.dart';
+import '../../domain/voucher.dart';
 import '../repositories/repositories.dart';
 import 'in_memory_backend.dart';
 import 'ids.dart';
@@ -741,6 +742,7 @@ class InMemoryBookingRepository implements BookingRepository {
       guestCount: n.guestCount,
       eventName: n.eventName,
       notes: n.notes,
+      voucherId: n.voucherId,
       acceptedVenueRules: n.acceptedVenueRules,
     );
     return _view(b.id);
@@ -1085,6 +1087,16 @@ class InMemoryAdminRepository implements AdminRepository {
   String get _admin => _uid(_auth);
 
   @override
+  Future<void> saveVoucher(Voucher v) async => _db.saveVoucher(_admin, v);
+
+  @override
+  Future<void> setVoucherActive(String id, bool active) async =>
+      _db.setVoucherActive(_admin, id, active);
+
+  @override
+  Future<void> deleteVoucher(String id) async => _db.deleteVoucher(_admin, id);
+
+  @override
   Future<AdminSnapshot> load() async {
     _db.tick();
     final role = UserRole.admin;
@@ -1110,6 +1122,11 @@ class InMemoryAdminRepository implements AdminRepository {
       threads: _db.supportThreads.values.toList(),
       renterWarnings: _db.renterWarnings.values.toList(),
       partnerPenalties: _db.penalties.values.toList(),
+      vouchers: _db.vouchers.values.toList().reversed.toList(),
+      voucherClaims: [
+        for (final e in _db.voucherClaims.entries)
+          (voucherId: e.key.$1, userId: e.key.$2, claimedAt: e.value),
+      ],
       partners: {
         for (final p in _db.profiles.values)
           if (p.role == UserRole.partner) p.id: p,
@@ -1390,4 +1407,19 @@ class InMemoryAdminRepository implements AdminRepository {
   @override
   Future<void> markThreadRead(String threadId) async =>
       _db.markThreadRead(threadId);
+}
+
+class InMemoryVoucherRepository implements VoucherRepository {
+  InMemoryVoucherRepository(this._db, this._auth);
+  final InMemoryBackend _db;
+  final InMemoryAuthRepository _auth;
+
+  @override
+  Stream<void> get changes => _db.changes;
+
+  @override
+  Future<List<VoucherClaim>> mine() async => _db.vouchersOf(_uid(_auth));
+
+  @override
+  Future<void> claim(String code) async => _db.claimVoucher(_uid(_auth), code);
 }

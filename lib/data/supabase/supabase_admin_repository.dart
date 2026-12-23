@@ -5,6 +5,7 @@ import '../../domain/account.dart';
 import '../../domain/bank_account.dart';
 import '../../domain/booking.dart';
 import '../../domain/enums.dart';
+import '../../domain/voucher.dart';
 import '../repositories/repositories.dart';
 import 'mappers.dart';
 import 'supabase_repositories.dart' show snake;
@@ -136,6 +137,23 @@ class SupabaseAdminRepository implements AdminRepository {
             .order('id')
             .range(a, b),
       ),
+      semua(
+        (a, b) => _c
+            .from('voucher_claims')
+            .select()
+            .order('claimed_at')
+            .order('voucher_id')
+            .order('user_id')
+            .range(a, b),
+      ),
+      semua(
+        (a, b) => _c
+            .from('vouchers')
+            .select()
+            .order('created_at', ascending: false)
+            .order('id')
+            .range(a, b),
+      ),
     ]);
     final now = wibDariIsoServer(r[0] as String);
     final users = [for (final p in daftarBaris(r[9])) profileDariBaris(p)];
@@ -172,6 +190,15 @@ class SupabaseAdminRepository implements AdminRepository {
       ],
       corrections: [
         for (final c in daftarBaris(r[11])) RecipientCorrection.fromJson(c),
+      ],
+      vouchers: [for (final v in daftarBaris(r[13])) Voucher.fromJson(v)],
+      voucherClaims: [
+        for (final c in daftarBaris(r[12]))
+          (
+            voucherId: c['voucher_id'] as String,
+            userId: c['user_id'] as String,
+            claimedAt: DateTime.parse(c['claimed_at'] as String),
+          ),
       ],
     );
   });
@@ -461,6 +488,37 @@ class SupabaseAdminRepository implements AdminRepository {
       },
     ),
   );
+
+  @override
+  Future<void> saveVoucher(Voucher v) => guard(
+    () => _c.rpc(
+      'save_voucher',
+      params: {
+        'p_id': v.id.isEmpty ? null : v.id,
+        'p_code': v.code,
+        'p_name': v.name,
+        'p_kind': v.kind.name,
+        'p_value': v.value,
+        'p_max_discount': v.maxDiscount,
+        'p_new_users_only': v.newUsersOnly,
+        'p_starts_at': waktuKeServer(v.startsAt),
+        'p_ends_at': waktuKeServer(v.endsAt),
+        'p_use_within_days': v.useWithinDays,
+        'p_min_spend': v.minSpend,
+        'p_quota': v.quota,
+      },
+    ),
+  );
+
+  @override
+  Future<void> setVoucherActive(String id, bool active) => guard(
+    () =>
+        _c.rpc('set_voucher_active', params: {'p_id': id, 'p_active': active}),
+  );
+
+  @override
+  Future<void> deleteVoucher(String id) =>
+      guard(() => _c.rpc('delete_voucher', params: {'p_id': id}));
 
   @override
   Future<void> sendSupportMessage(String threadId, String body) => guard(

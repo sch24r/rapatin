@@ -78,6 +78,12 @@ final _menu = <_Menu>[
   ),
   const _Menu('/ulasan', 'Ulasan', LucideIcons300.star, LucideIcons500.star),
   const _Menu(
+    '/voucher',
+    'Kode voucher',
+    LucideIcons300.ticket,
+    LucideIcons500.ticket,
+  ),
+  const _Menu(
     '/pengguna',
     'Pengguna',
     LucideIcons300.users,
@@ -167,17 +173,23 @@ class _Sidebar extends StatelessWidget {
         children: [
           ringkas ? const Center(child: TandaRapatin()) : const MerekRapatin(),
           const SizedBox(height: 28),
-          for (final m in _menu)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: _NavItem(
-                menu: m,
-                aktif: _aktif(m.path),
-                ringkas: ringkas,
-                jumlah: m.hitung?.call(store) ?? 0,
-              ),
+          // Bisa digulir: di layar pendek daftar menu tidak terpotong.
+          Expanded(
+            child: ListView(
+              children: [
+                for (final m in _menu)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: _NavItem(
+                      menu: m,
+                      aktif: _aktif(m.path),
+                      ringkas: ringkas,
+                      jumlah: m.hitung?.call(store) ?? 0,
+                    ),
+                  ),
+              ],
             ),
-          const Spacer(),
+          ),
           _ProfilAdmin(ringkas: ringkas),
         ],
       ),

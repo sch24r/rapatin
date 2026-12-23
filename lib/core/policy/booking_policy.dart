@@ -9,6 +9,10 @@ abstract final class BookingPolicy {
   /// dibatasi sebesar gross, jadi payout tak pernah negatif.
   static const minRoomRate = 20000;
 
+  /// Harga minimal setelah voucher. Di atas kode unik (maks 999), supaya
+  /// total transfer selalu lebih besar dari biaya layanan dan refund tak nol.
+  static const minAfterVoucher = 1000;
+
   /// Minimum order per orang yang boleh ditetapkan mitra pada sebuah ruang.
   static const minOrderPerPerson = 10000;
 

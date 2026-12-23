@@ -23,6 +23,7 @@ abstract final class Ids {
     'warning': 20,
     'qris': 21,
     'correction': 22,
+    'voucher': 23,
   };
 
   static String of(String kind, int n) {

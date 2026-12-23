@@ -1330,6 +1330,12 @@ class AkunPenyewaTab extends StatelessWidget {
                   onTap: () => navPush(context, Routes.editProfil),
                 ),
                 MenuTile(
+                  icon: LucideIcons300.ticket,
+                  title: 'Kode voucher',
+                  subtitle: 'Klaim kode dan lihat voucher milikmu',
+                  onTap: () => navPush(context, Routes.voucher),
+                ),
+                MenuTile(
                   icon: LucideIcons300.triangleAlert,
                   title: 'Peringatan akun',
                   subtitle: 'Riwayat peringatan dari laporan mitra',

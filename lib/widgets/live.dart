@@ -148,7 +148,12 @@ class _Keadaan extends StatelessWidget {
               ),
             ),
           );
-    if (Scaffold.maybeOf(context) != null) return isi;
+    // Bottom sheet dan dialog tak punya Scaffold di atasnya, tapi bukan halaman:
+    // Scaffold di dalamnya merusak layout dan ketukan.
+    if (Scaffold.maybeOf(context) != null ||
+        ModalRoute.of(context) is! PageRoute) {
+      return isi;
+    }
     return Scaffold(
       appBar: const TopBar(title: ''),
       body: isi,

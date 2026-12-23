@@ -30,6 +30,7 @@ class AppDependencies {
     required this.settings,
     required this.admin,
     required this.support,
+    required this.vouchers,
     required this.storage,
     this.backend,
     this.clock,
@@ -46,6 +47,7 @@ class AppDependencies {
   final SettingsRepository settings;
   final AdminRepository admin;
   final SupportRepository support;
+  final VoucherRepository vouchers;
   final FileStorage storage;
 
   /// Hanya ada pada mode dummy; dipakai panel dev untuk memajukan jam.
@@ -77,6 +79,7 @@ class AppDependencies {
       settings: SupabaseSettingsRepository(client),
       admin: SupabaseAdminRepository(client),
       support: SupabaseSupportRepository(client),
+      vouchers: SupabaseVoucherRepository(client),
       storage: storage,
       clock: () => wibDariInstan(DateTime.now().add(serverOffset)),
     );
@@ -105,6 +108,7 @@ class AppDependencies {
       settings: InMemorySettingsRepository(db),
       admin: InMemoryAdminRepository(db, auth),
       support: InMemorySupportRepository(db, auth),
+      vouchers: InMemoryVoucherRepository(db, auth),
       storage: InMemoryFileStorage(photoStore),
       backend: db,
     );

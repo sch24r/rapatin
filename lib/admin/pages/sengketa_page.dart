@@ -259,14 +259,18 @@ class _DetailState extends State<_Detail> {
           DisputeOutcome.damages,
         ];
 
-  /// Bagian bersih mitra: batas refund sebagian.
+  /// Batas refund sebagian: bagian bersih mitra, tak melebihi yang dibayar
+  /// penyewa (dengan voucher, bagian mitra bisa lebih besar).
   int get _bersih {
     final b = widget.s.booking;
-    return b.payout?.net ??
+    final net =
+        b.payout?.net ??
         b.roomFee +
             b.minOrderTotal -
             b.discount -
             (b.payout?.partnerFee ?? BookingPolicy.partnerFee);
+    final dibayar = b.booking.paidAmount;
+    return net < dibayar ? net : dibayar;
   }
 
   @override

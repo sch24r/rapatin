@@ -12,6 +12,7 @@ import '../domain/account.dart';
 import '../domain/bank_account.dart';
 import '../domain/booking.dart';
 import '../domain/enums.dart';
+import '../domain/voucher.dart';
 import 'admin_data.dart';
 
 enum StatusMuat { memuat, siap, gagal }
@@ -66,6 +67,8 @@ class AdminStore extends ChangeNotifier {
   List<QrisVersion> qrisVersions = const [];
   List<RecipientCorrection> koreksi = const [];
   List<Profile> pengguna = const [];
+  List<Voucher> vouchers = const [];
+  List<ClaimRecord> voucherClaims = const [];
 
   /// Mulai memuat dan menyegarkan berkala. Dipanggil setelah admin masuk.
   void mulai() {
@@ -137,6 +140,11 @@ class AdminStore extends ChangeNotifier {
     logs = s.logs;
     penaltyCounts = s.penaltyCounts;
     renterWarnings = s.renterWarnings;
+    vouchers = [
+      for (final v in s.vouchers)
+        if (v.deletedAt == null) v,
+    ];
+    voucherClaims = s.voucherClaims;
     partnerPenalties = s.partnerPenalties;
     chat = s.threads;
     pengguna = s.users;
@@ -511,6 +519,38 @@ class AdminStore extends ChangeNotifier {
 
   Future<void> batalkanBooking(BookingView b, String alasan) =>
       _aksi(() => _repo.cancelBooking(b.booking.id, alasan));
+
+  /// Klaim satu voucher, terbaru dulu.
+  List<ClaimRecord> klaimVoucher(Voucher v) => [
+    for (final c in voucherClaims)
+      if (c.voucherId == v.id) c,
+  ]..sort((a, b) => b.claimedAt.compareTo(a.claimedAt));
+
+  /// Booking yang memakai voucher: lunas (terpakai, termasuk yang kemudian
+  /// batal) atau belum lunas tapi masih memegang voucher.
+  List<BookingView> bookingVoucher(Voucher v) => [
+    for (final b in bookings)
+      if (b.booking.voucherId == v.id &&
+          (b.booking.paidAt != null || b.booking.holdsVoucher))
+        b,
+  ];
+
+  /// Untung (positif) atau rugi Rapatin dari booking lunas bervoucher ini.
+  int hasilVoucher(Voucher v) =>
+      bookingVoucher(v)
+          .where((b) => b.booking.paidAt != null)
+          .fold(0, (n, b) => n + pendapatanRapatin(b));
+
+  String namaPengguna(String id) =>
+      pengguna.where((p) => p.id == id).firstOrNull?.name ?? 'Akun terhapus';
+
+  Future<void> hapusVoucher(Voucher v) =>
+      _aksi(() => _repo.deleteVoucher(v.id));
+
+  Future<void> simpanVoucher(Voucher v) => _aksi(() => _repo.saveVoucher(v));
+
+  Future<void> aktifkanVoucher(Voucher v, bool aktif) =>
+      _aksi(() => _repo.setVoucherActive(v.id, aktif));
 
   Future<void> setQris(String emv) => _aksi(() => _repo.setQris(emv));
 

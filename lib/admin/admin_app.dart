@@ -16,12 +16,14 @@ import 'pages/log_page.dart';
 import 'pages/pengguna_page.dart';
 import 'pages/sengketa_page.dart';
 import 'pages/ulasan_page.dart';
+import 'pages/voucher_page.dart';
 import 'pages/login_page.dart';
 import 'pages/payment_settings_page.dart';
 import 'pages/pencairan_page.dart';
 import 'pages/refund_page.dart';
 import 'pages/tempat_page.dart';
 import 'pages/verifikasi_page.dart';
+import 'pages/voucher_detail_page.dart';
 
 Page<void> _halaman(GoRouterState state, Widget child) =>
     NoTransitionPage(key: state.pageKey, child: child);
@@ -90,6 +92,17 @@ GoRouter buatRouter(AuthService auth) => GoRouter(
         GoRoute(
           path: '/ulasan',
           pageBuilder: (_, s) => _halaman(s, const UlasanPage()),
+        ),
+        GoRoute(
+          path: '/voucher',
+          pageBuilder: (_, s) => _halaman(s, const VoucherPage()),
+          routes: [
+            GoRoute(
+              path: ':id',
+              pageBuilder: (_, s) =>
+                  _halaman(s, VoucherDetailPage(id: s.pathParameters['id']!)),
+            ),
+          ],
         ),
         GoRoute(
           path: '/pengguna',

@@ -490,6 +490,8 @@ class _DetailBooking extends StatelessWidget {
               ),
               if (b.discount > 0)
                 RincianRow('Diskon promo', '−${rupiah(b.discount)}'),
+              if (b.booking.voucherDiscount > 0)
+                RincianRow('Voucher', '−${rupiah(b.booking.voucherDiscount)}'),
               RincianRow('Biaya layanan', rupiah(b.booking.serviceFee)),
               RincianRow('Kode unik', '−${rupiah(b.uniqueCode)}'),
               const Divider(height: 16),

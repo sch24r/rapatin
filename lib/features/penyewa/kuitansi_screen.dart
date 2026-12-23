@@ -222,6 +222,12 @@ class _Kertas extends StatelessWidget {
               '−${rupiah(b.booking.discount)}',
               discount: true,
             ),
+          if (b.booking.voucherDiscount > 0)
+            PriceRow(
+              'Voucher',
+              '−${rupiah(b.booking.voucherDiscount)}',
+              discount: true,
+            ),
           PriceRow('Biaya layanan', rupiah(b.booking.serviceFee)),
           if (b.booking.uniqueCode > 0)
             PriceRow(

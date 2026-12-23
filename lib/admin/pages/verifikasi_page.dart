@@ -551,6 +551,8 @@ class _Pencocokan extends StatelessWidget {
             '−${rupiah(b.discount)}',
             valueColor: AdminColors.success,
           ),
+        if (b.booking.voucherDiscount > 0)
+          RincianRow('Voucher', '−${rupiah(b.booking.voucherDiscount)}'),
         RincianRow('Biaya layanan', rupiah(b.booking.serviceFee)),
         RincianRow('Kode unik', '−${rupiah(b.uniqueCode)}'),
         const Divider(height: 16),

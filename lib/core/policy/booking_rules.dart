@@ -8,12 +8,16 @@ class PriceBreakdown {
     required this.roomFee,
     required this.minOrderTotal,
     required this.discount,
+    this.voucherDiscount = 0,
     required this.uniqueCode,
   });
 
   final int roomFee;
   final int minOrderTotal;
   final int discount;
+
+  /// Ditanggung Rapatin: mengurangi [total], bukan [gross].
+  final int voucherDiscount;
 
   /// 0 sampai kode unik dibuat (saat booking diterima mitra).
   final int uniqueCode;
@@ -32,7 +36,7 @@ class PriceBreakdown {
   int get net => gross - partnerFee;
 
   /// Yang ditransfer penyewa. Kode unik mengurangi total.
-  int get total => gross + serviceFee - uniqueCode;
+  int get total => gross + serviceFee - voucherDiscount - uniqueCode;
 }
 
 enum RefundKind { none, renterStandard, full }
@@ -281,7 +285,8 @@ abstract final class BookingRules {
             ? 0
             : BookingPolicy.serviceFee +
                   BookingPolicy.partnerFee -
-                  price.uniqueCode;
+                  price.uniqueCode -
+                  price.voucherDiscount;
       case BookingStatus.cancelled:
         if (refund == RefundKind.renterStandard) {
           return BookingPolicy.serviceFee;
@@ -291,12 +296,14 @@ abstract final class BookingRules {
         return cancelledAfterDeadline
             ? BookingPolicy.serviceFee +
                   BookingPolicy.partnerFee -
-                  price.uniqueCode
+                  price.uniqueCode -
+                  price.voucherDiscount
             : 0;
       case BookingStatus.paid:
         return BookingPolicy.serviceFee +
             BookingPolicy.partnerFee -
-            price.uniqueCode;
+            price.uniqueCode -
+            price.voucherDiscount;
       default:
         return 0;
     }

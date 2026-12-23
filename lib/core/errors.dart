@@ -98,6 +98,23 @@ final Map<String, String> ruleMessages = {
   'too_late': 'Acara sudah berakhir.',
   'unique_code_exhausted': 'Sedang ramai. Coba lagi beberapa saat lagi.',
   'venue_not_found': 'Tempat tidak ditemukan.',
+  'voucher_claimed': 'Kamu sudah mengklaim voucher ini.',
+  'voucher_code_taken': 'Kode voucher sudah dipakai.',
+  'voucher_expired': 'Masa berlaku voucher sudah habis.',
+  'voucher_inactive': 'Voucher sedang tidak aktif.',
+  'voucher_invalid': 'Isian voucher tidak valid.',
+  'voucher_name_taken': 'Nama voucher sudah dipakai.',
+  'voucher_new_users_only': 'Voucher ini khusus pengguna baru.',
+  'voucher_min_spend': 'Belanja belum mencapai minimum voucher ini.',
+  'voucher_no_discount': 'Voucher ini tidak memotong harga booking.',
+  'voucher_quota_full': 'Kuota voucher sudah habis.',
+  'voucher_too_large':
+      'Potongan voucher terlalu besar untuk harga booking ini.',
+  'voucher_not_found': 'Kode voucher tidak ditemukan.',
+  'voucher_not_started': 'Voucher belum mulai berlaku.',
+  'voucher_promo_conflict':
+      'Voucher tidak bisa digabung dengan diskon jam sepi.',
+  'voucher_used': 'Voucher ini sudah dipakai.',
   // Kode buatan adapter (bukan dari `raise exception`).
   'in_use':
       'Data ini masih dipakai (mis. punya booking), jadi tidak bisa dihapus.',

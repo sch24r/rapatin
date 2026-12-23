@@ -5,6 +5,7 @@ import '../../domain/bank_account.dart';
 import '../../domain/booking.dart';
 import '../../domain/enums.dart';
 import '../../domain/venue.dart';
+import '../../domain/voucher.dart';
 
 /// Antarmuka data. Implementasi: `lib/data/supabase/` (produksi) dan
 /// `lib/data/dummy/` (in-memory, meniru RPC & cron; demo dan test).
@@ -192,6 +193,7 @@ class NewBooking {
     required this.eventName,
     this.notes,
     required this.acceptedVenueRules,
+    this.voucherId,
   });
   final String organizationId;
   final String roomId;
@@ -201,6 +203,18 @@ class NewBooking {
   final String eventName;
   final String? notes;
   final bool acceptedVenueRules;
+  final String? voucherId;
+}
+
+/// Satu klaim voucher (untuk dashboard admin).
+typedef ClaimRecord = ({String voucherId, String userId, DateTime claimedAt});
+
+abstract interface class VoucherRepository {
+  Stream<void> get changes;
+
+  /// Voucher milik penyewa yang login, terbaru dulu.
+  Future<List<VoucherClaim>> mine();
+  Future<void> claim(String code);
 }
 
 /// Berkas bukti sengketa (foto). Implementasi repository yang mengunggahnya
@@ -473,6 +487,13 @@ abstract interface class AdminRepository {
   Future<void> clearQris();
   Future<void> setDisbursementAccount(BankAccount account);
 
+  /// Buat ([Voucher.id] kosong) atau ubah voucher. Kode tak bisa diubah.
+  Future<void> saveVoucher(Voucher voucher);
+  Future<void> setVoucherActive(String id, bool active);
+
+  /// Hapus lunak; klaim yang belum terpakai ikut hilang dari penyewa.
+  Future<void> deleteVoucher(String id);
+
   // Bantuan
   Future<void> sendSupportMessage(String threadId, String body);
   Future<void> markThreadRead(String threadId);
@@ -495,6 +516,8 @@ class AdminSnapshot {
     this.users = const [],
     this.qrisVersions = const [],
     this.corrections = const [],
+    this.vouchers = const [],
+    this.voucherClaims = const [],
   });
 
   final DateTime now;
@@ -523,6 +546,10 @@ class AdminSnapshot {
 
   /// Riwayat koreksi rekening tujuan oleh admin.
   final List<RecipientCorrection> corrections;
+
+  /// Semua voucher, terbaru dulu.
+  final List<Voucher> vouchers;
+  final List<ClaimRecord> voucherClaims;
 }
 
 /// Satu pesan bantuan. [read] = sudah dibaca penerimanya: admin untuk pesan

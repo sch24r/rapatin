@@ -14,6 +14,7 @@ import '../../domain/bank_account.dart';
 import '../../domain/booking.dart';
 import '../../domain/enums.dart';
 import '../../domain/venue.dart';
+import '../../domain/voucher.dart';
 import '../repositories/repositories.dart' show SupportMessage, SupportThread;
 import 'ids.dart';
 
@@ -44,6 +45,10 @@ class InMemoryBackend {
   final venues = <String, Venue>{};
   final contacts = <String, VenueContact>{};
   final blocks = <String, SlotBlock>{};
+  final Map<String, Voucher> vouchers = {};
+
+  /// (id voucher, id penyewa) → waktu klaim.
+  final Map<(String, String), DateTime> voucherClaims = {};
   final bookings = <String, Booking>{};
   final payments = <String, Payment>{};
   final cancellations = <String, Cancellation>{};
@@ -325,6 +330,159 @@ class InMemoryBackend {
     return sameDay && sm >= v.openMinute && em <= v.closeMinute;
   }
 
+  // ===== RPC: voucher =====
+
+  /// Padanan `_voucher_check`.
+  void _voucherCheck(Voucher v, String renterId) {
+    final now = clockNow;
+    Never tolak(String code) => throw RuleViolation.code(code);
+    if (v.deletedAt != null) tolak('voucher_not_found');
+    if (!v.active) tolak('voucher_inactive');
+    if (v.startsAt != null && now.isBefore(v.startsAt!)) {
+      tolak('voucher_not_started');
+    }
+    if (v.endsAt != null && !now.isBefore(v.endsAt!)) tolak('voucher_expired');
+    if (v.newUsersOnly &&
+        bookings.values.any(
+          (b) => b.renterId == renterId && b.status == BookingStatus.completed,
+        )) {
+      tolak('voucher_new_users_only');
+    }
+  }
+
+  List<VoucherClaim> vouchersOf(String renterId) =>
+      [
+          for (final e in voucherClaims.entries)
+            if (e.key.$2 == renterId)
+              VoucherClaim(
+                voucher: vouchers[e.key.$1]!,
+                claimedAt: e.value,
+                bookingCode: bookings.values
+                    .where(
+                      (b) =>
+                          b.renterId == renterId &&
+                          b.voucherId == e.key.$1 &&
+                          b.holdsVoucher,
+                    )
+                    .firstOrNull
+                    ?.code,
+              ),
+        ]
+        ..removeWhere(
+          (c) => c.voucher.deletedAt != null && c.bookingCode == null,
+        )
+        ..sort((a, b) => b.claimedAt.compareTo(a.claimedAt));
+
+  void claimVoucher(String renterId, String code) {
+    _requireRole(renterId, UserRole.renter);
+    final kode = code.trim().toUpperCase();
+    final v = vouchers.values.where((v) => v.code == kode).firstOrNull;
+    if (v == null) throw RuleViolation.code('voucher_not_found');
+    _voucherCheck(v, renterId);
+    if (voucherClaims.containsKey((v.id, renterId))) {
+      throw RuleViolation.code('voucher_claimed');
+    }
+    final diklaim = voucherClaims.keys.where((k) => k.$1 == v.id).length;
+    if (v.quota != null && diklaim >= v.quota!) {
+      throw RuleViolation.code('voucher_quota_full');
+    }
+    voucherClaims[(v.id, renterId)] = clockNow;
+    notify();
+  }
+
+  int _applyVoucher(
+    String renterId,
+    String voucherId, {
+    required int gross,
+    required int promoDiscount,
+  }) {
+    final claim = vouchersOf(renterId)
+        .where((c) => c.voucher.id == voucherId)
+        .firstOrNull;
+    if (claim == null) throw RuleViolation.code('voucher_not_found');
+    _voucherCheck(claim.voucher, renterId);
+    if (claim.state(clockNow) == VoucherState.expired) {
+      throw RuleViolation.code('voucher_expired');
+    }
+    if (promoDiscount > 0) throw RuleViolation.code('voucher_promo_conflict');
+    if (claim.bookingCode != null) throw RuleViolation.code('voucher_used');
+    final galat = claim.voucher.rejection(gross);
+    if (galat != null) throw RuleViolation.code(galat);
+    return claim.voucher.cutFor(gross);
+  }
+
+  void saveVoucher(String adminId, Voucher input) {
+    _requireRole(adminId, UserRole.admin);
+    final lama = vouchers[input.id];
+    if (input.id.isNotEmpty && (lama == null || lama.deletedAt != null)) {
+      throw RuleViolation.code('voucher_not_found');
+    }
+    final v = input.copyWith(
+      id: lama?.id ?? _id('voucher'),
+      code: lama?.code ?? input.code.trim().toUpperCase(),
+      name: input.name.trim(),
+      active: lama?.active ?? true,
+      maxDiscount: input.kind == VoucherKind.percent ? input.maxDiscount : null,
+    );
+    final maks = Voucher.maxUseDays(v.startsAt, v.endsAt);
+    final valid =
+        RegExp(r'^[A-Z0-9]{3,20}$').hasMatch(v.code) &&
+        v.name.length >= 3 &&
+        v.name.length <= 40 &&
+        v.value > 0 &&
+        (v.kind == VoucherKind.amount ||
+            (v.value <= 99 && (v.maxDiscount ?? 0) > 0)) &&
+        (v.minSpend ?? 1) > 0 &&
+        (v.quota ?? 1) > 0 &&
+        (v.startsAt == null) == (v.endsAt == null) &&
+        (v.startsAt == null || v.endsAt!.isAfter(v.startsAt!)) &&
+        (v.useWithinDays == null ||
+            (v.useWithinDays! > 0 &&
+                (maks == null || v.useWithinDays! <= maks)));
+    if (!valid) throw RuleViolation.code('voucher_invalid');
+    if (vouchers.values.any((o) => o.id != v.id && o.code == v.code)) {
+      throw RuleViolation.code('voucher_code_taken');
+    }
+    final nama = v.name.toLowerCase();
+    if (vouchers.values.any(
+      (o) =>
+          o.id != v.id && o.deletedAt == null && o.name.toLowerCase() == nama,
+    )) {
+      throw RuleViolation.code('voucher_name_taken');
+    }
+    vouchers[v.id] = v;
+    _log(adminId, 'save_voucher', 'vouchers', v.id, v.code);
+    notify();
+  }
+
+  void setVoucherActive(String adminId, String id, bool active) {
+    _requireRole(adminId, UserRole.admin);
+    final v = vouchers[id];
+    if (v == null || v.deletedAt != null) {
+      throw RuleViolation.code('voucher_not_found');
+    }
+    vouchers[id] = v.copyWith(active: active);
+    _log(
+      adminId,
+      active ? 'enable_voucher' : 'disable_voucher',
+      'vouchers',
+      id,
+      v.code,
+    );
+    notify();
+  }
+
+  void deleteVoucher(String adminId, String id) {
+    _requireRole(adminId, UserRole.admin);
+    final v = vouchers[id];
+    if (v == null || v.deletedAt != null) {
+      throw RuleViolation.code('voucher_not_found');
+    }
+    vouchers[id] = v.copyWith(deletedAt: clockNow, active: false);
+    _log(adminId, 'delete_voucher', 'vouchers', id, v.code);
+    notify();
+  }
+
   // ===== RPC: booking =====
 
   Booking createBooking({
@@ -337,6 +495,7 @@ class InMemoryBackend {
     required String eventName,
     String? notes,
     String? promoId,
+    String? voucherId,
     required bool acceptedVenueRules,
   }) {
     _requireRole(renterId, UserRole.renter);
@@ -402,11 +561,21 @@ class InMemoryBackend {
     if (roomFee + minOrder - discount < BookingPolicy.minRoomRate) {
       _fail('below_minimum', 'Total sewa di bawah Rp20.000.');
     }
+    var voucherDiscount = 0;
+    if (voucherId != null) {
+      voucherDiscount = _applyVoucher(
+        renterId,
+        voucherId,
+        gross: roomFee + minOrder,
+        promoDiscount: discount,
+      );
+    }
     final id = _id('booking');
     final price = PriceBreakdown(
       roomFee: roomFee,
       minOrderTotal: minOrder,
       discount: discount,
+      voucherDiscount: voucherDiscount,
       uniqueCode: 0,
     );
     final b = Booking(
@@ -425,6 +594,8 @@ class InMemoryBackend {
       roomFee: roomFee,
       minOrderTotal: minOrder,
       discount: discount,
+      voucherId: voucherId,
+      voucherDiscount: voucherDiscount,
       uniqueCode: 0,
       totalAmount: price.total,
       createdAt: now,
@@ -491,14 +662,14 @@ class InMemoryBackend {
     if (_slotTaken(b.roomId, b.startsAt, b.endsAt, exceptBookingId: b.id)) {
       _fail('slot_taken', 'Slot ini sudah terisi booking lain.');
     }
-    final base = b.price.gross + b.serviceFee;
+    final base = b.price.gross + b.serviceFee - b.voucherDiscount;
     final taken = bookings.values
         .where(
           (o) =>
               o.id != b.id &&
               (o.status == BookingStatus.awaitingPayment ||
                   o.status == BookingStatus.awaitingVerification) &&
-              o.price.gross + o.serviceFee == base,
+              o.price.gross + o.serviceFee - o.voucherDiscount == base,
         )
         .map((o) => o.uniqueCode)
         .toSet();
@@ -507,6 +678,7 @@ class InMemoryBackend {
       roomFee: b.roomFee,
       minOrderTotal: b.minOrderTotal,
       discount: b.discount,
+      voucherDiscount: b.voucherDiscount,
       uniqueCode: code,
     );
     final deadline = BookingRules.paymentDeadline(
@@ -1488,12 +1660,13 @@ class InMemoryBackend {
         'Ganti rugi harus 1–${d.damagesRequested ?? BookingPolicy.maxDamages}.',
       );
     }
+    // Dengan voucher, bagian mitra bisa lebih besar dari uang penyewa.
+    final maksRefund = b.price.net < b.price.total
+        ? b.price.net
+        : b.price.total;
     if (outcome == DisputeOutcome.partialRefund &&
-        ((partialRefund ?? 0) <= 0 || (partialRefund ?? 0) > b.price.net)) {
-      _fail(
-        'invalid_amount',
-        'Nominal refund sebagian harus 1–${b.price.net}.',
-      );
+        ((partialRefund ?? 0) <= 0 || (partialRefund ?? 0) > maksRefund)) {
+      _fail('invalid_amount', 'Nominal refund sebagian harus 1–$maksRefund.');
     }
     final now = clockNow;
     final split = BookingRules.splitDispute(

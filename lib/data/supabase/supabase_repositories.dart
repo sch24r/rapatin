@@ -9,6 +9,7 @@ import '../../domain/bank_account.dart';
 import '../../domain/booking.dart';
 import '../../domain/enums.dart';
 import '../../domain/venue.dart';
+import '../../domain/voucher.dart';
 import '../repositories/repositories.dart';
 import 'mappers.dart';
 import 'supabase_support.dart';
@@ -487,16 +488,20 @@ class SupabaseBookingRepository implements BookingRepository {
   });
 
   @override
-  Future<BookingView> create(NewBooking b) => _rpcBooking('create_booking', {
-    'p_organization_id': b.organizationId,
-    'p_room_id': b.roomId,
-    'p_starts_at': wibKeIso(b.startsAt),
-    'p_ends_at': wibKeIso(b.endsAt),
-    'p_guest_count': b.guestCount,
-    'p_event_name': b.eventName,
-    'p_notes': b.notes,
-    'p_accepted_rules': b.acceptedVenueRules,
-  });
+  Future<BookingView> create(NewBooking b) => _rpcBooking(
+    b.voucherId == null ? 'create_booking' : 'create_booking_with_voucher',
+    {
+      if (b.voucherId != null) 'p_voucher_id': b.voucherId,
+      'p_organization_id': b.organizationId,
+      'p_room_id': b.roomId,
+      'p_starts_at': wibKeIso(b.startsAt),
+      'p_ends_at': wibKeIso(b.endsAt),
+      'p_guest_count': b.guestCount,
+      'p_event_name': b.eventName,
+      'p_notes': b.notes,
+      'p_accepted_rules': b.acceptedVenueRules,
+    },
+  );
 
   @override
   Future<BookingView> cancel(
@@ -931,4 +936,56 @@ class SupabaseSupportRepository implements SupportRepository {
   Future<void> markRead(String threadId) => guard(
     () => _c.rpc('mark_support_read', params: {'p_thread_id': threadId}),
   );
+}
+
+// ───────────────────────── Voucher ─────────────────────────
+
+class SupabaseVoucherRepository implements VoucherRepository {
+  SupabaseVoucherRepository(this._c)
+    : _signal = RealtimeSignal(_c, ['bookings'], name: 'vouchers');
+  final sb.SupabaseClient _c;
+  final RealtimeSignal _signal;
+
+  @override
+  Stream<void> get changes => _signal.stream;
+
+  @override
+  Future<List<VoucherClaim>> mine() => guard(() async {
+    final uid = _uid(_c);
+    final claims = daftarBaris(
+      await _c
+          .from('voucher_claims')
+          .select('claimed_at, voucher:vouchers(*)')
+          .eq('user_id', uid)
+          .order('claimed_at', ascending: false),
+    );
+    final used = daftarBaris(
+      await _c
+          .from('bookings')
+          .select('code, voucher_id, status, paid_at')
+          .eq('renter_id', uid)
+          .not('voucher_id', 'is', null),
+    );
+    final kode = <String, String>{
+      for (final b in used)
+        if (b['status'] != 'rejected' &&
+            b['status'] != 'expired' &&
+            !(b['status'] == 'cancelled' && b['paid_at'] == null))
+          b['voucher_id'] as String: b['code'] as String,
+    };
+    return [
+      for (final r in claims)
+        // Voucher terhapus hanya tampil bila sudah terpakai (riwayat).
+        if ((r['voucher'] as Map)['deleted_at'] == null ||
+            kode.containsKey((r['voucher'] as Map)['id']))
+          VoucherClaim.fromJson({
+            ...r,
+            'booking_code': kode[(r['voucher'] as Map)['id']],
+          }),
+    ];
+  });
+
+  @override
+  Future<void> claim(String code) =>
+      guard(() => _c.rpc('claim_voucher', params: {'p_code': code}));
 }

@@ -25,6 +25,10 @@ abstract class Booking with _$Booking {
     required int roomFee,
     required int minOrderTotal,
     @Default(0) int discount,
+    String? voucherId,
+
+    /// Potongan voucher (ditanggung Rapatin, payout mitra tak berubah).
+    @Default(0) int voucherDiscount,
     @Default(3000) int serviceFee,
     @Default(0) int uniqueCode,
     required int totalAmount,
@@ -69,10 +73,18 @@ abstract class Booking with _$Booking {
   /// Sisa tagihan yang belum dibayar.
   int get remainingAmount => (totalAmount - paidAmount).clamp(0, totalAmount);
 
+  /// Gagal sebelum lunas (ditolak/kedaluwarsa/batal) melepas voucher.
+  bool get holdsVoucher =>
+      voucherId != null &&
+      status != BookingStatus.rejected &&
+      status != BookingStatus.expired &&
+      !(status == BookingStatus.cancelled && paidAt == null);
+
   PriceBreakdown get price => PriceBreakdown(
     roomFee: roomFee,
     minOrderTotal: minOrderTotal,
     discount: discount,
+    voucherDiscount: voucherDiscount,
     uniqueCode: uniqueCode,
   );
 }

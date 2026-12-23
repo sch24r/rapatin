@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../app.dart';
 import '../../core/di/service_locator.dart';
+import '../../core/errors.dart';
 import '../../core/format.dart';
 import '../../core/policy/booking_policy.dart';
 import '../../core/policy/booking_rules.dart';
@@ -13,11 +14,13 @@ import '../../core/theme/app_text.dart';
 import '../../data/repositories/repositories.dart';
 import '../../domain/booking.dart';
 import '../../domain/venue.dart';
+import '../../domain/voucher.dart';
 import '../../widgets/cards.dart';
 import '../../widgets/common.dart';
 import '../../widgets/live.dart';
 import 'penyewa_shell.dart';
 import 'renter_data.dart';
+import 'voucher_screen.dart';
 
 /// Draf booking dari layar pilih slot ke checkout (belum dikirim ke mitra).
 class BookingDraft {
@@ -35,7 +38,7 @@ class BookingDraft {
   double get hours => endsAt.difference(startsAt).inMinutes / 60;
 
   /// Perkiraan harga. Kode unik baru dibuat saat mitra menerima.
-  PriceBreakdown estimate(int guests) {
+  PriceBreakdown estimate(int guests, [Voucher? voucher]) {
     final roomFee = (room.hourlyRate * hours).round();
     var discount = 0;
     for (final p in venue.promos) {
@@ -49,10 +52,15 @@ class BookingDraft {
         break;
       }
     }
+    final minOrder = room.minOrderPerPerson * guests;
     return PriceBreakdown(
       roomFee: roomFee,
-      minOrderTotal: room.minOrderPerPerson * guests,
+      minOrderTotal: minOrder,
       discount: discount,
+      // Voucher tak bisa digabung dengan diskon jam sepi.
+      voucherDiscount: discount > 0
+          ? 0
+          : voucher?.discountFor(roomFee + minOrder) ?? 0,
       uniqueCode: 0,
     );
   }
@@ -627,6 +635,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   late int _guests = _guestAwal();
   bool _setuju = false;
   bool _kirim = false;
+  VoucherClaim? _voucher;
 
   int _guestAwal() {
     final r = widget.draft.room;
@@ -661,6 +670,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           guestCount: _guests,
           eventName: _event.text.trim(),
           notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+          voucherId: d.estimate(_guests, _voucher?.voucher).voucherDiscount > 0
+              ? _voucher!.voucher.id
+              : null,
           acceptedVenueRules: _setuju,
         ),
       );
@@ -681,7 +693,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   @override
   Widget build(BuildContext context) {
     final d = widget.draft;
-    final price = d.estimate(_guests);
+    final price = d.estimate(_guests, _voucher?.voucher);
     final org = renterData.activeOrganization;
     final siap =
         org != null && _event.text.trim().length >= 3 && _setuju && !_kirim;
@@ -754,6 +766,32 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             maxLines: 3,
           ),
           const SizedBox(height: Gap.x20),
+          AppCard(
+            padding: EdgeInsets.zero,
+            child: MenuTile(
+              icon: LucideIcons300.ticket,
+              title: _voucher == null
+                  ? 'Pakai voucher'
+                  : _voucher!.voucher.name,
+              subtitle: price.discount > 0
+                  ? 'Tidak bisa digabung dengan diskon jam sepi'
+                  : _voucher == null
+                  ? 'Pilih dari voucher milikmu'
+                  : price.voucherDiscount > 0
+                  ? 'Hemat ${rupiah(price.voucherDiscount)}'
+                  : ruleMessages[_voucher!.voucher.rejection(price.gross)] ??
+                        'Voucher tidak dipakai',
+              onTap: price.discount > 0
+                  ? null
+                  : () async {
+                      final pilih = await pickVoucher(context);
+                      if (pilih != null && mounted) {
+                        setState(() => _voucher = pilih.claim);
+                      }
+                    },
+            ),
+          ),
+          const SizedBox(height: Gap.x16),
           RincianBiaya(
             price: price,
             hours: d.hours,
@@ -905,6 +943,12 @@ class RincianBiaya extends StatelessWidget {
             PriceRow(
               'Diskon jam sepi',
               '−${rupiah(price.discount)}',
+              discount: true,
+            ),
+          if (price.voucherDiscount > 0)
+            PriceRow(
+              'Voucher',
+              '−${rupiah(price.voucherDiscount)}',
               discount: true,
             ),
           PriceRow('Biaya layanan', rupiah(price.serviceFee)),
