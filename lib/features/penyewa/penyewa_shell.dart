@@ -407,7 +407,7 @@ class _BarisCocok extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Ruang ${ruang.name} · ${venue.area} · ${ruang.capacityLabel}',
+                    '${ruang.name} · ${venue.area} · ${ruang.capacityLabel}',
                     style: AppText.caption.muted,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

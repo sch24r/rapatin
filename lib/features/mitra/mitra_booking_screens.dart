@@ -1334,7 +1334,7 @@ class _JadwalTabState extends State<JadwalTab> {
                   Gap.x8,
                 ),
                 child: Text(
-                  'Ruang ${r.name} · ${r.capacityLabel}',
+                  '${r.name} · ${r.capacityLabel}',
                   style: AppText.h3,
                 ),
               ),
@@ -1618,7 +1618,7 @@ class _JadwalTabState extends State<JadwalTab> {
             weeklyRepeat: tiapPekan,
           ),
         ),
-        done: 'Ruang ${ruang.name} ${_hm(mulai)}–${_hm(sampai)} diblokir',
+        done: '${ruang.name} ${_hm(mulai)}–${_hm(sampai)} diblokir',
       );
     }
   }

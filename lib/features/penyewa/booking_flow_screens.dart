@@ -217,7 +217,7 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
       } else if (akhirSlot.difference(m).inMinutes >
           room.maxDurationHours * 60) {
         _pesan =
-            'Ruang ${room.name} maksimal ${room.maxDurationHours} jam per booking.';
+            '${room.name} maksimal ${room.maxDurationHours} jam per booking.';
       } else {
         _selesai = akhirSlot;
       }
@@ -712,7 +712,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   children: [
                     Text(d.venue.name, style: AppText.h3),
                     Text(
-                      'Ruang ${d.room.name} · ${d.room.capacityLabel}',
+                      '${d.room.name} · ${d.room.capacityLabel}',
                       style: AppText.caption.copyWith(fontSize: 13),
                     ),
                     Text(

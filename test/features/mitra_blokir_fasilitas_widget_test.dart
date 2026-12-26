@@ -41,6 +41,11 @@ void main() {
         300,
         scrollable: find.byType(Scrollable).first,
       );
+      await t.scrollUntilVisible(
+        find.textContaining('Acara internal'),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Slot diblokir'), findsOneWidget);
       expect(find.byTooltip('Buka blokir'), findsNWidgets(2));
       expect(

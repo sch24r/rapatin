@@ -150,7 +150,7 @@ class RoomRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Ruang ${room.name}', style: AppText.h3),
+                Text(room.name, style: AppText.h3),
                 Text(
                   'Kapasitas ${room.capacityLabel}',
                   style: AppText.caption.copyWith(fontSize: 13),
@@ -445,7 +445,7 @@ class BookingMasukCard extends StatelessWidget {
           const Divider(),
           const SizedBox(height: 10),
           Text(
-            'Ruang ${b.room.name} · ${b.code}',
+            '${b.room.name} · ${b.code}',
             style: AppText.caption.copyWith(fontSize: 13),
           ),
           if (aksi) ...[

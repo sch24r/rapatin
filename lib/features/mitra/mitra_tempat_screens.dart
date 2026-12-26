@@ -215,7 +215,7 @@ class KelolaTempatTab extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Ruang ${r.name}', style: AppText.h3),
+                        Text(r.name, style: AppText.h3),
                         Text(
                           r.capacityLabel,
                           style: AppText.caption.copyWith(fontSize: 13),
